@@ -197,13 +197,16 @@
         return 1;
     }
 
+    // The running count is every card seen since the shuffle, not just this
+    // hand's. A full shoe counts to zero, so the cards dealt so far count to
+    // minus whatever is left in it; the dealer's hole card isn't seen yet.
     function runningCount() {
         let count = 0;
-        state.playerHands.forEach((h) => h.cards.forEach((c) => count += hiLoValue(c)));
-        const hideHole = isRoundHiddenDealerCard();
+        state.shoe.forEach((c) => count -= hiLoValue(c));
         state.dealerHand.forEach((card, idx) => {
-            if (hideHole && idx === 1) return;
-            count += hiLoValue(card);
+            const unseen = (idx === 1 && isRoundHiddenDealerCard())
+                || (dealerAnimation && idx >= dealerAnimation.visibleDealerCount);
+            if (unseen) count -= hiLoValue(card);
         });
         return count;
     }
