@@ -138,17 +138,27 @@ def fetch_m2_billions() -> Dict[date, float]:
     return _parse_m2_rows([(row[0], row[1]) for row in csv.reader(io.StringIO(body)) if len(row) >= 2])
 
 
+# After a failed fetch with nothing cached, FRED isn't asked again for this
+# long: each ask can wait out the full timeout, on every chart load.
+M2_RETRY_SECONDS = 10 * 60
+
+
 def _cached_m2() -> Tuple[Optional[Dict[date, float]], Optional[str]]:
     cached = _m2_cache.get("m2")
     if cached and time.time() - cached[0] < M2_CACHE_TTL_SECONDS:
         return cached[1], None
+    failed = _m2_cache.get("failed")
+    if not cached and failed and time.time() - failed[0] < M2_RETRY_SECONDS:
+        return None, failed[1]
     try:
         values = fetch_m2_billions()
     except M2Error as exc:
         if cached:
             return cached[1], None
+        _m2_cache["failed"] = (time.time(), str(exc))
         return None, str(exc)
     _m2_cache["m2"] = (time.time(), values)
+    _m2_cache.pop("failed", None)
     return values, None
 
 

@@ -23,3 +23,20 @@ def test_build_supply_history_aligns_monthly_m2():
     assert [p["m2_usd"] for p in payload["points"]] == [8000e9, 8100e9, None, None]
     assert payload["m2_last"] == 8100e9
     assert payload["btc_last"] > payload["btc_first"]
+
+
+def test_an_unreachable_fred_is_not_asked_on_every_chart_load(monkeypatch):
+    from app.services import bitcoin_supply
+
+    asked = []
+
+    def down():
+        asked.append(1)
+        raise bitcoin_supply.M2Error("Timed out waiting for FRED")
+
+    monkeypatch.setattr(bitcoin_supply, "_m2_cache", {})
+    monkeypatch.setattr(bitcoin_supply, "fetch_m2_billions", down)
+    for _ in range(3):
+        history = bitcoin_supply.get_supply_history()
+        assert history["warnings"] and history["m2_last"] is None
+    assert len(asked) == 1

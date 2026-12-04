@@ -881,11 +881,19 @@ async function refreshDashboard() {
         fetchJson(`${API_BASE}/difficulty`),
         fetchJson(`${API_BASE}/blocks/recent?limit=10`),
     ]);
-    const block = blockResult.status === 'fulfilled' ? blockResult.value : null;
-    const mempool = mempoolResult.status === 'fulfilled' ? mempoolResult.value : null;
-    const price = priceResult.status === 'fulfilled' ? priceResult.value : null;
-    const difficulty = difficultyResult.status === 'fulfilled' ? difficultyResult.value : null;
-    const blocks = blocksResult.status === 'fulfilled' ? blocksResult.value : null;
+    // A refresh that fails keeps the numbers already on screen: one dropped
+    // request every two minutes shouldn't blank a tile that was fine.
+    const fresh = (result, key) => {
+        if (result.status === 'fulfilled' && result.value && !result.value.error) {
+            lastDashboard[key] = result.value;
+        }
+        return lastDashboard[key] || (result.status === 'fulfilled' ? result.value : null);
+    };
+    const block = fresh(blockResult, 'block');
+    const mempool = fresh(mempoolResult, 'mempool');
+    const price = fresh(priceResult, 'price');
+    const difficulty = fresh(difficultyResult, 'difficulty');
+    const blocks = fresh(blocksResult, 'blocks');
     renderChainTile(block);
     renderFeeTile(mempool, price);
     renderMempoolTile(mempool);
@@ -893,6 +901,7 @@ async function refreshDashboard() {
     renderDifficultyTile(difficulty);
     renderBlocksStrip(blocks);
 }
+const lastDashboard = {};
 
 /* ---------------- Explorer ---------------- */
 
@@ -1104,5 +1113,11 @@ loadChart(activeRange);
 loadFeeChart();
 loadSupplyChart();
 refreshDashboard();
-setInterval(refreshDashboard, 120000);
-setInterval(refreshPrice, 60000);
+// Polling stops while the tab is hidden and catches up when it's shown.
+setInterval(() => { if (!document.hidden) refreshDashboard(); }, 120000);
+setInterval(() => { if (!document.hidden) refreshPrice(); }, 60000);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    refreshDashboard();
+    refreshPrice();
+});
