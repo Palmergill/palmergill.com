@@ -1002,6 +1002,7 @@ def collect_odds_futures(db: Session, client=None, markets=FUTURES_MARKETS) -> F
     remaining = odds_budget_remaining(db)
     now = utc_now()
     written, credits = 0, 0
+    failures: List[str] = []
     for market_key in markets:
         if credits + per_call > remaining:
             break
@@ -1009,6 +1010,7 @@ def collect_odds_futures(db: Session, client=None, markets=FUTURES_MARKETS) -> F
             payload = client.get_futures(market_key)
         except Exception as exc:
             logger.warning("Odds futures fetch failed for %s: %s", market_key, exc)
+            failures.append(f"{market_key}: {exc}")
             continue
         credits += per_call
         for future in parse_futures(payload):
@@ -1026,6 +1028,10 @@ def collect_odds_futures(db: Session, client=None, markets=FUTURES_MARKETS) -> F
     db.commit()
     _record_remaining(db, client)
     if credits == 0:
+        # Every fetch failing is an outage, not a spent budget; saying
+        # "budget exhausted" for both left the run log unable to tell them apart.
+        if failures:
+            return _finish_run(db, run, "error", detail="; ".join(failures)[:500])
         return _finish_run(db, run, "skipped", detail="monthly Odds API budget exhausted")
     return _finish_run(db, run, "success", rows_written=written, credits_used=credits)
 

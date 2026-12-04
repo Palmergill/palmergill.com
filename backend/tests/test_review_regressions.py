@@ -371,3 +371,25 @@ def test_power_rankings_follow_espns_call_on_a_tied_score():
     assert (metrics[1].wins, metrics[1].ties, metrics[2].losses) == (1, 0, 1)
     metrics = build_team_metrics(teams, [{**tied, "winner": "TIE"}])
     assert metrics[1].ties == metrics[2].ties == 1
+
+
+def test_odds_futures_that_all_fail_are_an_error_not_a_spent_budget():
+    from app.database import SessionLocal
+    from app.services import fantasy_collector
+
+    class Down:
+        configured = True
+        last_remaining = None
+
+        def futures_cost(self):
+            return 1
+
+        def get_futures(self, market_key):
+            raise RuntimeError("HTTP 503")
+
+    db = SessionLocal()
+    try:
+        run = fantasy_collector.collect_odds_futures(db, client=Down(), markets=("a", "b"))
+        assert run.status == "error" and "HTTP 503" in run.detail
+    finally:
+        db.close()
