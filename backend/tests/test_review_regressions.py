@@ -315,3 +315,59 @@ def test_league_team_picks_are_keyed_on_the_normalized_username():
         assert rows == {("ria", 2025): 2, ("sam", 2024): 3}
     finally:
         db.close()
+
+
+def test_no_champion_is_named_until_the_final_is_decided():
+    # With the semi-finals in and the final still to play, the newest decided
+    # winners-bracket game is a semi-final: its winner used to be shown as
+    # the season's champion on the History board.
+    from app.database import FantasyLeagueMatchup, FantasyLeagueTeam, SessionLocal
+    from app.services.fantasy_league_data import _season_champion
+
+    season = 1999
+    db = SessionLocal()
+    try:
+        db.query(FantasyLeagueMatchup).filter(FantasyLeagueMatchup.season == season).delete()
+        db.query(FantasyLeagueTeam).filter(FantasyLeagueTeam.season == season).delete()
+        db.add_all([FantasyLeagueTeam(season=season, espn_team_id=team, name=f"Team {team}") for team in (1, 2, 3, 4)])
+
+        def game(matchup_id, period, home, away, winner, complete, home_points=100.0, away_points=90.0):
+            return FantasyLeagueMatchup(
+                season=season, espn_matchup_id=matchup_id, matchup_period=period,
+                playoff_tier="WINNERS_BRACKET", winner=winner, is_complete=complete, is_bye=False,
+                home_team_id=home, away_team_id=away, home_points=home_points, away_points=away_points,
+            )
+
+        db.add_all([
+            game(901, 15, 1, 4, "HOME", True),
+            game(902, 15, 2, 3, "AWAY", True),
+            game(903, 16, 1, 3, "UNDECIDED", False, 0.0, 0.0),
+        ])
+        db.commit()
+        assert _season_champion(db, season) is None
+
+        final = db.query(FantasyLeagueMatchup).filter(FantasyLeagueMatchup.espn_matchup_id == 903).one()
+        final.winner, final.is_complete, final.home_points, final.away_points = "AWAY", True, 110.0, 120.0
+        db.commit()
+        champion = _season_champion(db, season)
+        assert champion["espn_team_id"] == 3 and champion["runner_up"] == "Team 1"
+    finally:
+        db.query(FantasyLeagueMatchup).filter(FantasyLeagueMatchup.season == season).delete()
+        db.query(FantasyLeagueTeam).filter(FantasyLeagueTeam.season == season).delete()
+        db.commit()
+        db.close()
+
+
+def test_power_rankings_follow_espns_call_on_a_tied_score():
+    from app.services.fantasy_league_rankings import build_team_metrics
+
+    teams = [{"espn_team_id": 1}, {"espn_team_id": 2}]
+    tied = {
+        "matchup_period": 3, "playoff_tier": "NONE", "is_bye": False, "is_complete": True,
+        "home_team_id": 1, "away_team_id": 2, "home_points": 101.5, "away_points": 101.5,
+        "winner": "HOME",
+    }
+    metrics = build_team_metrics(teams, [tied])
+    assert (metrics[1].wins, metrics[1].ties, metrics[2].losses) == (1, 0, 1)
+    metrics = build_team_metrics(teams, [{**tied, "winner": "TIE"}])
+    assert metrics[1].ties == metrics[2].ties == 1

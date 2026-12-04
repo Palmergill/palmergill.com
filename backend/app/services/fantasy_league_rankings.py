@@ -158,12 +158,19 @@ def build_team_metrics(
         home.head_to_head.setdefault(away_id, [0, 0])
         away.head_to_head.setdefault(home_id, [0, 0])
 
-        if home_points > away_points:
+        # ESPN's own call where it made one: it settles an exact tie on the
+        # league's tiebreaker, so the scores alone would record a tie where
+        # the standings record a win (as the weekly recap once did).
+        winner = (matchup.get("winner") or "").upper()
+        if winner not in ("HOME", "AWAY", "TIE"):
+            winner = "HOME" if home_points > away_points else "AWAY" if away_points > home_points else "TIE"
+
+        if winner == "HOME":
             home.wins += 1
             away.losses += 1
             home.head_to_head[away_id][0] += 1
             away.head_to_head[home_id][1] += 1
-        elif away_points > home_points:
+        elif winner == "AWAY":
             away.wins += 1
             home.losses += 1
             away.head_to_head[home_id][0] += 1

@@ -97,19 +97,27 @@ def _season_champion(db: Session, season: int) -> Optional[Dict[str, Any]]:
     A season list that silently promotes a semi-final winner to champion
     would be worse than one that says nothing.
     """
-    final = (
+    bracket = (
         db.query(FantasyLeagueMatchup)
         .filter(
             FantasyLeagueMatchup.season == season,
             FantasyLeagueMatchup.playoff_tier == "WINNERS_BRACKET",
-            FantasyLeagueMatchup.is_complete.is_(True),
-            FantasyLeagueMatchup.winner.in_(("HOME", "AWAY")),
         )
-        .order_by(FantasyLeagueMatchup.matchup_period.desc())
-        .first()
+        .all()
     )
-    if not final:
+    # A bracket game still to be decided means the season isn't over: the
+    # newest decided game is then a semi-final, and its winner isn't the
+    # champion. Byes are schedule rows ESPN never decides, so they don't count.
+    if not bracket or any(not row.is_complete and not row.is_bye for row in bracket):
         return None
+    last_period = max(row.matchup_period or 0 for row in bracket)
+    finals = [
+        row for row in bracket
+        if (row.matchup_period or 0) == last_period and not row.is_bye
+    ]
+    if len(finals) != 1 or finals[0].winner not in ("HOME", "AWAY"):
+        return None
+    final = finals[0]
 
     won_home = final.winner == "HOME"
     winner_id = final.home_team_id if won_home else final.away_team_id
