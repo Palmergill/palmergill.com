@@ -7,7 +7,7 @@ This module provides unified access to stock data.
 """
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional, List
+from typing import Dict, List, Optional, Tuple
 import logging
 import os
 
@@ -15,12 +15,17 @@ from app.log_handler import _redact_sensitive_query_values
 
 logger = logging.getLogger(__name__)
 
-# Cache TTLs optimized for data type
-CACHE_TTL = {
-    "price": timedelta(minutes=1),
-    "financials": timedelta(hours=24),
-    "company_info": timedelta(hours=24),
-}
+# How long a stored summary is served before Polygon is asked again. One
+# summary is three or four calls against a plan that allows about five a
+# minute, so it can't be re-fetched every minute the way a live quote would
+# be. The prices it holds are daily bars anyway, and the chart and the
+# portfolio read daily closes on the same four-hour recheck.
+SUMMARY_TTL = timedelta(hours=4)
+
+# Search suggestions by query: a ticker list barely changes, and the search
+# box asks on every pause in typing.
+SEARCH_TTL = timedelta(hours=24)
+SEARCH_CACHE_MAX = 2000
 
 
 def utc_now():
@@ -53,6 +58,7 @@ class StockDataClient:
         self._polygon_client = None
         self._mock_client = None
         self._finnhub_client = None
+        self._search_cache: Dict[Tuple[str, int], Tuple[datetime, List[dict]]] = {}
     
     @property
     def polygon(self):
@@ -157,18 +163,49 @@ class StockDataClient:
 
             raise RuntimeError(f"Real stock data unavailable: {error_msg}") from e
 
-    def get_price_history(self, ticker: str, days: int = 365) -> List[dict]:
-        """Get daily price history from the active stock data source."""
+    def search_stocks(self, query: str, limit: int = 10) -> List[dict]:
+        """Polygon's ticker search, remembered by query for a day."""
+        key = (query.upper().strip(), limit)
+        now = utc_now()
+        hit = self._search_cache.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
+        results = self.polygon.search_stocks(query, limit)
+        if len(self._search_cache) >= SEARCH_CACHE_MAX:
+            self._search_cache.clear()
+        self._search_cache[key] = (now + SEARCH_TTL, results)
+        return results
+
+    def get_price_history(self, ticker: str, days: int = 365, db=None) -> List[dict]:
+        """Daily closes from the active stock data source.
+
+        Real data comes from the stored daily closes the portfolio keeps
+        (``price_closes``), so a chart costs at most one provider call, the
+        first time or once its newest close is a few hours old, and none at
+        all for a ticker someone already holds or charted recently."""
         ticker = ticker.upper().strip()
 
         if self._use_mock():
             return self.mock.get_price_history(ticker, days=days)
 
         self._require_real_data_configured()
-        price_history = self.polygon._get_price_history(ticker, days=days)
-        if not price_history:
+        from app.database import PriceClose
+        from app.services import portfolio
+
+        start = (utc_now() - timedelta(days=days)).date()
+        today = utc_now().date()
+        status = portfolio.ensure_closes(db, {ticker: (start, today)}, portfolio._Budget(1))
+        rows = (
+            db.query(PriceClose.day, PriceClose.close)
+            .filter(PriceClose.ticker == ticker, PriceClose.day >= start)
+            .order_by(PriceClose.day)
+            .all()
+        )
+        if not rows:
+            if status.get(ticker) == "pending":
+                raise RuntimeError(f"Real price history for {ticker} is rate limited; try again shortly")
             raise RuntimeError(f"Real price history unavailable for {ticker}")
-        return price_history
+        return [{"date": day.isoformat(), "close": close} for day, close in rows]
     
     def _get_cached_data(self, ticker: str, db, accept_stale: bool = False):
         """Retrieve cached data from database."""
@@ -179,12 +216,7 @@ class StockDataClient:
             return None
         
         cache_age = utc_now() - summary.fetched_at
-        # StockSummary stores price and slower-moving fundamentals together,
-        # so the row must honor the strictest TTL. Using the longest TTL here
-        # previously left the displayed quote stale for as long as 24 hours.
-        response_ttl = min(CACHE_TTL.values())
-        
-        if not accept_stale and cache_age > response_ttl:
+        if not accept_stale and cache_age > SUMMARY_TTL:
             return None
         
         earnings = db.query(EarningsRecord).filter(

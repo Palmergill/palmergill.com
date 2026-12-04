@@ -461,7 +461,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     errorDetail = `Unable to fetch data for "${ticker}". All data sources failed. Please check the ticker symbol and try again.`;
                 }
                 
-                throw new Error(errorDetail);
+                const failure = new Error(errorDetail);
+                failure.status = response.status;
+                throw failure;
             }
             
             // Update progress - step 1 complete
@@ -494,8 +496,11 @@ document.addEventListener('DOMContentLoaded', () => {
             loading.classList.add('hidden');
             error.classList.remove('hidden');
             
-            // Auto-retry logic (max 3 attempts)
-            if (attempt < 3) {
+            // Auto-retry (max 3 attempts) only what waiting can fix: an
+            // unavailable or rate-limited provider, or the network. A 4xx (an
+            // unknown ticker) answers the same way every time.
+            const retryable = !err.status || err.status >= 500;
+            if (attempt < 3 && retryable) {
                 const retryCountdown = document.getElementById('retryCountdown');
                 const countdownSpan = retryCountdown?.querySelector('.countdown-seconds');
                 const retryBtn = document.getElementById('retryBtn');
@@ -511,7 +516,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     attemptText.style.cssText = 'font-size: 12px; color: var(--text-muted); margin-top: 8px;';
                     retryCountdown.appendChild(attemptText);
                     
-                    let seconds = 3;
+                    // The price provider allows a few calls a minute, so a
+                    // retry within seconds would spend the next minute's too.
+                    let seconds = 20;
                     countdownSpan.textContent = seconds;
                     
                     const countdownInterval = setInterval(() => {

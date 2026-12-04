@@ -75,10 +75,14 @@ class PolygonClient:
             details = self._get_ticker_details(ticker)
             
             # 2. Get latest daily prices. This powers both the displayed price and 52-week range.
-            price_history = self._get_price_history(ticker, days=365)
+            # A 429 here raises rather than coming back empty: saving a
+            # summary with no price over a good cached one is worse than
+            # serving the cached one.
+            price_history = self._get_price_history(ticker, days=365, raise_rate_limit=True)
 
-            # 3. Previous close is kept as a fallback if aggregates are unavailable.
-            price_data = self._get_previous_close(ticker)
+            # 3. Previous close only as a fallback when there are no
+            # aggregates. Asked unconditionally it spent one of the plan's
+            # few calls a minute on a number the aggregates already hold.
             if price_history:
                 latest_bar = price_history[-1]
                 price_data = {
@@ -88,6 +92,8 @@ class PolygonClient:
                     "close": latest_bar.get("close"),
                     "volume": latest_bar.get("volume"),
                 }
+            else:
+                price_data = self._get_previous_close(ticker)
 
             # 4. Get financials (quarterly)
             financials = self._get_financials(ticker)
@@ -358,7 +364,7 @@ class PolygonClient:
         
         return data.get("results", [])
     
-    def _get_price_history(self, ticker: str, days: int = 365) -> List[Dict]:
+    def _get_price_history(self, ticker: str, days: int = 365, raise_rate_limit: bool = False) -> List[Dict]:
         """Get daily price history for the specified number of days"""
         try:
             end_date = datetime.now()
@@ -372,6 +378,8 @@ class PolygonClient:
             }
             
             response = requests.get(url, params=params, timeout=15)
+            if response.status_code == 429 and raise_rate_limit:
+                raise PolygonRateLimited(ticker)
             response.raise_for_status()
             data = response.json()
             
@@ -390,6 +398,8 @@ class PolygonClient:
                     if r.get("c")  # Only include if we have a close price
                 ]
             return []
+        except PolygonRateLimited:
+            raise
         except Exception as e:
             logger.warning(f"Could not fetch price history for {ticker}: {e}")
             return []

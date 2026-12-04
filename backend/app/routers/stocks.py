@@ -44,7 +44,7 @@ def search_stocks_endpoint(
         else:
             stock_data_client._require_real_data_configured()
             try:
-                results = stock_data_client.polygon.search_stocks(q, limit)
+                results = stock_data_client.search_stocks(q, limit)
             except Exception as exc:
                 raise RuntimeError(f"Real stock search unavailable: {exc}") from exc
             if not results:
@@ -91,13 +91,14 @@ def get_price_history(
     request: Request,
     ticker: str,
     days: int = Query(365, ge=1, le=1000),
+    db: Session = Depends(get_db),
 ):
     """Get daily price history for a ticker"""
     try:
         price_history = (
             stock_data_client.mock.get_price_history(ticker, days=days)
             if is_demo_request(request)
-            else stock_data_client.get_price_history(ticker, days=days)
+            else stock_data_client.get_price_history(ticker, days=days, db=db)
         )
         response = {
             "ticker": ticker.upper(),
