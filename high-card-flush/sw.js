@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
             fetch(request)
                 .then((response) => {
                     if (response.ok) {
-                        caches.open(CACHE_NAME).then((cache) => cache.put('/high-card-flush/index.html', response.clone()));
+                        { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put('/high-card-flush/index.html', copy)); }
                     }
                     return response;
                 })
@@ -73,7 +73,7 @@ self.addEventListener('fetch', (event) => {
         caches.match(request).then((cached) => {
             const network = fetch(request).then((response) => {
                 if (response.ok && url.origin === self.location.origin) {
-                    caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
+                    { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); }
                 }
                 return response;
             });

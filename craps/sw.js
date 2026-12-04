@@ -77,7 +77,7 @@ self.addEventListener('fetch', (event) => {
             fetch(request)
                 .then((res) => {
                     if (res.ok && url.origin === self.location.origin) {
-                        caches.open(CACHE_NAME).then((c) => c.put(request, res.clone()));
+                        { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(request, copy)); }
                     }
                     return res;
                 })
@@ -90,7 +90,7 @@ self.addEventListener('fetch', (event) => {
         caches.match(request).then((cached) => {
             if (cached) {
                 fetch(request).then((res) => {
-                    if (res.ok) caches.open(CACHE_NAME).then((c) => c.put(request, res.clone()));
+                    if (res.ok) { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(request, copy)); }
                 }).catch(() => {});
                 return cached;
             }

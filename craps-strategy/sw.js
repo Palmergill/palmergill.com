@@ -76,7 +76,7 @@ self.addEventListener('fetch', (event) => {
             fetch(request)
                 .then((res) => {
                     if (res.ok && url.origin === self.location.origin) {
-                        caches.open(CACHE_NAME).then((c) => c.put(request, res.clone()));
+                        { const copy = res.clone(); caches.open(CACHE_NAME).then((c) => c.put(request, copy)); }
                     }
                     return res;
                 })

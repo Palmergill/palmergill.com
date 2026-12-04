@@ -143,8 +143,10 @@ self.addEventListener('fetch', (event) => {
             fetch(request)
                 .then((networkResponse) => {
                     if (networkResponse.ok && url.origin === self.location.origin) {
+                        // Cloned now: once the page has the response, its body is used.
+                        const copy = networkResponse.clone();
                         caches.open(CACHE_NAME)
-                            .then((cache) => cache.put(request, networkResponse.clone()));
+                            .then((cache) => cache.put(request, copy));
                     }
                     return networkResponse;
                 })
@@ -162,9 +164,10 @@ self.addEventListener('fetch', (event) => {
                     fetch(request)
                         .then((networkResponse) => {
                             if (networkResponse.ok) {
+                                const copy = networkResponse.clone();
                                 caches.open(CACHE_NAME)
                                     .then((cache) => {
-                                        cache.put(request, networkResponse.clone());
+                                        cache.put(request, copy);
                                     });
                             }
                         })
