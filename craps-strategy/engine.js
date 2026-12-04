@@ -30,6 +30,7 @@
     } = CrapsRules;
 
     const PLACE_NUMBERS = [4, 5, 6, 8, 9, 10];
+    const POINT_NUMBERS = PLACE_NUMBERS;
 
     // Per-bet house edge (fraction of each dollar wagered the house keeps on
     // average). Odds bets carry zero edge and are intentionally absent (treated
@@ -344,6 +345,9 @@
                     state.point = total;
                 }
             }
+            // The shooter sets the point whether or not this player bet the
+            // line: a place-only or come-only strategy works off the same puck.
+            if (state.point === null && POINT_NUMBERS.includes(total)) state.point = total;
             // a point may have just been set; add odds behind line bets
             if (state.point !== null) addLineOdds(state, spec);
         } else {

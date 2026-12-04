@@ -48,3 +48,19 @@ test('craps strategy runs a simulation', async ({ page }) => {
     await page.locator('#runBtn').click();
     await expect(page.locator('#resultsPanel')).toBeVisible({ timeout: 30_000 });
 });
+
+// Pure engine checks, run in Node: no page needed.
+test('craps strategy: a strategy with no line bet still plays off the point', () => {
+    const Strategy = require('../craps-strategy/strategy.js');
+    const Engine = require('../craps-strategy/engine.js');
+    // The puck used to move only when the player bet the pass or don't pass,
+    // so place-only and come-only strategies never put a chip down.
+    for (const bets of [
+        [{ type: 'place6', units: 1 }, { type: 'place8', units: 1 }],
+        [{ type: 'come', units: 1 }],
+    ]) {
+        const spec = Strategy.normalize({ name: 'no line bet', bets }, { buyIn: 500, baseUnit: 5, seed: 7 });
+        const { stats } = Engine.runSimulation(spec, { trials: 20, maxRolls: 200 });
+        expect(stats.totalWagered).toBeGreaterThan(0);
+    }
+});
