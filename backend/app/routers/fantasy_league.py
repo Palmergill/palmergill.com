@@ -44,10 +44,12 @@ def require_member(request: Request) -> Dict[str, Any]:
 
 
 def _member_username(identity: Dict[str, Any]) -> str:
-    username = identity.get("username") or identity.get("name")
+    # The account's key, as Gifts, Portfolio and the games store it: a
+    # member's session carries their display name ("Ria"), not "ria".
+    username = accounts.normalize_username(str(identity.get("username") or identity.get("name") or ""))
     if not username:
         raise HTTPException(status_code=403, detail="Signed-in account has no username.")
-    return str(username)
+    return username
 
 
 @router.get("/me")

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -313,16 +314,36 @@ def all_time(db: Session, username: Optional[str] = None) -> Dict[str, Any]:
     return {"players": len(entries), "days": len(by_day), "entries": entries[:BOARD_SIZE], "you": you}
 
 
-def _count_run(row: CastleDefenseScore, kills: int, wave: int, rules: int, layout: List[Dict[str, Any]], display_name: str) -> bool:
-    """Count one more run on an existing row; True if it's the new best."""
-    row.runs += 1
-    row.display_name = display_name
+def _count_run(db: Session, day: str, username: str, kills: int, wave: int, rules: int,
+               layout: List[Dict[str, Any]], display_name: str) -> bool:
+    """Count one more run on the account's row for `day`; True if it's the new best.
+
+    Both changes are single UPDATEs decided by the database against the row as
+    it stands now, not as it was read before the replay: another post of this
+    account's can land while a run replays, and a stale read let a worse run
+    overwrite the better one that had just been stored."""
+    rows = db.query(CastleDefenseScore).filter(
+        CastleDefenseScore.day == day, CastleDefenseScore.username == username
+    )
     # A score from older rules isn't comparable, so any run replaces it.
-    if row.rules != rules or kills > row.kills:
-        row.kills, row.wave, row.layout, row.rules = kills, wave, json.dumps(layout), rules
-        row.achieved_at = utc_now()
-        return True
-    return False
+    improved = rows.filter(
+        or_(CastleDefenseScore.rules != rules, CastleDefenseScore.kills < kills)
+    ).update(
+        {
+            CastleDefenseScore.kills: kills,
+            CastleDefenseScore.wave: wave,
+            CastleDefenseScore.layout: json.dumps(layout),
+            CastleDefenseScore.rules: rules,
+            CastleDefenseScore.achieved_at: utc_now(),
+        },
+        synchronize_session=False,
+    ) == 1
+    rows.update(
+        {CastleDefenseScore.runs: CastleDefenseScore.runs + 1, CastleDefenseScore.display_name: display_name},
+        synchronize_session=False,
+    )
+    db.commit()
+    return improved
 
 
 def submit(db: Session, day: str, layout: List[Dict[str, Any]], username: str, display_name: str) -> Dict[str, Any]:
@@ -357,13 +378,10 @@ def submit(db: Session, day: str, layout: List[Dict[str, Any]], username: str, d
             # Another post of this account's first run today landed during
             # the replay: count this one against the row it made.
             db.rollback()
-            row = db.query(CastleDefenseScore).filter_by(day=day, username=username).one()
-            improved = _count_run(row, kills, wave, rules, layout, display_name)
-            db.commit()
+            improved = _count_run(db, day, username, kills, wave, rules, layout, display_name)
     else:
-        improved = _count_run(row, kills, wave, rules, layout, display_name)
-        db.commit()
-    db.refresh(row)
+        improved = _count_run(db, day, username, kills, wave, rules, layout, display_name)
+    row = db.query(CastleDefenseScore).filter_by(day=day, username=username).populate_existing().one()
     return {
         "day": day,
         "kills": kills,

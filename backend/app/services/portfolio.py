@@ -894,31 +894,56 @@ def ensure_splits(db: Session, tickers: List[str], budget: _Budget) -> None:
     """Ask the provider for each stock's splits once a week, within budget."""
     checks = {c.ticker: c for c in db.query(SplitCheck).filter(SplitCheck.ticker.in_(tickers))}
     for ticker in tickers:
-        check = checks.get(ticker)
-        if check and _naive_now() - check.checked_at < SPLIT_RECHECK:
+        if not _split_check_due(checks.get(ticker)):
             continue
-        if not budget.spend():
-            return
-        try:
-            found = _fetch_splits(ticker)
-        except PolygonRateLimited:
-            _rate_limited()
-            return
-        except Exception as exc:  # noqa: BLE001 - the built-in list stands in
-            logger.warning("[%s] splits unavailable: %s", ticker, type(exc).__name__)
-            found = None
-        if found is not None:
-            db.query(StockSplit).filter(StockSplit.ticker == ticker).delete()
-            for day, split_from, split_to in found:
-                db.add(StockSplit(ticker=ticker, execution_date=day, split_from=split_from, split_to=split_to))
-        if check is None:
-            check = SplitCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None)
-            db.add(check)
-            checks[ticker] = check
-        else:
-            check.checked_at = _naive_now()
-            check.found = check.found or found is not None
-        db.commit()
+        with _ticker_lock("splits", ticker):
+            # Two pages loading at once both find a ticker due; the second
+            # to get here sees the first one's answer and leaves it.
+            check = _fresh(db, SplitCheck, ticker)
+            if not _split_check_due(check):
+                continue
+            if not budget.spend():
+                return
+            try:
+                found = _fetch_splits(ticker)
+            except PolygonRateLimited:
+                _rate_limited()
+                return
+            except Exception as exc:  # noqa: BLE001 - the built-in list stands in
+                logger.warning("[%s] splits unavailable: %s", ticker, type(exc).__name__)
+                found = None
+            if found is not None:
+                db.query(StockSplit).filter(StockSplit.ticker == ticker).delete()
+                for day, split_from, split_to in found:
+                    db.add(StockSplit(ticker=ticker, execution_date=day, split_from=split_from, split_to=split_to))
+            if check is None:
+                db.add(SplitCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None))
+            else:
+                check.checked_at = _naive_now()
+                check.found = check.found or found is not None
+            db.commit()
+
+
+def _split_check_due(check: Optional[Any]) -> bool:
+    return check is None or _naive_now() - check.checked_at >= SPLIT_RECHECK
+
+
+# One lock per (kind, ticker): a refresh deletes and re-inserts the ticker's
+# rows, so two at once (a request and the background dividend worker, or two
+# pages loading together) could leave duplicate rows or race on the check
+# row's primary key. Different tickers still refresh in parallel.
+_ticker_locks: Dict[str, threading.Lock] = {}
+_ticker_locks_guard = threading.Lock()
+
+
+def _ticker_lock(kind: str, ticker: str) -> threading.Lock:
+    with _ticker_locks_guard:
+        return _ticker_locks.setdefault(f"{kind}:{ticker}", threading.Lock())
+
+
+def _fresh(db: Session, model: Any, ticker: str) -> Optional[Any]:
+    """The check row as committed now, not as this session first read it."""
+    return db.query(model).filter(model.ticker == ticker).populate_existing().first()
 
 
 def splits_for(db: Session, tickers: List[str]) -> Dict[str, List[Tuple[date, float]]]:
@@ -1022,31 +1047,38 @@ def ensure_dividends(db: Session, tickers: List[str], budget: _Budget) -> int:
     Returns how many have never been asked about yet."""
     checks = {c.ticker: c for c in db.query(DividendCheck).filter(DividendCheck.ticker.in_(tickers))}
     for ticker in tickers:
-        check = checks.get(ticker)
-        if not _dividend_check_due(check):
+        if not _dividend_check_due(checks.get(ticker)):
             continue
-        if not budget.spend():
-            break
-        try:
-            found = _fetch_dividends(ticker)
-        except PolygonRateLimited:
-            _rate_limited()
-            break
-        except Exception as exc:  # noqa: BLE001 - recorded dividends still count
-            logger.warning("[%s] dividends unavailable: %s", ticker, type(exc).__name__)
-            found = None
-        if found is not None:
-            db.query(StockDividend).filter(StockDividend.ticker == ticker).delete()
-            for ex, pay, amount in found:
-                db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=amount))
-        if check is None:
-            check = DividendCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None)
-            db.add(check)
-            checks[ticker] = check
-        else:
-            check.checked_at = _naive_now()
-            check.found = found is not None
-        db.commit()
+        with _ticker_lock("dividends", ticker):
+            # The background worker (or another request) may have refreshed
+            # this ticker while this one waited for the lock.
+            check = _fresh(db, DividendCheck, ticker)
+            if check is not None:
+                checks[ticker] = check
+            if not _dividend_check_due(check):
+                continue
+            if not budget.spend():
+                break
+            try:
+                found = _fetch_dividends(ticker)
+            except PolygonRateLimited:
+                _rate_limited()
+                break
+            except Exception as exc:  # noqa: BLE001 - recorded dividends still count
+                logger.warning("[%s] dividends unavailable: %s", ticker, type(exc).__name__)
+                found = None
+            if found is not None:
+                db.query(StockDividend).filter(StockDividend.ticker == ticker).delete()
+                for ex, pay, amount in found:
+                    db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=amount))
+            if check is None:
+                check = DividendCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None)
+                db.add(check)
+                checks[ticker] = check
+            else:
+                check.checked_at = _naive_now()
+                check.found = found is not None
+            db.commit()
     unasked = [t for t in tickers if t not in checks]
     due = [t for t in tickers if _dividend_check_due(checks.get(t))]
     if due and not stock_data_client._use_mock():

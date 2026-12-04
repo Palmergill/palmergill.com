@@ -1,6 +1,6 @@
 # Whole-codebase review — December 3, 2026
 
-Plan: `reviews/2026-12-03-codebase-review-plan.md`. Both suites are green: backend `pytest` 311 passed; Playwright 60 passed. No application code changed during the review.
+Plan: `reviews/2026-12-03-codebase-review-plan.md`. Both suites are green: backend `pytest` 311 passed; Playwright 60 passed. No application code changed during the review. All three findings below were fixed the same day; see the Closed entry in `BUGS.md`.
 
 The short version: the boundaries are in good shape. Edge and origin gating agree, every account-owned route gates itself, the frontend escapes everything user- or provider-supplied before it reaches `innerHTML`, and the link-preview fetcher has a careful SSRF design. One confirmed bug, in Castle Defense, and a few lower-priority notes.
 

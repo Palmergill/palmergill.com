@@ -1287,3 +1287,49 @@ def test_a_failed_dividend_history_is_asked_again_within_hours_not_days():
     assert portfolio._dividend_check_due(SimpleNamespace(checked_at=now - timedelta(hours=2), found=False))
     assert not portfolio._dividend_check_due(SimpleNamespace(checked_at=now - timedelta(hours=2), found=True))
     assert portfolio._dividend_check_due(SimpleNamespace(checked_at=now - timedelta(days=4), found=True))
+
+
+def test_two_refreshes_of_one_ticker_fetch_once_and_store_one_history(monkeypatch):
+    # A page load and the background dividend worker can both find the same
+    # ticker due. Both used to delete and re-insert its history and both
+    # insert its check row: one 500'd on the primary key, and on Postgres the
+    # two delete-and-insert cycles could leave the history in twice.
+    import threading
+    import time
+
+    from app.database import DividendCheck, StockDividend
+
+    ticker = f"Z{uuid.uuid4().hex[:4].upper()}"
+    calls = []
+
+    def slow_fetch(symbol):
+        calls.append(symbol)
+        time.sleep(0.2)
+        return [(date(2026, 3, 1), date(2026, 3, 15), 0.5), (date(2026, 6, 1), date(2026, 6, 15), 0.5)]
+
+    monkeypatch.setattr(portfolio, "_fetch_dividends", slow_fetch)
+    errors = []
+
+    def refresh():
+        db = SessionLocal()
+        try:
+            portfolio.ensure_dividends(db, [ticker], portfolio._Budget(1))
+        except Exception as exc:  # noqa: BLE001 - the assertion reports it
+            errors.append(exc)
+        finally:
+            db.close()
+
+    threads = [threading.Thread(target=refresh) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    db = SessionLocal()
+    try:
+        assert errors == []
+        assert calls == [ticker]
+        assert db.query(StockDividend).filter(StockDividend.ticker == ticker).count() == 2
+        assert db.query(DividendCheck).filter(DividendCheck.ticker == ticker).count() == 1
+    finally:
+        db.close()

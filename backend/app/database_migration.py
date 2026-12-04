@@ -207,6 +207,8 @@ def migrate_database():
                     "ON passkey_challenges (client_key)"
                 ))
 
+        _normalize_league_account_usernames(inspector)
+
         refreshed = inspect(engine)
         if (
             "ff_draft_sessions" in refreshed.get_table_names()
@@ -226,6 +228,39 @@ def migrate_database():
     except Exception:
         logger.exception("Migration failed")
         raise
+
+
+def _normalize_league_account_usernames(inspector):
+    """League team picks were keyed on the member's display name ("Ria"); every
+    other account-owned table uses the normalized username ("ria"). Rekey the
+    old rows. Where both spellings exist for a season, the newer pick wins."""
+    if "ff_league_account_teams" not in inspector.get_table_names():
+        return
+    from app.accounts import normalize_username
+
+    with engine.begin() as conn:
+        rows = conn.execute(text(
+            "SELECT id, username, season FROM ff_league_account_teams ORDER BY updated_at DESC, id DESC"
+        )).fetchall()
+        kept, losers, renames = set(), [], []
+        for row_id, username, season in rows:
+            normalized = normalize_username(username)
+            if (normalized, season) in kept:
+                losers.append(row_id)
+                continue
+            kept.add((normalized, season))
+            if normalized != username:
+                renames.append((row_id, normalized))
+        # Losers first: renaming a winner onto a spelling still held by an
+        # older row would break the (username, season) unique key.
+        for row_id in losers:
+            conn.execute(text("DELETE FROM ff_league_account_teams WHERE id = :id"), {"id": row_id})
+        for row_id, normalized in renames:
+            conn.execute(
+                text("UPDATE ff_league_account_teams SET username = :u WHERE id = :id"),
+                {"u": normalized, "id": row_id},
+            )
+
 
 def init_db_with_migration():
     """Initialize DB with auto-migration"""

@@ -308,3 +308,36 @@ def test_two_first_runs_posted_at_once_both_count(monkeypatch):
     kills = real_replay(TODAY, layout)["kills"]
     assert body["best"]["runs"] == 2 and body["best"]["kills"] == max(1, kills)
     assert body["improved"] is (kills > 1)
+
+
+def test_a_worse_run_replaying_alongside_a_better_one_never_erases_it(monkeypatch):
+    # A better run of this account's lands while this one replays (two tabs,
+    # or the signed-out run auto-posting): the slower, worse run used to be
+    # compared against the stale row it read first and overwrite the best.
+    member = _member("Ria")
+    layout = _everything(TODAY)
+    db = SessionLocal()
+    try:
+        db.add(_score(TODAY, "ria", 0))
+        db.commit()
+    finally:
+        db.close()
+    real_replay = castle_defense.replay
+
+    def replay_while_a_better_run_lands(day, posted):
+        db = SessionLocal()
+        try:
+            row = db.query(CastleDefenseScore).filter_by(day=day, username="ria").one()
+            row.kills, row.runs = 10**6, row.runs + 1
+            db.commit()
+        finally:
+            db.close()
+        return real_replay(day, posted)
+
+    monkeypatch.setattr(castle_defense, "replay", replay_while_a_better_run_lands)
+    response = member.post("/api/castle-defense/runs", json={"day": TODAY, "layout": layout})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert 0 < body["kills"] < 10**6
+    assert body["improved"] is False
+    assert body["best"]["kills"] == 10**6 and body["best"]["runs"] == 3

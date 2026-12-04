@@ -272,3 +272,46 @@ def test_rankings_search_treats_like_wildcards_literally():
 def test_get_block_rejects_values_that_are_not_a_height_or_hash(value):
     with pytest.raises(ValueError):
         bitcoin_tools.get_block(value)
+
+
+def test_league_team_picks_are_keyed_on_the_normalized_username():
+    # Every other account-owned table keys on "ria"; the league's team pick
+    # used the session's display name, "Ria". New picks normalize, and the
+    # startup backfill rekeys old ones, the newer pick winning a clash.
+    from datetime import datetime
+
+    from sqlalchemy import inspect
+
+    from app.database import FantasyLeagueAccountTeam, SessionLocal, engine
+    from app.database_migration import _normalize_league_account_usernames
+    from app.routers.fantasy_league import _member_username
+
+    assert _member_username({"username": "Ria", "role": "member"}) == "ria"
+
+    db = SessionLocal()
+    try:
+        db.query(FantasyLeagueAccountTeam).filter(
+            FantasyLeagueAccountTeam.username.in_(["Ria", "ria", "Sam", "sam"])
+        ).delete(synchronize_session=False)
+        db.add_all([
+            FantasyLeagueAccountTeam(username="ria", season=2025, espn_team_id=1, updated_at=datetime(2025, 9, 1)),
+            FantasyLeagueAccountTeam(username="Ria", season=2025, espn_team_id=2, updated_at=datetime(2025, 10, 1)),
+            FantasyLeagueAccountTeam(username="Sam", season=2024, espn_team_id=3, updated_at=datetime(2024, 9, 1)),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
+    _normalize_league_account_usernames(inspect(engine))
+
+    db = SessionLocal()
+    try:
+        rows = {
+            (r.username, r.season): r.espn_team_id
+            for r in db.query(FantasyLeagueAccountTeam).filter(
+                FantasyLeagueAccountTeam.username.in_(["Ria", "ria", "Sam", "sam"])
+            )
+        }
+        assert rows == {("ria", 2025): 2, ("sam", 2024): 3}
+    finally:
+        db.close()
