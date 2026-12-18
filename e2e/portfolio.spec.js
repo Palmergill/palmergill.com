@@ -157,6 +157,15 @@ test('the account menu opens from the initial in the top menu', async ({ page })
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
 });
 
+test('one tap on a phone goes back to the home page', async ({ page }) => {
+    await signUp(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/portfolio/');
+    await expect(page.locator('#navMore')).toBeHidden();
+    await page.locator('#appNav').getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/);
+});
+
 test('holdings group by retirement account, and an account can be switched', async ({ page }) => {
     await signUp(page);
     await page.goto('/portfolio/');

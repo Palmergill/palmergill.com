@@ -8,6 +8,7 @@
     const RESEARCH = `${ROOT}research/`;
 
     const ICONS = {
+        home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
         overview: '<path d="M3 13h7V3H3zM14 21h7V11h-7zM14 7h7V3h-7zM3 21h7v-4H3z"/>',
         holdings: '<path d="M4 6h16M4 12h16M4 18h16"/>',
         gains: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
@@ -39,11 +40,11 @@
             <a class="app-nav__brand" href="${ROOT}">Portfolio</a>
             <nav class="app-nav__links" id="tabs" aria-label="Portfolio sections">
                 ${SECTIONS.map(renderLink).join('')}
-                <button type="button" class="app-nav__more" id="navMore" aria-expanded="false"><i id="navInitial" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+                <a class="app-nav__home" href="/" title="palmergill.com">${icon('home')}<span>Home</span></a>
+                <button type="button" class="app-nav__more" id="navMore" aria-expanded="false"><i id="navInitial" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Account</span></button>
             </nav>
             <div class="app-nav__foot">
                 <div class="app-nav__user" id="navUser"></div>
-                <a href="/">palmergill.com ↗</a>
             </div>`;
         const setOpen = (open) => {
             document.body.classList.toggle('nav-open', open);

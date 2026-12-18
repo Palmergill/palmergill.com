@@ -83,7 +83,8 @@ body.app {
 .app-nav__links a:hover { color: var(--ink); }
 .app-nav__links a[aria-current="page"] { color: var(--forest); background: rgba(189, 238, 174, 0.1); }
 .app-nav a:focus-visible, .app-nav button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-/* The account: an initial at the far right that opens its menu. */
+/* The account: an initial at the far right that opens its menu. Phones have
+   Home in its place; the home page's own menu signs out. */
 .app-nav__more { margin-left: auto; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--ink); font: 400 15px var(--font); cursor: pointer; transition: border-color 0.15s; }
 .app-nav__more:hover { border-color: var(--leaf); }
 .app-nav__more > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -133,17 +134,13 @@ body.nav-open .app-nav__foot { display: flex; position: absolute; top: calc(100%
     .app-nav { position: fixed; inset: auto 0 0 0; z-index: 60; height: auto; display: block; padding: 0 0 env(safe-area-inset-bottom); background: rgba(9, 24, 17, 0.9); border-top: 1px solid var(--line); }
     .app-nav__brand { display: none; }
     .app-nav__links { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; }
-    .app-nav__links a, .app-nav__more {
+    .app-nav__more, body.nav-open .app-nav__foot { display: none; }
+    .app-nav__links a {
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: auto; height: 60px; margin: 0; padding: 0; border: 0; border-radius: 0;
         font-size: 11px; text-align: center; color: var(--muted);
     }
     .app-nav__links a svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .app-nav__links a[aria-current="page"] { color: var(--leaf); background: none; }
-    .app-nav__more > span { position: static; width: auto; height: auto; clip: auto; }
-    .app-nav__more i { display: none; }
-    .app-nav__more i:not(:empty) + svg { display: block; }
-    body.nav-open .app-nav__foot { position: static; width: auto; padding: 14px 16px; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--line); }
-    body.nav-open .app-nav { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; }
     .app-top { position: sticky; right: auto; z-index: 50; height: auto; min-height: var(--top-h); flex-wrap: wrap; gap: 8px 10px; padding: 10px 16px; background: rgba(7, 19, 14, 0.78); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
     .app-top__title { position: static; width: auto; height: auto; clip: auto; font-size: 25px; margin-right: auto; }
     .app-search { order: 3; flex: 1 0 100%; width: auto; }
@@ -156,6 +153,12 @@ body.nav-open .app-nav__foot { display: flex; position: absolute; top: calc(100%
     .app-search { width: 150px; }
     .app-search kbd { display: none; }
     .app-search input { padding-right: 12px; }
+}
+@media (min-width: 901px) and (max-width: 1000px) {
+    .app-nav__links a { padding: 8px 7px; }
+    .app-nav__links .app-nav__home svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+    .app-nav__home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .app-search { width: 110px; }
 }
 
 @media (max-width: 560px) {
