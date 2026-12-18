@@ -103,7 +103,7 @@
         chart.setAttribute('aria-hidden', 'true');
         const defs = svg('defs');
         const grad = svg('linearGradient', { id: 'shelbyFill', x1: 0, y1: 0, x2: 0, y2: 1 });
-        grad.append(svg('stop', { offset: '0%', 'stop-color': '#e8828c' }), svg('stop', { offset: '100%', 'stop-color': '#c4485e' }));
+        grad.append(svg('stop', { offset: '0%', 'stop-color': '#e8828c' }), svg('stop', { offset: '100%', 'stop-color': '#ff8fa3' }));
         defs.append(grad);
         chart.append(defs);
         chart.append(svg('line', { x1: 0, x2: 400, y1: start[1], y2: start[1], class: 'shelby-ref' }));

@@ -149,18 +149,7 @@
         return c > 0 ? `+${text}` : c < 0 ? `\u2212${text}` : text;
     }
 
-    // The tracker's monogram: the same tint for the same ticker on every page.
-    function badge(ticker) {
-        let hash = 0;
-        for (const ch of ticker) hash = (hash * 131 + ch.charCodeAt(0)) % 997;
-        const mark = document.createElement('span');
-        mark.className = `pf-badge pf-badge--${hash % 8}`;
-        mark.setAttribute('aria-hidden', 'true');
-        mark.textContent = ticker.slice(0, 2).toUpperCase();
-        return mark;
-    }
-
-    // A research-home tile: monogram, ticker and price, name and day change, and
+    // A research-home tile: ticker and price, name and day change, and
     // the last month's closes when there are some. Shared with "Your holdings".
     function tile({ ticker, name, price, changePercent, spark }) {
         const btn = document.createElement('button');
@@ -187,7 +176,7 @@
         );
         const head = document.createElement('span');
         head.className = 'rt__head';
-        head.append(badge(ticker), text);
+        head.append(text);
         btn.append(head);
         const closes = (spark || []).filter((v) => Number.isFinite(v));
         if (closes.length > 1) {

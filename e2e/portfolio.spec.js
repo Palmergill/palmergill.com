@@ -145,3 +145,14 @@ test('the holdings page switches to closed positions, sorts, groups, and remembe
     await expect(page.locator('#holdingsTable th.pf-col-day')).toBeHidden();
     await expect(page.locator('#holdingsTable th.pf-col-gain')).toBeVisible();
 });
+
+test('the account menu opens from the initial in the top menu', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await expect(page.locator('#navUser')).toBeHidden();
+    await expect(page.locator('#navInitial')).not.toBeEmpty();
+    await page.locator('#navMore').click();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await page.locator('#main').click({ position: { x: 5, y: 5 } });
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+});

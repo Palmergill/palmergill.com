@@ -1,4 +1,4 @@
-// The Portfolio app's frame: the sidebar (a bottom bar on phones), the account
+// The Portfolio app's frame: the menu (a bottom bar on phones), the account
 // corner, and the ticker search in the top bar. Shared by the tracker and
 // its Research section. On the tracker the nav's links are ordinary hash
 // links, and portfolio.js marks the current one.
@@ -39,7 +39,7 @@
             <a class="app-nav__brand" href="${ROOT}">Portfolio</a>
             <nav class="app-nav__links" id="tabs" aria-label="Portfolio sections">
                 ${SECTIONS.map(renderLink).join('')}
-                <button type="button" class="app-nav__more" id="navMore" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+                <button type="button" class="app-nav__more" id="navMore" aria-expanded="false"><i id="navInitial" aria-hidden="true"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
             </nav>
             <div class="app-nav__foot">
                 <div class="app-nav__user" id="navUser"></div>
@@ -74,8 +74,8 @@
             box.innerHTML = `<a href="${loginHref()}">Sign in</a>`;
             return;
         }
-        box.innerHTML = '<span class="app-nav__who"><i aria-hidden="true"></i><span></span></span><button type="button">Sign out</button>';
-        box.querySelector('.app-nav__who i').textContent = username.slice(0, 1).toUpperCase();
+        box.innerHTML = '<span class="app-nav__who"><span></span></span><button type="button">Sign out</button>';
+        document.getElementById('navInitial').textContent = username.slice(0, 1).toUpperCase();
         box.querySelector('.app-nav__who span').textContent = username;
         box.querySelector('button').addEventListener('click', async () => {
             await fetch('/login/logout', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(() => {});

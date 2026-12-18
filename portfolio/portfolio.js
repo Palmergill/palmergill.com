@@ -344,6 +344,7 @@
         renderHero(data);
         renderMetrics(data);
         renderToday(data);
+        renderMap(data);
         renderUpcoming(data);
         renderTopHoldings(data);
         renderSectors(data);
@@ -481,15 +482,12 @@
         $('todayCard').hidden = t.dayChange == null;
         if (t.dayChange == null) return;
         $('todaySub').textContent = t.dayStart ? "Since midnight CT" : '';
-        $('todayChange').innerHTML = privacy
-            ? `<p class="pf-today ${tone(t.dayChange)}">${fmtPct(t.dayChangePct, true)}</p>`
-            : `<p class="pf-today ${tone(t.dayChange)}">${fmtSigned(t.dayChange, true)}</p><p class="pf-sub ${tone(t.dayChange)}">${fmtPct(t.dayChangePct, true)}</p>`;
         $('todayCard').classList.toggle('is-up', t.dayChange > 0);
         $('todayCard').classList.toggle('is-down', t.dayChange < 0);
         const widest = Math.max(...movers.map((p) => Math.abs(p[key])), 0) || 1;
         $('moversBody').innerHTML = movers.map((p) => `
             <tr data-ticker="${escapeHtml(p.ticker)}">
-                <td><span class="pf-sec">${badge(p.ticker)}${securityLink(p)}</span></td>
+                <td><span class="pf-sec">${securityLink(p)}</span></td>
                 <td class="pf-mover"><span class="pf-mover__bar ${tone(p.dayChange)}" style="width:${(Math.abs(p[key]) / widest * 100).toFixed(0)}%"></span></td>
                 ${dayPill(p)}
             </tr>`).join('');
@@ -508,6 +506,55 @@
     const upcoming = { key: null, events: [] };
     const eventDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
     const UPCOMING_ROWS = 6;
+    // The day as a map, squarified: positions fill rows along the shorter side,
+    // largest first, each row closed once another block would make it thinner.
+    const MAP_BLOCKS = 24;
+    const phone = window.matchMedia('(max-width: 560px)');
+    function squarify(items, width, height) {
+        const area = items.reduce((sum, p) => sum + p.marketValue, 0) || 1;
+        const sized = items.map((p) => ({ p, a: (p.marketValue / area) * width * height }));
+        const placed = [];
+        let x = 0;
+        let y = 0;
+        let w = width;
+        let h = height;
+        const worst = (row, side) => {
+            const total = row.reduce((sum, r) => sum + r.a, 0);
+            return Math.max(...row.map((r) => Math.max((side * side * r.a) / (total * total), (total * total) / (side * side * r.a))));
+        };
+        while (sized.length) {
+            const side = Math.min(w, h);
+            const row = [sized.shift()];
+            while (sized.length && worst([...row, sized[0]], side) <= worst(row, side)) row.push(sized.shift());
+            const depth = row.reduce((sum, r) => sum + r.a, 0) / side;
+            let along = 0;
+            row.forEach((r) => {
+                const length = r.a / depth;
+                placed.push(w >= h ? { p: r.p, x, y: y + along, w: depth, h: length } : { p: r.p, x: x + along, y, w: length, h: depth });
+                along += length;
+            });
+            if (w >= h) { x += depth; w -= depth; } else { y += depth; h -= depth; }
+        }
+        return placed;
+    }
+    function moveShade(pct) {
+        const size = Math.abs(pct ?? 0);
+        if (size < 0.0005) return 'is-flat';
+        return `${pct > 0 ? 'is-up' : 'is-down'}${size < 0.01 ? 1 : size < 0.025 ? 2 : 3}`;
+    }
+    function renderMap(data) {
+        const blocks = data.positions.filter((p) => p.marketValue > 0).slice(0, MAP_BLOCKS);
+        $('mapCard').hidden = data.totals.dayChange == null || blocks.length < 2;
+        if ($('mapCard').hidden) return;
+        const [width, height] = phone.matches ? [80, 100] : [350, 100];
+        const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
+        $('dayMap').innerHTML = squarify(blocks, width, height).map(({ p, x, y, w, h }) => {
+            const move = p.dayChangePct == null ? 'No change yet' : fmtPct(p.dayChangePct, true);
+            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} today" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
+        }).join('');
+    }
+    phone.addEventListener('change', () => { if (lastData) renderMap(lastData); });
+
     function renderUpcoming(data) {
         const key = data.positions.map((p) => p.ticker).sort().join(',');
         if (key !== upcoming.key) {
@@ -638,15 +685,17 @@
         renderSectors(lastData);
     });
 
-    // A round monogram for a security, its tint fixed by the ticker.
-    function badge(ticker) {
-        let hash = 0;
-        for (const ch of ticker) hash = (hash * 131 + ch.charCodeAt(0)) % 997;
-        return `<span class="pf-badge pf-badge--${hash % 8}" aria-hidden="true">${escapeHtml(ticker.slice(0, 2).toUpperCase())}</span>`;
+    // A company by name, or by ticker where no name is known; the label says both.
+    function companyLink(p) {
+        if (!p.name || p.name === p.ticker) return securityLink(p);
+        return `<a class="pf-ticker" href="${holdingHref(p.ticker)}" aria-label="${escapeHtml(p.name)}, ${escapeHtml(p.ticker)}">${escapeHtml(p.name)}</a>`;
     }
-
+    function tickerNote(p) {
+        return p.name && p.name !== p.ticker ? escapeHtml(p.ticker) : '';
+    }
     function securityCell(p) {
-        return `<span class="pf-sec">${badge(p.ticker)}<span class="pf-sec__text">${securityLink(p)}${p.name && p.name !== p.ticker ? `<span class="pf-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>` : ''}</span></span>`;
+        const note = tickerNote(p);
+        return `<span class="pf-sec"><span class="pf-sec__text">${companyLink(p)}${note ? `<span class="pf-sub">${note}</span>` : ''}</span></span>`;
     }
 
     function gainCell(p, extra = '') {
@@ -691,7 +740,7 @@
         els.topHoldingsBody.innerHTML = top.map((p) => `
             <tr data-ticker="${escapeHtml(p.ticker)}">
                 <td>${securityCell(p)}</td>
-                ${weightCell(p)}
+                ${weightCell(p, 'pf-hide-sm')}
                 <td class="num pf-strong">${fmtMoney(p.marketValue, true)}</td>
                 ${dayCell(p)}
                 ${gainCell(p, 'pf-hide-sm')}
@@ -756,7 +805,7 @@
         return `<td class="num pf-strong ${extra}">${flag}${p.weight == null ? '—' : fmtPct(p.weight)}</td>`;
     }
 
-    // The ticker and name, with what you hold under them.
+    // The company, with its ticker and what you hold under it.
     function holdingCell(p) {
         let price;
         if (p.price == null) price = p.priceStatus === 'pending' ? 'price loading…' : 'price unavailable';
@@ -766,8 +815,8 @@
             if (p.priceStatus === 'trade') price += ' · last trade';
         }
         const held = privacy ? price : `${fmtShares(p.shares)} × ${price}`;
-        const name = p.name && p.name !== p.ticker ? `<span class="pf-holding__name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>` : '';
-        return `<span class="pf-sec">${badge(p.ticker)}<span class="pf-sec__text"><span class="pf-holding__top">${securityLink(p)}${name}</span><span class="pf-sub">${held}</span></span></span>`;
+        const sub = [tickerNote(p), held].filter(Boolean).join(' · ');
+        return `<span class="pf-sec"><span class="pf-sec__text"><span class="pf-holding__top">${companyLink(p)}</span><span class="pf-sub">${sub}</span></span></span>`;
     }
     function changeCell(amount, pct, extra) {
         if (amount == null) return `<td class="num pf-muted ${extra}">—</td>`;
@@ -1466,7 +1515,7 @@
         });
         const shade = (r) => {
             const strength = Math.min(1, Math.abs(r) / 0.08) * 0.4 + 0.05;
-            return `background: rgba(${r >= 0 ? '31, 122, 77' : '166, 61, 47'}, ${strength.toFixed(2)})`;
+            return `background: rgba(${r >= 0 ? '127, 219, 162' : '255, 156, 138'}, ${strength.toFixed(2)})`;
         };
         $('monthlyCard').hidden = !months.size;
         $('monthlyTable').innerHTML = `
@@ -2017,7 +2066,7 @@
     // the right, and the first, middle and last date along the bottom.
     // `label` formats a value; the portfolio's dollar labels drop out in
     // privacy mode, a stock's own prices don't.
-    function sparseAxes(root, points, { lo, hi, x, y, width, height, pad, label: format = privacy ? null : compactMoney }) {
+    function sparseAxes(root, points, { lo, hi, x, y, width, height, pad, inset = 0, label: format = privacy ? null : compactMoney }) {
         // Rounded to two figures of the chart's span, so they read cleanly.
         const step = 10 ** (Math.floor(Math.log10(hi - lo || 1)) - 1);
         const round = (v) => Math.round(v / step) * step;
@@ -2037,7 +2086,7 @@
         const fmt = new Intl.DateTimeFormat('en-US', long ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', timeZone: 'UTC' });
         const mid = Math.floor((points.length - 1) / 2);
         [[0, 'start'], [mid, 'middle'], [points.length - 1, 'end']].forEach(([i, anchor]) => {
-            const label = svg('text', { class: 'pf-chart__axis', x: x(i), y: height - 4, 'text-anchor': anchor });
+            const label = svg('text', { class: 'pf-chart__axis', x: Math.max(x(i), inset), y: height - 4, 'text-anchor': anchor });
             label.textContent = fmt.format(new Date(`${points[i].date}T00:00:00Z`));
             root.appendChild(label);
         });
@@ -2107,8 +2156,8 @@
         const width = host.clientWidth;
         const height = host.clientHeight;
         if (!width) return; // hidden tab: drawn when it's shown
-        // Room on the right for three value labels and below for three dates.
-        const pad = { top: 10, right: 46, bottom: 22, left: 4 };
+        // The line starts at the screen's edge. Room on the right for three value labels and below for three dates.
+        const pad = { top: 10, right: 58, bottom: 30, left: 0 };
         const innerW = width - pad.left - pad.right;
         const innerH = height - pad.top - pad.bottom;
 
@@ -2125,11 +2174,15 @@
         const path = (indices, key) => indices.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(points[i][key]).toFixed(1)}`).join('');
 
         const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Portfolio value from ${points[0].date} to ${points[points.length - 1].date}` });
-        sparseAxes(root, points, { lo, hi, x, y, width, height, pad });
+        // The line bleeds off the left edge; its first date keeps the page's margin.
+        const inset = parseFloat(getComputedStyle($('historyRanges')).marginLeft) || 0;
+        sparseAxes(root, points, { lo, hi, x, y, width, height, pad, inset });
         // Private, the tooltip gives the return from the range's start.
         const returns = privacy ? points.map((_, i) => rangeReturn(points.slice(0, i + 1)).pct) : null;
 
-        areaFill(root, path(points.map((_, i) => i), 'value'), 'pfHistoryFill', x(0), x(points.length - 1), pad.top + innerH);
+        // The fill runs on under the labels to the far edge.
+        const all = path(points.map((_, i) => i), 'value');
+        areaFill(root, `${all}L${width},${y(points[points.length - 1].value).toFixed(1)}`, 'pfHistoryFill', x(0), width, height);
         runs(points, (p) => !p.estimated).forEach((indices) => {
             root.appendChild(svg('path', { class: 'pf-chart__line', pathLength: 1, d: path(indices, 'value') }));
         });
