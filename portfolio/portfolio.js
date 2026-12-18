@@ -105,8 +105,6 @@
         allHoldingsLink: $('allHoldingsLink'),
         holdingsSub: $('holdingsSub'),
         holdingsBody: document.querySelector('#holdingsTable tbody'),
-        closedCard: $('closedCard'),
-        closedSub: $('closedSub'),
         closedBody: document.querySelector('#closedTable tbody'),
         transactionsSub: $('transactionsSub'),
         transactionsBody: document.querySelector('#transactionsTable tbody'),
@@ -640,16 +638,6 @@
         renderSectors(lastData);
     });
 
-    function priceCell(p) {
-        if (p.price == null) {
-            const label = p.priceStatus === 'pending' ? 'Loading…' : 'Unavailable';
-            return `<span class="pf-muted">${label}</span>`;
-        }
-        const note = p.priceStatus === 'stale' ? `<span class="pf-sub">close ${fmtDay(p.priceAsOf)}</span>`
-            : p.priceStatus === 'trade' ? '<span class="pf-sub">last trade</span>' : '';
-        return `${fmtPrice(p.price)}${note}`;
-    }
-
     // A round monogram for a security, its tint fixed by the ticker.
     function badge(ticker) {
         let hash = 0;
@@ -711,80 +699,194 @@
             </tr>`).join('') || '<tr><td colspan="6" class="pf-muted">No open positions.</td></tr>';
     }
 
-    // The holdings table's sort: none (by value, as served) until a header is
-    // clicked; text sorts A to Z first, numbers largest first.
-    const sort = { key: null, dir: -1 };
+    // How the holdings table is laid out: its sort, whether it's grouped by
+    // sector, and which change a phone shows. Remembered per browser.
+    const layout = { key: 'marketValue', dir: -1, grouped: false, change: 'day' };
+    try {
+        const saved = JSON.parse(localStorage.getItem('pf.holdings') || '{}');
+        if ([...$('holdingsSort').options].some((o) => o.value === `${saved.key}:${saved.dir}`)) {
+            layout.key = saved.key;
+            layout.dir = saved.dir;
+        }
+        layout.grouped = saved.grouped === true;
+        if (saved.change === 'gain') layout.change = 'gain';
+    } catch { /* storage blocked, or not ours */ }
+    function setLayout(changes) {
+        Object.assign(layout, changes);
+        try { localStorage.setItem('pf.holdings', JSON.stringify(layout)); } catch { /* storage blocked */ }
+        if (lastData) renderHoldings(lastData);
+    }
+    let holdingsView = 'open';
+
     function sortedPositions(list) {
-        if (!sort.key) return list;
         return [...list].sort((a, b) => {
-            const av = a[sort.key];
-            const bv = b[sort.key];
+            const av = a[layout.key];
+            const bv = b[layout.key];
             if (av == null && bv == null) return 0;
             if (av == null) return 1;
             if (bv == null) return -1;
-            return (typeof av === 'string' ? av.localeCompare(bv) : av - bv) * sort.dir;
+            return (typeof av === 'string' ? av.localeCompare(bv) : av - bv) * layout.dir;
         });
     }
+    // A header sorts text A to Z first, numbers largest first, then flips.
     document.querySelector('#holdingsTable thead').addEventListener('click', (event) => {
         const th = event.target.closest('th[data-sort]');
-        if (!th || !lastData) return;
+        if (!th) return;
         const key = th.dataset.sort;
-        const text = key === 'ticker' || key === 'firstTrade';
-        if (sort.key === key) sort.dir = -sort.dir;
-        else { sort.key = key; sort.dir = text ? 1 : -1; }
+        setLayout({ key, dir: layout.key === key ? -layout.dir : key === 'ticker' ? 1 : -1 });
+    });
+    $('holdingsSort').addEventListener('change', (event) => {
+        const [key, dir] = event.target.value.split(':');
+        setLayout({ key, dir: Number(dir) });
+    });
+    $('groupToggle').addEventListener('click', () => setLayout({ grouped: !layout.grouped }));
+    $('changeModes').addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-change]');
+        if (button) setLayout({ change: button.dataset.change });
+    });
+    $('holdingsViews').addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-view]');
+        if (!button || !lastData) return;
+        holdingsView = button.dataset.view;
         renderHoldings(lastData);
     });
+
     function weightCell(p, extra = '') {
         const flag = p.weight > CONCENTRATED ? '<span class="pf-flag" title="Over 25% of the portfolio"></span>' : '';
         return `<td class="num pf-strong ${extra}">${flag}${p.weight == null ? '—' : fmtPct(p.weight)}</td>`;
     }
 
+    // The ticker and name, with what you hold under them.
+    function holdingCell(p) {
+        let price;
+        if (p.price == null) price = p.priceStatus === 'pending' ? 'price loading…' : 'price unavailable';
+        else {
+            price = fmtPrice(p.price);
+            if (p.priceStatus === 'stale') price += ` · close ${fmtDay(p.priceAsOf)}`;
+            if (p.priceStatus === 'trade') price += ' · last trade';
+        }
+        const held = privacy ? price : `${fmtShares(p.shares)} × ${price}`;
+        const name = p.name && p.name !== p.ticker ? `<span class="pf-holding__name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>` : '';
+        return `<span class="pf-sec">${badge(p.ticker)}<span class="pf-sec__text"><span class="pf-holding__top">${securityLink(p)}${name}</span><span class="pf-sub">${held}</span></span></span>`;
+    }
+    function changeCell(amount, pct, extra) {
+        if (amount == null) return `<td class="num pf-muted ${extra}">—</td>`;
+        const cls = tone(amount);
+        if (privacy) return `<td class="num ${extra} ${cls}">${fmtPct(pct, true)}</td>`;
+        return `<td class="num ${extra} ${cls}">${fmtSigned(amount, true)}${pct == null ? '' : `<span class="pf-sub ${cls}">${fmtPct(pct, true)}</span>`}</td>`;
+    }
+    // Value, its share of the portfolio, and that share as a bar.
+    function valueCell(p) {
+        if (p.marketValue == null) return '<td class="num pf-muted">—</td>';
+        const heavy = p.weight > CONCENTRATED;
+        const bar = `<span class="pf-weight ${heavy ? 'is-heavy' : ''}"${heavy ? ' title="Over 25% of the portfolio"' : ''}><i><b style="width:${((p.weight || 0) * 100).toFixed(1)}%"></b></i><span>${fmtPct(p.weight)}</span></span>`;
+        return `<td class="num pf-strong">${privacy ? '' : fmtMoney(p.marketValue, true)}${bar}</td>`;
+    }
+    function holdingRow(p) {
+        return `
+            <tr data-ticker="${escapeHtml(p.ticker)}">
+                <td>${holdingCell(p)}</td>
+                ${sparkCell(p, 'pf-hide-md')}
+                ${changeCell(p.dayChange, p.dayChangePct, 'pf-col-day')}
+                ${changeCell(p.gain, p.gainPct, 'pf-col-gain')}
+                <td class="num pf-hide-sm">${fmtMoney(p.costBasis, true)}${p.avgCost != null ? `<span class="pf-sub">${fmtPrice(p.avgCost)}/sh</span>` : ''}</td>
+                ${valueCell(p)}
+            </tr>`;
+    }
+
+    // A sector's positions summed as the server sums the whole portfolio: each
+    // figure over the positions that have it, so a missing price isn't a loss.
+    function sectorTotals(list) {
+        const sum = (rows, pick) => rows.reduce((total, p) => total + pick(p), 0);
+        const day = list.filter((p) => p.dayChange != null);
+        const dayChange = sum(day, (p) => p.dayChange);
+        const dayBase = sum(day, (p) => (p.dayChangePct ? p.dayChange / p.dayChangePct : p.marketValue - p.dayChange));
+        const gains = list.filter((p) => p.gain != null);
+        const gain = sum(gains, (p) => p.gain);
+        const gainCost = sum(gains, (p) => p.costBasis);
+        const costs = list.filter((p) => p.costBasis != null);
+        const priced = list.filter((p) => p.marketValue != null);
+        return {
+            dayChange: day.length ? dayChange : null,
+            dayChangePct: day.length && dayBase ? dayChange / dayBase : null,
+            gain: gains.length ? gain : null,
+            gainPct: gains.length && gainCost ? gain / gainCost : null,
+            costBasis: costs.length ? sum(costs, (p) => p.costBasis) : null,
+            marketValue: priced.length ? sum(priced, (p) => p.marketValue) : null,
+            weight: priced.length ? sum(priced, (p) => p.weight || 0) : null,
+        };
+    }
+    function groupedRows(positions) {
+        const groups = new Map();
+        positions.forEach((p) => {
+            const sector = p.sector || 'Unclassified';
+            if (!groups.has(sector)) groups.set(sector, []);
+            groups.get(sector).push(p);
+        });
+        // Largest sector first, whatever the order within each.
+        return [...groups].map(([sector, list]) => ({ sector, list, t: sectorTotals(list) }))
+            .sort((a, b) => (b.t.marketValue ?? -1) - (a.t.marketValue ?? -1))
+            .map(({ sector, list, t }) => `
+                <tr class="pf-group">
+                    <th scope="rowgroup">${escapeHtml(sector)} <span class="pf-group__count">${countFormat.format(list.length)}</span></th>
+                    <td class="pf-hide-md"></td>
+                    ${changeCell(t.dayChange, t.dayChangePct, 'pf-col-day')}
+                    ${changeCell(t.gain, t.gainPct, 'pf-col-gain')}
+                    <td class="num pf-hide-sm">${fmtMoney(t.costBasis, true)}</td>
+                    <td class="num">${t.marketValue == null ? '—' : `${privacy ? '' : fmtMoney(t.marketValue, true)}<span class="pf-sub">${fmtPct(t.weight)}</span>`}</td>
+                </tr>${list.map(holdingRow).join('')}`).join('');
+    }
+
     function renderHoldings(data) {
+        const t = data.totals;
+        const closed = data.closedPositions;
+        if (!closed.length) holdingsView = 'open';
+        const open = holdingsView === 'open';
+
+        const change = (label, amount, pct, sub) => (privacy
+            ? gainTile(label, fmtPct(pct, true), sub, tone(amount))
+            : gainTile(label, fmtSigned(amount, true), [pct == null ? '' : fmtPct(pct, true), sub].filter(Boolean).join(' '), tone(amount)));
+        $('holdingsSummary').innerHTML = [
+            privacy ? '' : gainTile('Value', fmtMoney(t.marketValue, true), t.pricedPositions < t.positions ? `${countFormat.format(t.pricedPositions)} of ${countFormat.format(t.positions)} priced` : ''),
+            change('Today', t.dayChange, t.dayChangePct, t.dayChange == null ? '' : 'since midnight CT'),
+            change('Unrealized gain', t.gain, t.gainPct, t.gain == null ? 'No cost basis' : privacy ? '' : `on ${fmtMoney(t.costBasis, true)}`),
+            gainTile('Open positions', countFormat.format(data.positions.length), closed.length ? `${countFormat.format(closed.length)} closed` : ''),
+        ].join('');
+
+        $('openCount').textContent = countFormat.format(data.positions.length);
+        $('closedCount').textContent = countFormat.format(closed.length);
+        $('holdingsViews').querySelectorAll('button').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.view === holdingsView));
+            if (b.dataset.view === 'closed') b.hidden = !closed.length;
+        });
+        $('openView').hidden = !open;
+        $('closedView').hidden = open;
+        $('holdingsControls').hidden = !open || !data.positions.length;
         const asOf = data.holdings.asOf;
-        els.holdingsSub.textContent = `${plural(data.positions.length, 'position')}${asOf ? ` · As of ${fmtDay(asOf)}` : ''}`;
+        const realized = closed.reduce((sum, c) => sum + (c.realizedGain || 0), 0);
+        els.holdingsSub.innerHTML = open
+            ? (asOf ? `As of ${fmtDay(asOf)}` : '')
+            : `<span class="${tone(realized)}">${fmtSigned(realized, true)}</span> realized`;
+
+        // Grouping says nothing until a sector is known.
+        const canGroup = knownSectors(data).length > 0;
+        const grouped = layout.grouped && canGroup;
+        $('groupToggle').hidden = !canGroup;
+        $('groupToggle').setAttribute('aria-pressed', String(grouped));
+        $('holdingsSort').value = `${layout.key}:${layout.dir}`;
+        $('changeModes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.change === layout.change)));
+        $('holdingsTable').classList.toggle('shows-gain', layout.change === 'gain');
         document.querySelectorAll('#holdingsTable th[data-sort]').forEach((th) => {
-            if (th.dataset.sort === sort.key) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending');
+            if (th.dataset.sort === layout.key) th.setAttribute('aria-sort', layout.dir > 0 ? 'ascending' : 'descending');
             else th.removeAttribute('aria-sort');
         });
-        els.holdingsBody.innerHTML = sortedPositions(data.positions).map((p) => `
-            <tr data-ticker="${escapeHtml(p.ticker)}">
-                <td>${securityCell(p)}</td>
-                ${weightCell(p, 'pf-hide-sm')}
-                <td class="num pf-strong">${fmtMoney(p.marketValue, true)}</td>
-                ${dayCell(p)}
-                ${sparkCell(p, 'pf-hide-md')}
-                <td class="num pf-hide-sm">${fmtShares(p.shares)}</td>
-                <td class="num pf-hide-sm">${priceCell(p)}</td>
-                <td class="num pf-hide-sm">${fmtMoney(p.costBasis, true)}${p.avgCost != null ? `<span class="pf-sub">${fmtPrice(p.avgCost)}/sh</span>` : ''}</td>
-                ${gainCell(p)}
-                <td class="num pf-hide-md ${tone(p.realizedGain)}">${fmtSigned(p.realizedGain, true)}</td>
-                <td class="num pf-hide-md">${fmtMonth(p.firstTrade)}<span class="pf-sub">${plural(p.trades, 'trade')}</span></td>
-            </tr>`).join('') || '<tr><td colspan="11" class="pf-muted">No open positions.</td></tr>';
-
-        const t = data.totals;
-        const realized = data.positions.reduce((sum, p) => sum + (p.realizedGain || 0), 0);
-        $('holdingsTotals').innerHTML = data.positions.length > 1 ? `
-            <tr>
-                <td>Total</td>
-                <td class="num pf-hide-sm">100%</td>
-                <td class="num">${fmtMoney(t.marketValue, true)}</td>
-                ${dayCell(t)}
-                <td class="pf-hide-md"></td>
-                <td class="pf-hide-sm"></td>
-                <td class="pf-hide-sm"></td>
-                <td class="num pf-hide-sm">${fmtMoney(t.costBasis, true)}</td>
-                ${gainCell(t)}
-                <td class="num pf-hide-md ${tone(realized)}">${data.positions.some((p) => p.realizedGain != null) ? fmtSigned(realized, true) : ''}</td>
-                <td class="pf-hide-md"></td>
-            </tr>` : '';
+        const positions = sortedPositions(data.positions);
+        els.holdingsBody.innerHTML = (grouped ? groupedRows(positions) : positions.map(holdingRow).join(''))
+            || '<tr><td colspan="6" class="pf-muted">No open positions.</td></tr>';
     }
 
     function renderClosed(data) {
-        const closed = data.closedPositions;
-        els.closedCard.hidden = !closed.length;
-        const realized = closed.reduce((sum, c) => sum + (c.realizedGain || 0), 0);
-        els.closedSub.innerHTML = `${plural(closed.length, 'position')} · <span class="${tone(realized)}">${fmtSigned(realized, true)}</span> realized`;
-        els.closedBody.innerHTML = closed.map((c) => `
+        els.closedBody.innerHTML = data.closedPositions.map((c) => `
             <tr data-ticker="${escapeHtml(c.ticker)}">
                 <td>${securityLink(c)}</td>
                 <td class="num pf-strong ${tone(c.realizedGain)}">${fmtSigned(c.realizedGain, true)}</td>

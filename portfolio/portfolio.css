@@ -859,3 +859,65 @@ tr:hover > td .pf-badge { transform: scale(1.1) rotate(-4deg); }
     .pf-total { padding-bottom: 16px; }
     .pf-history-value { font-size: 26px; }
 }
+
+/* Gains and losses keep their colour inside a table, over its ink. */
+.pf-table td.is-gain, .pf-table td .pf-sub.is-gain { color: var(--gain); }
+.pf-table td.is-loss, .pf-table td .pf-sub.is-loss { color: var(--loss); }
+
+/* Holdings: the open/closed switch, the table's controls, and its rows. */
+.pf-holdings-head { flex-wrap: wrap; gap: 14px 20px; align-items: flex-start; }
+.pf-switch { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border-radius: 999px; }
+.pf-switch button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--soft); padding: 5px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.pf-switch button[hidden] { display: none; }
+.pf-switch button:hover { color: var(--ink); }
+.pf-switch button[aria-pressed="true"] { background: var(--card); color: var(--forest); font-weight: 600; box-shadow: 0 1px 2px rgba(31, 42, 36, 0.14); }
+.pf-switch button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.pf-switch button span { margin-left: 3px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pf-switch--phone { display: none; }
+.pf-holdings-head .pf-card__sub:empty { display: none; }
+.pf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf-controls[hidden] { display: none; }
+.pf-controls .pf-button[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: #fff; }
+.pf-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.pf-sort select { font: inherit; font-size: 13px; color: var(--ink); height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--card); }
+.pf-sort select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.pf-holding__top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pf-holding__name { font-size: 12.5px; color: var(--muted); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
+.pf-weight { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.pf-weight i { width: 48px; height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; }
+.pf-weight b { display: block; height: 100%; border-radius: 2px; background: var(--forest); }
+.pf-weight.is-heavy b { background: var(--gold); }
+.pf-table .pf-group th, .pf-table .pf-group td { padding-top: 14px; padding-bottom: 10px; background: none; border-bottom: 1px solid var(--line-strong); font-weight: 600; }
+.pf-table .pf-group:not(:first-child) th, .pf-table .pf-group:not(:first-child) td { padding-top: 26px; }
+.pf-table .pf-group th { font-size: 13.5px; letter-spacing: 0; text-transform: none; color: var(--forest); vertical-align: middle; }
+.pf-group__count { margin-left: 4px; font-weight: 400; color: var(--muted); }
+
+@media (max-width: 560px) {
+    /* A phone has room for one change; the switch picks which. */
+    .pf-switch--phone { display: inline-flex; }
+    .pf-holdings .pf-col-gain, .pf-holdings.shows-gain .pf-col-day { display: none; }
+    .pf-holdings.shows-gain .pf-col-gain { display: table-cell; }
+    .pf-holding__name { display: none; }
+    .pf-controls { width: 100%; gap: 10px; }
+    .pf-sort { flex: 1 1 100%; }
+    .pf-sort select { flex: 1; height: 36px; }
+    .pf-weight i { width: 32px; }
+}
+
+/* The sort arrow sits before a number column's label, so the label stays
+   over its figures; the weights share one width, so their bars line up. */
+.pf-holdings th.num[data-sort] button { flex-direction: row-reverse; }
+.pf-weight { font-variant-numeric: tabular-nums; }
+.pf-weight span { min-width: 4.2ch; text-align: right; }
+@media (max-width: 860px) {
+    /* A long name gives way before the figures do. */
+    .pf-holdings td:first-child, .pf-table.pf-holdings .pf-group th { width: 100%; max-width: 0; white-space: normal; }
+    .pf-holdings .pf-sec, .pf-holdings .pf-sec__text { min-width: 0; max-width: 100%; }
+    .pf-holdings .pf-badge { flex: none; }
+    .pf-holdings .pf-ticker { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pf-holdings .pf-holding__name { white-space: nowrap; min-width: 0; }
+    .pf-holdings .pf-tag { flex: none; margin-left: 0; white-space: nowrap; }
+}
+@media (max-width: 760px) { #holdingsSummary { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .pf-holdings .pf-tag { display: none; } }

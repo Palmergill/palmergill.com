@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="app-shell.css?v=11">
-    <link rel="stylesheet" href="portfolio.css?v=42">
+    <link rel="stylesheet" href="portfolio.css?v=43">
 </head>
 <body class="app">
 <noscript>
@@ -189,41 +189,56 @@
                 </div>
             </div>
 
-            <!-- Holdings: every open position, then everything you've sold out of. -->
+            <!-- Holdings: the totals, then open positions or the ones you've sold out of. -->
             <div class="pf-panel" data-panel="holdings" hidden>
+                <div class="pf-tiles" id="holdingsSummary"></div>
                 <section class="pf-card">
-                    <div class="pf-card__head">
-                        <h2 class="pf-card__title">Open positions</h2>
-                        <p class="pf-card__sub" id="holdingsSub"></p>
+                    <div class="pf-card__head pf-card__head--row pf-holdings-head">
+                        <div>
+                            <div class="pf-switch" id="holdingsViews" role="group" aria-label="Positions">
+                                <button type="button" data-view="open" aria-pressed="true">Open <span id="openCount"></span></button>
+                                <button type="button" data-view="closed" aria-pressed="false">Closed <span id="closedCount"></span></button>
+                            </div>
+                            <p class="pf-card__sub" id="holdingsSub"></p>
+                        </div>
+                        <div class="pf-controls" id="holdingsControls">
+                            <div class="pf-switch pf-switch--phone" id="changeModes" role="group" aria-label="Change shown">
+                                <button type="button" data-change="day" aria-pressed="true">Today</button>
+                                <button type="button" data-change="gain" aria-pressed="false">Total</button>
+                            </div>
+                            <button type="button" class="pf-button pf-button--quiet" id="groupToggle" aria-pressed="false">Group by sector</button>
+                            <label class="pf-sort">Sort
+                                <select id="holdingsSort">
+                                    <option value="marketValue:-1">Value, largest</option>
+                                    <option value="marketValue:1">Value, smallest</option>
+                                    <option value="dayChangePct:-1">Today %, best</option>
+                                    <option value="dayChangePct:1">Today %, worst</option>
+                                    <option value="gainPct:-1">Total gain %, best</option>
+                                    <option value="gainPct:1">Total gain %, worst</option>
+                                    <option value="costBasis:-1">Cost, largest</option>
+                                    <option value="costBasis:1">Cost, smallest</option>
+                                    <option value="ticker:1">Ticker, A to Z</option>
+                                    <option value="ticker:-1">Ticker, Z to A</option>
+                                </select>
+                            </label>
+                        </div>
                     </div>
-                    <div class="pf-table-wrap pf-table-wrap--sticky">
-                        <table class="pf-table pf-table--sticky" id="holdingsTable">
+                    <div class="pf-table-wrap pf-table-wrap--sticky" id="openView">
+                        <table class="pf-table pf-table--sticky pf-holdings" id="holdingsTable">
                             <thead>
                                 <tr>
                                     <th scope="col" data-sort="ticker"><button type="button">Security</button></th>
-                                    <th scope="col" class="num pf-hide-sm" data-sort="weight"><button type="button">Weight</button></th>
-                                    <th scope="col" class="num" data-sort="marketValue"><button type="button">Value</button></th>
-                                    <th scope="col" class="num" data-sort="dayChangePct"><button type="button">Day</button></th>
                                     <th scope="col" class="num pf-hide-md">30 days</th>
-                                    <th scope="col" class="num pf-hide-sm" data-sort="shares"><button type="button">Shares</button></th>
-                                    <th scope="col" class="num pf-hide-sm" data-sort="price"><button type="button">Price</button></th>
+                                    <th scope="col" class="num pf-col-day" data-sort="dayChangePct"><button type="button">Today</button></th>
+                                    <th scope="col" class="num pf-col-gain" data-sort="gainPct"><button type="button">Total gain</button></th>
                                     <th scope="col" class="num pf-hide-sm" data-sort="costBasis"><button type="button">Cost</button></th>
-                                    <th scope="col" class="num" data-sort="gainPct"><button type="button">Gain</button></th>
-                                    <th scope="col" class="num pf-hide-md" data-sort="realizedGain"><button type="button">Realized</button></th>
-                                    <th scope="col" class="num pf-hide-md" data-sort="firstTrade"><button type="button">Since</button></th>
+                                    <th scope="col" class="num" data-sort="marketValue"><button type="button">Value</button></th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
-                            <tfoot id="holdingsTotals"></tfoot>
                         </table>
                     </div>
-                </section>
-                <section class="pf-card" id="closedCard">
-                    <div class="pf-card__head">
-                        <h2 class="pf-card__title">Closed positions</h2>
-                        <p class="pf-card__sub" id="closedSub"></p>
-                    </div>
-                    <div class="pf-table-wrap">
+                    <div class="pf-table-wrap" id="closedView" hidden>
                         <table class="pf-table" id="closedTable">
                             <thead>
                                 <tr>
@@ -238,14 +253,6 @@
                             <tbody></tbody>
                         </table>
                     </div>
-                </section>
-
-                <section class="pf-card" id="splitsCard" hidden>
-                    <div class="pf-card__head">
-                        <h2 class="pf-card__title">Stock splits</h2>
-                        <p class="pf-card__sub" id="splitsSub"></p>
-                    </div>
-                    <div class="pf-table-wrap"><table class="pf-table" id="splitsTable"></table></div>
                 </section>
             </div>
 
@@ -305,6 +312,14 @@
                             <button type="button" class="pf-button pf-button--quiet" id="pageNext">Older</button>
                         </span>
                     </div>
+                </section>
+
+                <section class="pf-card" id="splitsCard" hidden>
+                    <div class="pf-card__head">
+                        <h2 class="pf-card__title">Stock splits</h2>
+                        <p class="pf-card__sub" id="splitsSub"></p>
+                    </div>
+                    <div class="pf-table-wrap"><table class="pf-table" id="splitsTable"></table></div>
                 </section>
             </div>
 
@@ -576,6 +591,6 @@
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="app-shell.js?v=6"></script>
-    <script src="portfolio.js?v=53"></script>
+    <script src="portfolio.js?v=54"></script>
 </body>
 </html>

@@ -86,3 +86,62 @@ test('a multi-broker trade history uploads through the file picker and fills eve
     await page.getByRole('button', { name: 'Stop watching TSLA' }).click();
     await expect(page.locator('#watchSub')).toHaveText('No tickers yet.');
 });
+
+test('the holdings page switches to closed positions, sorts, groups, and remembers its layout', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await page.getByText('Or paste CSV text').click();
+    await page.getByPlaceholder(/Symbol,Quantity/).fill([
+        'date,source,account,type,security,quantity,price,amount_usd,fees_usd,realized_gain_loss,notes',
+        '2024-02-06,Uploaded CSV,Robinhood,buy,AAPL,10,150.00,1500.00,0,,',
+        '2024-03-06,Uploaded CSV,Robinhood,buy,XOM,30,100.00,3000.00,0,,',
+        '2024-04-06,Uploaded CSV,Robinhood,buy,MSFT,4,330.00,1320.00,0,,',
+        '2024-05-06,Uploaded CSV,Robinhood,buy,KO,10,60.00,600.00,0,,',
+        '2024-06-06,Uploaded CSV,Robinhood,sell,KO,10,50.00,500.00,0,,',
+    ].join('\n'));
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('Imported 5 trades.')).toBeVisible();
+    await page.getByRole('link', { name: 'Holdings', exact: true }).click();
+
+    const rows = page.locator('#holdingsTable tbody tr[data-ticker]');
+    const tickers = () => rows.evaluateAll((all) => all.map((row) => row.dataset.ticker));
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('#holdingsSummary')).toContainText('1 closed');
+
+    // The menu and the headers drive one sort.
+    await page.locator('#holdingsSort').selectOption('ticker:1');
+    expect(await tickers()).toEqual(['AAPL', 'MSFT', 'XOM']);
+    await page.locator('#holdingsTable').getByRole('button', { name: 'Cost' }).click();
+    expect(await tickers()).toEqual(['XOM', 'AAPL', 'MSFT']);
+    await expect(page.locator('#holdingsSort')).toHaveValue('costBasis:-1');
+
+    // The closed position's loss reads as one, in the loss colour.
+    await page.getByRole('button', { name: 'Closed 1' }).click();
+    await expect(page.locator('#openView')).toBeHidden();
+    const realized = page.locator('#closedTable tr[data-ticker="KO"] td').nth(1);
+    await expect(realized).toHaveText('−$100');
+    const colours = await realized.evaluate((cell) => {
+        const probe = document.createElement('i');
+        probe.className = 'is-loss';
+        document.body.append(probe);
+        return [getComputedStyle(cell).color, getComputedStyle(probe).color];
+    });
+    expect(colours[0]).toBe(colours[1]);
+    await page.getByRole('button', { name: 'Open 3' }).click();
+
+    await page.getByRole('button', { name: 'Group by sector' }).click();
+    await expect(page.locator('#holdingsTable .pf-group').first()).toBeVisible();
+    await expect(rows).toHaveCount(3);
+
+    await page.reload();
+    await expect(page.locator('#holdingsTable .pf-group').first()).toBeVisible();
+    await expect(page.locator('#holdingsSort')).toHaveValue('costBasis:-1');
+
+    // A phone shows one change at a time.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.locator('#holdingsTable th.pf-col-day')).toBeVisible();
+    await expect(page.locator('#holdingsTable th.pf-col-gain')).toBeHidden();
+    await page.locator('#changeModes').getByRole('button', { name: 'Total' }).click();
+    await expect(page.locator('#holdingsTable th.pf-col-day')).toBeHidden();
+    await expect(page.locator('#holdingsTable th.pf-col-gain')).toBeVisible();
+});
