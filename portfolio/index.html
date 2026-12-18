@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="app-shell.css?v=12">
-    <link rel="stylesheet" href="portfolio.css?v=44">
+    <link rel="stylesheet" href="portfolio.css?v=45">
 </head>
 <body class="app">
 <noscript>
@@ -208,7 +208,13 @@
                                 <button type="button" data-change="day" aria-pressed="true">Today</button>
                                 <button type="button" data-change="gain" aria-pressed="false">Total</button>
                             </div>
-                            <button type="button" class="pf-button pf-button--quiet" id="groupToggle" aria-pressed="false">Group by sector</button>
+                            <label class="pf-sort">Group
+                                <select id="holdingsGroup">
+                                    <option value="none">None</option>
+                                    <option value="sector">Sector</option>
+                                    <option value="account">Retirement</option>
+                                </select>
+                            </label>
                             <label class="pf-sort">Sort
                                 <select id="holdingsSort">
                                     <option value="marketValue:-1">Value, largest</option>
@@ -225,6 +231,7 @@
                             </label>
                         </div>
                     </div>
+                    <p class="pf-note pf-kind-note" id="kindNote" hidden></p>
                     <div class="pf-table-wrap pf-table-wrap--sticky" id="openView">
                         <table class="pf-table pf-table--sticky pf-holdings" id="holdingsTable">
                             <thead>
@@ -328,6 +335,13 @@
             <!-- Accounts: what happened where. Activity, not cost basis: account
                  labels across exports don't line up well enough to split that. -->
             <div class="pf-panel" data-panel="accounts" hidden>
+                <section class="pf-card" id="kindsCard">
+                    <div class="pf-card__head">
+                        <h2 class="pf-card__title">Retirement accounts</h2>
+                        <p class="pf-card__sub">Holdings can be grouped by these. Set from each account's name until you choose.</p>
+                    </div>
+                    <ul class="pf-kinds" id="accountKinds"></ul>
+                </section>
                 <section class="pf-card">
                     <div class="pf-card__head">
                         <h2 class="pf-card__title">By account</h2>
@@ -593,6 +607,6 @@
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="app-shell.js?v=7"></script>
-    <script src="portfolio.js?v=55"></script>
+    <script src="portfolio.js?v=56"></script>
 </body>
 </html>

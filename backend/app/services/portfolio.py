@@ -14,9 +14,14 @@ Positions are per security across every account, at average cost. Account
 labels in real exports don't line up (one brokerage's history under two
 names, say), so splitting cost basis by account would sell shares an account
 never bought; the per-account view is activity, not cost basis.
+
+The one split that holds up is retirement against everything else
+(`split_by_kind`): two names for one account nearly always fall on the same
+side, and a sell its own side can't cover is taken from the other.
 """
 import csv
 import io
+import json
 import logging
 import re
 import math
@@ -32,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from app import accounts
 from app.database import (
-    DividendCheck, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, PriceMark, SplitCheck,
+    DividendCheck, PortfolioAccount, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, PriceMark, SplitCheck,
     StockDividend, StockSplit, StockSummary,
 )
 from app.services.polygon_client import PolygonPlanLimited, PolygonRateLimited
@@ -258,7 +263,10 @@ def parse_csv(text: str, kind: str = "auto") -> Dict[str, Any]:
             if cost is None:
                 avg = parse_number(cell(row, "avg_cost"))
                 cost = avg * abs(shares) if avg is not None else None
-            parsed.append({"ticker": ticker, "shares": abs(shares), "cost_basis": abs(cost) if cost is not None else None})
+            parsed.append({
+                "ticker": ticker, "shares": abs(shares), "cost_basis": abs(cost) if cost is not None else None,
+                "account": text_cell(row, "account", 120),
+            })
             continue
 
         account = text_cell(row, "account", 120)
@@ -321,7 +329,8 @@ def replace_holdings(db: Session, username: str, rows: Iterable[Dict[str, Any]],
     # One statement can list a ticker once per account; fold them together.
     merged: Dict[str, Dict[str, Any]] = {}
     for row in rows:
-        entry = merged.setdefault(row["ticker"], {"shares": 0.0, "cost_basis": 0.0})
+        entry = merged.setdefault(row["ticker"], {"shares": 0.0, "cost_basis": 0.0, "accounts": []})
+        entry["accounts"].append({"account": row.get("account"), "shares": row["shares"], "cost": row["cost_basis"]})
         entry["shares"] += row["shares"]
         if entry["cost_basis"] is None or row["cost_basis"] is None:
             entry["cost_basis"] = None
@@ -332,7 +341,7 @@ def replace_holdings(db: Session, username: str, rows: Iterable[Dict[str, Any]],
     for ticker, entry in merged.items():
         db.add(PortfolioHolding(
             username=username, ticker=ticker, shares=entry["shares"],
-            cost_basis=entry["cost_basis"], as_of=as_of,
+            cost_basis=entry["cost_basis"], as_of=as_of, accounts=json.dumps(entry["accounts"]),
         ))
     db.commit()
     return len(merged)
@@ -425,7 +434,111 @@ def clear(db: Session, username: str, holdings: bool = True, transactions: bool 
         db.query(PortfolioHolding).filter(PortfolioHolding.username == username).delete()
     if transactions:
         db.query(PortfolioTransaction).filter(PortfolioTransaction.username == username).delete()
+    if holdings and transactions:
+        db.query(PortfolioAccount).filter(PortfolioAccount.username == username).delete()
     db.commit()
+
+
+# ── retirement accounts ─────────────────────────────────────────────────────
+
+NO_ACCOUNT = "No account"
+_RETIREMENT_NAME = re.compile(
+    r"\b(roth|iras?|rollover|retirement|pension|tsp|keogh|thrift savings)\b|\b(401|403|457)\s*\(?[abk]\b", re.IGNORECASE,
+)
+
+
+def looks_like_retirement(name: str) -> bool:
+    return bool(_RETIREMENT_NAME.search(name.replace("_", " ")))
+
+
+def _held_in(holding: Any) -> List[Dict[str, Any]]:
+    """A snapshot position by account; one unnamed account if it didn't say."""
+    stored = getattr(holding, "accounts", None)
+    return json.loads(stored) if stored else [{"account": None, "shares": holding.shares, "cost": holding.cost_basis}]
+
+
+def account_kinds(db: Session, username: str) -> List[Dict[str, Any]]:
+    """Every account named in the caller's uploads, and whether it's for
+    retirement: as they set it, or as its name suggests."""
+    holdings, transactions = _load(db, username)
+    names = {_label(t.account, NO_ACCOUNT) for t in transactions}
+    names |= {_label(part["account"], NO_ACCOUNT) for h in holdings for part in _held_in(h)}
+    chosen = {
+        row.name: row.retirement
+        for row in db.query(PortfolioAccount).filter(PortfolioAccount.username == username)
+    }
+    return [
+        {"name": name, "retirement": chosen.get(name, looks_like_retirement(name)), "guessed": name not in chosen}
+        for name in sorted(names, key=str.lower)
+    ]
+
+
+def set_account_kind(db: Session, username: str, name: str, retirement: bool) -> None:
+    if name not in {a["name"] for a in account_kinds(db, username)}:
+        raise HTTPException(status_code=404, detail="No account by that name in your portfolio.")
+    row = db.query(PortfolioAccount).filter(PortfolioAccount.username == username, PortfolioAccount.name == name).first()
+    if row:
+        row.retirement = retirement
+    else:
+        db.add(PortfolioAccount(username=username, name=name, retirement=retirement))
+    db.commit()
+
+
+def split_by_kind(
+    holdings: List[Any], transactions: List[Any], retirement: Dict[str, bool]
+) -> Tuple[Dict[str, Dict[bool, Dict[str, Any]]], List[str]]:
+    """Each security's shares and average cost in retirement accounts (True)
+    and in the rest (False), and the securities with a sell its own side
+    couldn't cover.
+
+    Follows `build_positions` trade for trade, so the two sides' shares always
+    add up to the position's. Each side keeps its own average cost, as the
+    accounts do.
+    """
+    def side_of(names: Iterable[Optional[str]]) -> bool:
+        return any(retirement.get(_label(n, NO_ACCOUNT), False) for n in names)
+
+    split: Dict[str, Dict[bool, Dict[str, Any]]] = {}
+
+    def sides(ticker: str) -> Dict[bool, Dict[str, Any]]:
+        return split.setdefault(ticker, {k: {"shares": 0.0, "cost": 0.0, "trades": []} for k in (True, False)})
+
+    for holding in holdings:
+        for part in _held_in(holding):
+            side = sides(holding.ticker)[side_of([part["account"]])]
+            side["shares"] += part["shares"]
+            side["cost"] = None if side["cost"] is None or part["cost"] is None else side["cost"] + part["cost"]
+
+    as_of = holdings[0].as_of if holdings else None
+    crossed: List[str] = []
+    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+        if as_of and tx.trade_date <= as_of:
+            continue
+        both = sides(tx.ticker)
+        kind = side_of([tx.account, *getattr(tx, "also_accounts", [])])
+        own = both[kind]
+        if tx.side == "buy":
+            own["shares"] += tx.shares
+            if own["cost"] is not None:
+                own["cost"] += tx.shares * tx.price + (tx.fees or 0.0)
+            own["trades"].append(tx)
+            continue
+        left = tx.shares
+        for side in (own, both[not kind]):
+            sold = min(left, side["shares"])
+            if sold <= EPSILON:
+                continue
+            if side is not own and sold >= DUST_SHARES and tx.ticker not in crossed:
+                crossed.append(tx.ticker)
+            if side["cost"] is not None:
+                side["cost"] -= side["cost"] / side["shares"] * sold
+            side["shares"] -= sold
+            left -= sold
+            side["trades"].append(SimpleNamespace(side="sell", shares=sold, price=tx.price, trade_date=tx.trade_date))
+            if side["shares"] < DUST_SHARES:
+                side["shares"] = 0.0
+                side["cost"] = None if side["cost"] is None else 0.0
+    return split, crossed
 
 
 # ── positions ───────────────────────────────────────────────────────────────
@@ -1436,6 +1549,11 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
                 best = close
         return best
 
+    # The other feed's name for a trade's account, where one was left out.
+    copies: Dict[int, List[Optional[str]]] = {}
+    for dup_id, kept in duplicates.items():
+        copies.setdefault(kept.id, []).append(by_id[dup_id].account)
+
     adjusted_trades = []
     applied: Dict[Tuple[str, date], Dict[str, Any]] = {}
     already = 0
@@ -1448,7 +1566,7 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
             shares=tx.shares * factor, price=tx.price / factor, fees=tx.fees or 0.0,
             account=tx.account, source=tx.source, notes=tx.notes, amount=tx.amount,
             realized_reported=tx.realized_reported, split_factor=factor,
-            original_shares=tx.shares, original_price=tx.price,
+            original_shares=tx.shares, original_price=tx.price, also_accounts=copies.get(tx.id, []),
         )
         adjusted_trades.append(view)
         if factor != 1.0:
@@ -1469,6 +1587,7 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
                 factor *= ratio
         adjusted_holdings.append(SimpleNamespace(
             ticker=h.ticker, shares=h.shares * factor, cost_basis=h.cost_basis, as_of=h.as_of,
+            accounts=json.dumps([{**part, "shares": part["shares"] * factor} for part in _held_in(h)]),
         ))
 
     pair_counts: Dict[Tuple[str, str], int] = {}
@@ -1725,6 +1844,28 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
     sparks = _sparklines(db, {t: s for t, p in open_positions.items() if (s := market_symbol(t, p["asset"]))})
     day_start = central_today()
 
+    kinds = account_kinds(db, username)
+    by_kind, crossed = split_by_kind(holdings, transactions, {a["name"]: a["retirement"] for a in kinds})
+
+    def in_accounts(ticker: str, price: Optional[float], start: Optional[float]) -> List[Dict[str, Any]]:
+        """The position in retirement accounts and in the rest, each a row of its own."""
+        parts = []
+        for retirement, side in by_kind.get(ticker, {}).items():
+            if side["shares"] <= EPSILON:
+                continue
+            value = side["shares"] * price if price is not None else None
+            change = base = None
+            if value is not None and start:
+                change, base = _day_change(side["shares"], price, start, [t for t in side["trades"] if t.trade_date == day_start])
+            gain = value - side["cost"] if value is not None and side["cost"] is not None else None
+            parts.append({
+                "retirement": retirement, "shares": side["shares"], "marketValue": value,
+                "dayChange": change, "dayChangePct": _ratio(change, base),
+                "costBasis": side["cost"], "avgCost": _ratio(side["cost"], side["shares"]),
+                "gain": gain, "gainPct": _ratio(gain, side["cost"]), "weight": None,
+            })
+        return parts
+
     rows: List[Dict[str, Any]] = []
     day_bases: Dict[str, float] = {}
     for ticker, position in open_positions.items():
@@ -1761,11 +1902,14 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             "trades": position["trades"],
             "weight": None,
             "spark": sparks.get(ticker, []),
+            "byKind": in_accounts(ticker, quote["price"], quote["dayStart"]),
         })
 
     total_value = sum(r["marketValue"] for r in rows if r["marketValue"] is not None)
     for row in rows:
         row["weight"] = _ratio(row["marketValue"], total_value)
+        for part in row["byKind"]:
+            part["weight"] = _ratio(part["marketValue"], total_value)
     rows.sort(key=lambda r: (r["marketValue"] is None, -(r["marketValue"] or 0), r["ticker"]))
 
     closed = sorted((
@@ -1855,7 +1999,10 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
         "lastTrade": transactions[-1].trade_date.isoformat() if transactions else None,
         "transactionsIgnored": meta["ignored"],
         "oversold": meta["oversold"],
-        "accounts": _activity_summary(transactions, "account", "No account"),
+        "accounts": _activity_summary(transactions, "account", NO_ACCOUNT),
+        "accountKinds": kinds,
+        # Sold from one kind of account but only ever bought in the other.
+        "crossedKinds": [t for t in crossed if t in open_positions],
         "sources": _activity_summary(transactions, "source", "No source"),
         "years": years,
         "realizedByTicker": realized_by_ticker,

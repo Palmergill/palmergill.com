@@ -1006,3 +1006,11 @@ tr:hover > td .pf-badge { transform: scale(1.1) rotate(-4deg); }
     #mapCard .pf-card__head { flex-direction: column; gap: 2px; }
 }
 .pf-subtabs a[aria-current="page"], .pf-subtabs a[aria-current="page"]:hover { border-bottom-color: var(--leaf); }
+
+/* Which accounts are for retirement, and the way there from Holdings. */
+.pf-kinds { list-style: none; }
+.pf-kinds li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: 14.5px; }
+.pf-kinds li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pf-kind-note { margin: -4px 0 16px; }
+.pf-kind-note[hidden] { display: none; }
+.pf-kind-note a { color: var(--leaf); }

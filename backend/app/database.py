@@ -1288,6 +1288,9 @@ class PortfolioHolding(Base):
     cost_basis = Column(Float, nullable=True)
     # The snapshot's date. Transactions after it are applied on top.
     as_of = Column(Date, nullable=False)
+    # Which accounts hold it, as the statement listed them: a JSON list of
+    # {account, shares, cost}. Null for a snapshot from before this was kept.
+    accounts = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
@@ -1318,6 +1321,19 @@ class PortfolioTransaction(Base):
     amount = Column(Float, nullable=True)
     realized_reported = Column(Float, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
+
+
+class PortfolioAccount(Base):
+    """Whether one of a member's accounts is for retirement, where they've
+    said so; until then it's guessed from the account's name."""
+
+    __tablename__ = "portfolio_accounts"
+    __table_args__ = (UniqueConstraint("username", "name", name="uq_portfolio_account"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    retirement = Column(Boolean, nullable=False)
 
 
 class PortfolioWatch(Base):

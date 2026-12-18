@@ -129,7 +129,7 @@ test('the holdings page switches to closed positions, sorts, groups, and remembe
     expect(colours[0]).toBe(colours[1]);
     await page.getByRole('button', { name: 'Open 3' }).click();
 
-    await page.getByRole('button', { name: 'Group by sector' }).click();
+    await page.locator('#holdingsGroup').selectOption('sector');
     await expect(page.locator('#holdingsTable .pf-group').first()).toBeVisible();
     await expect(rows).toHaveCount(3);
 
@@ -155,4 +155,32 @@ test('the account menu opens from the initial in the top menu', async ({ page })
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await page.locator('#main').click({ position: { x: 5, y: 5 } });
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+});
+
+test('holdings group by retirement account, and an account can be switched', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await page.getByText('Or paste CSV text').click();
+    await page.getByPlaceholder(/Symbol,Quantity/).fill([
+        'date,source,account,type,security,quantity,price',
+        '2024-02-06,RH,Roth IRA,buy,AAPL,10,150',
+        '2024-03-06,RH,Brokerage,buy,AAPL,4,100',
+        '2024-03-06,RH,Brokerage,buy,XOM,30,100',
+    ].join('\n'));
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('Imported 3 trades.')).toBeVisible();
+    await page.getByRole('link', { name: 'Holdings', exact: true }).click();
+
+    await page.locator('#holdingsGroup').selectOption('account');
+    const groups = page.locator('#holdingsTable .pf-group');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.filter({ hasText: /Retirement \d/ })).toContainText('$1,500');
+    await expect(groups.filter({ hasText: /Non-retirement \d/ })).toContainText('$3,400');
+    await expect(page.locator('#holdingsTable tr[data-ticker="AAPL"]')).toHaveCount(2);
+
+    await page.getByRole('link', { name: 'Choose which accounts are for retirement' }).click();
+    await page.getByRole('group', { name: 'Brokerage' }).getByRole('button', { name: 'Retirement', exact: true }).click();
+    await page.getByRole('link', { name: 'Holdings', exact: true }).click();
+    await expect(groups).toHaveCount(1);
+    await expect(page.locator('#holdingsTable tr[data-ticker="AAPL"]')).toHaveCount(1);
 });

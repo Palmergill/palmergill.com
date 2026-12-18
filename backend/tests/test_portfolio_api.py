@@ -78,6 +78,7 @@ def _buy(client, ticker="AAPL", shares=10, price=150.0, day="2026-01-05", side="
     ("get", "/api/stocks/portfolio/watchlist"),
     ("post", "/api/stocks/portfolio/watchlist"),
     ("delete", "/api/stocks/portfolio/watchlist/AAPL"),
+    ("put", "/api/stocks/portfolio/accounts"),
     ("get", "/api/stocks/portfolio/export?kind=positions"),
 ])
 def test_anonymous_callers_get_a_json_403(method, path):
@@ -1417,3 +1418,104 @@ def test_a_newer_value_for_a_stored_day_replaces_it(monkeypatch):
         }
     finally:
         db.close()
+
+
+# ── retirement accounts ─────────────────────────────────────────────────────
+
+
+def _kinds(body, ticker):
+    position = next(p for p in body["positions"] if p["ticker"] == ticker)
+    parts = {part["retirement"]: part for part in position["byKind"]}
+    assert sum(p["shares"] for p in parts.values()) == pytest.approx(position["shares"])
+    return parts
+
+
+def _import(client, rows, **extra):
+    csv = "date,source,account,type,security,quantity,price\n" + "\n".join(rows)
+    response = client.post("/api/stocks/portfolio/import", json={"csv": csv, **extra})
+    assert response.status_code == 200, response.text
+    return response.json()["portfolio"]
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("Robinhood Roth IRA", True), ("Traditional IRA", True), ("ROTH_IRA", True), ("Acme 401(k)", True),
+    ("401k", True), ("403(b) plan", True), ("Rollover", True), ("Robinhood individual", False),
+    ("Crypto Account", False), ("Miranda joint", False), ("Account 4017", False), ("No account", False),
+])
+def test_retirement_accounts_are_guessed_by_name(name, expected):
+    assert portfolio.looks_like_retirement(name) is expected
+
+
+def test_a_security_in_both_kinds_of_account_is_split_at_each_ones_cost():
+    body = _import(_member_client(), [
+        "2026-01-05,RH,Roth IRA,buy,AAPL,10,100", "2026-01-06,RH,Individual,buy,AAPL,5,160",
+        "2026-02-06,RH,Individual,sell,AAPL,2,170", "2026-01-07,RH,Individual,buy,MSFT,1,300",
+    ])
+    parts = _kinds(body, "AAPL")
+    assert (parts[True]["shares"], parts[True]["costBasis"]) == (10, pytest.approx(1000))
+    assert (parts[False]["shares"], parts[False]["costBasis"]) == (3, pytest.approx(480))
+    assert parts[True]["gain"] == pytest.approx(1000) and parts[False]["gain"] == pytest.approx(120)
+    assert list(_kinds(body, "MSFT")) == [False]
+    assert body["crossedKinds"] == []
+    assert sum(part["weight"] for p in body["positions"] for part in p["byKind"]) == pytest.approx(1)
+
+
+def test_a_sell_its_own_side_cannot_cover_comes_from_the_other_and_is_reported():
+    body = _import(_member_client(), [
+        "2026-01-05,RH,Roth IRA,buy,AAPL,10,100", "2026-02-06,RH,Individual,sell,AAPL,4,170",
+    ])
+    parts = _kinds(body, "AAPL")
+    assert list(parts) == [True] and parts[True]["shares"] == 6
+    assert body["crossedKinds"] == ["AAPL"]
+
+
+def test_a_trade_from_two_feeds_is_retirement_if_either_names_one():
+    body = _import(_member_client(), [
+        "2026-01-05,Uploaded CSV,Imported Account,buy,AAPL,10,100", "2026-01-06,Robinhood,Roth IRA,buy,AAPL,10,100",
+    ])
+    assert body["duplicates"]["count"] == 1
+    assert list(_kinds(body, "AAPL")) == [True]
+
+
+def test_an_account_can_be_marked_by_its_owner_only():
+    owner, other = _member_client(), _member_client()
+    _import(owner, ["2026-01-05,RH,Brokerage,buy,AAPL,10,100"])
+    url = "/api/stocks/portfolio/accounts"
+    assert other.put(url, json={"name": "Brokerage", "retirement": True}).status_code == 404
+
+    body = owner.put(url, json={"name": "Brokerage", "retirement": True}).json()
+    assert body["accountKinds"] == [{"name": "Brokerage", "retirement": True, "guessed": False}]
+    assert list(_kinds(body, "AAPL")) == [True]
+    body = owner.put(url, json={"name": "Brokerage", "retirement": False}).json()
+    assert list(_kinds(body, "AAPL")) == [False]
+
+    owner.delete("/api/stocks/portfolio")
+    body = _import(owner, ["2026-01-05,RH,Brokerage,buy,AAPL,10,100"])
+    assert body["accountKinds"][0]["guessed"] is True
+
+
+def test_a_holdings_statement_keeps_its_accounts():
+    client = _member_client()
+    body = client.post("/api/stocks/portfolio/import", json={"csv": FIDELITY_POSITIONS}).json()["portfolio"]
+    parts = _kinds(body, "AAPL")
+    assert (parts[True]["shares"], parts[True]["costBasis"]) == (5, pytest.approx(900))
+    assert (parts[False]["shares"], parts[False]["costBasis"]) == (10, pytest.approx(1500))
+    assert _kinds(body, "NVDA")[True]["costBasis"] is None
+    assert [a["name"] for a in body["accountKinds"]] == ["Individual", "Roth IRA"]
+
+
+def test_a_snapshot_from_before_accounts_were_kept_still_reads():
+    from app.database import PortfolioHolding
+    client = _member_client()
+    client.post("/api/stocks/portfolio/import", json={"csv": "Ticker,Shares\nMSFT,1\n"})
+    db = SessionLocal()
+    try:
+        row = db.query(PortfolioHolding).order_by(PortfolioHolding.id.desc()).first()
+        assert row.ticker == "MSFT"
+        row.accounts = None
+        db.commit()
+    finally:
+        db.close()
+    body = client.get("/api/stocks/portfolio").json()
+    assert list(_kinds(body, "MSFT")) == [False]
+    assert [a["name"] for a in body["accountKinds"]] == ["No account"]

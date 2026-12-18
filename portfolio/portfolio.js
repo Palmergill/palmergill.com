@@ -327,6 +327,9 @@
 
     function render(data) {
         lastData = data;
+        // The page can go live minutes before the API that splits positions.
+        data.accountKinds ??= [];
+        data.crossedKinds ??= [];
         els.loadingView.hidden = true;
         els.signedOutView.hidden = true;
         const empty = data.positions.length === 0 && data.transactionCount === 0;
@@ -748,16 +751,17 @@
             </tr>`).join('') || '<tr><td colspan="6" class="pf-muted">No open positions.</td></tr>';
     }
 
-    // How the holdings table is laid out: its sort, whether it's grouped by
-    // sector, and which change a phone shows. Remembered per browser.
-    const layout = { key: 'marketValue', dir: -1, grouped: false, change: 'day' };
+    // How the holdings table is laid out: its sort, what it's grouped by, and
+    // which change a phone shows. Remembered per browser.
+    const layout = { key: 'marketValue', dir: -1, group: 'none', change: 'day' };
     try {
         const saved = JSON.parse(localStorage.getItem('pf.holdings') || '{}');
         if ([...$('holdingsSort').options].some((o) => o.value === `${saved.key}:${saved.dir}`)) {
             layout.key = saved.key;
             layout.dir = saved.dir;
         }
-        layout.grouped = saved.grouped === true;
+        if (['sector', 'account'].includes(saved.group)) layout.group = saved.group;
+        else if (saved.grouped === true) layout.group = 'sector'; // as it was first saved
         if (saved.change === 'gain') layout.change = 'gain';
     } catch { /* storage blocked, or not ours */ }
     function setLayout(changes) {
@@ -788,7 +792,7 @@
         const [key, dir] = event.target.value.split(':');
         setLayout({ key, dir: Number(dir) });
     });
-    $('groupToggle').addEventListener('click', () => setLayout({ grouped: !layout.grouped }));
+    $('holdingsGroup').addEventListener('change', (event) => setLayout({ group: event.target.value }));
     $('changeModes').addEventListener('click', (event) => {
         const button = event.target.closest('button[data-change]');
         if (button) setLayout({ change: button.dataset.change });
@@ -843,9 +847,9 @@
             </tr>`;
     }
 
-    // A sector's positions summed as the server sums the whole portfolio: each
+    // A group's positions summed as the server sums the whole portfolio: each
     // figure over the positions that have it, so a missing price isn't a loss.
-    function sectorTotals(list) {
+    function groupTotals(list) {
         const sum = (rows, pick) => rows.reduce((total, p) => total + pick(p), 0);
         const day = list.filter((p) => p.dayChange != null);
         const dayChange = sum(day, (p) => p.dayChange);
@@ -865,19 +869,24 @@
             weight: priced.length ? sum(priced, (p) => p.weight || 0) : null,
         };
     }
-    function groupedRows(positions) {
+    // A position held in both kinds of account is a row in each group, with
+    // that group's own shares and cost.
+    function byAccountKind(positions) {
+        return positions.flatMap((p) => p.byKind.map((part) => ({ ...p, ...part })));
+    }
+    function groupedRows(positions, nameOf) {
         const groups = new Map();
         positions.forEach((p) => {
-            const sector = p.sector || 'Unclassified';
-            if (!groups.has(sector)) groups.set(sector, []);
-            groups.get(sector).push(p);
+            const name = nameOf(p);
+            if (!groups.has(name)) groups.set(name, []);
+            groups.get(name).push(p);
         });
-        // Largest sector first, whatever the order within each.
-        return [...groups].map(([sector, list]) => ({ sector, list, t: sectorTotals(list) }))
+        // Largest group first, whatever the order within each.
+        return [...groups].map(([name, list]) => ({ name, list, t: groupTotals(list) }))
             .sort((a, b) => (b.t.marketValue ?? -1) - (a.t.marketValue ?? -1))
-            .map(({ sector, list, t }) => `
+            .map(({ name, list, t }) => `
                 <tr class="pf-group">
-                    <th scope="rowgroup">${escapeHtml(sector)} <span class="pf-group__count">${countFormat.format(list.length)}</span></th>
+                    <th scope="rowgroup">${escapeHtml(name)} <span class="pf-group__count">${countFormat.format(list.length)}</span></th>
                     <td class="pf-hide-md"></td>
                     ${changeCell(t.dayChange, t.dayChangePct, 'pf-col-day')}
                     ${changeCell(t.gain, t.gainPct, 'pf-col-gain')}
@@ -917,11 +926,16 @@
             ? (asOf ? `As of ${fmtDay(asOf)}` : '')
             : `<span class="${tone(realized)}">${fmtSigned(realized, true)}</span> realized`;
 
-        // Grouping says nothing until a sector is known.
-        const canGroup = knownSectors(data).length > 0;
-        const grouped = layout.grouped && canGroup;
-        $('groupToggle').hidden = !canGroup;
-        $('groupToggle').setAttribute('aria-pressed', String(grouped));
+        // Grouping by sector says nothing until a sector is known.
+        const sectors = knownSectors(data).length > 0;
+        const kinds = data.accountKinds.length > 0;
+        const group = (layout.group === 'sector' && !sectors) || (layout.group === 'account' && !kinds) ? 'none' : layout.group;
+        $('holdingsGroup').querySelector('[value="account"]').disabled = !kinds;
+        $('holdingsGroup').querySelector('[value="sector"]').disabled = !sectors;
+        $('holdingsGroup').value = group;
+        $('kindNote').hidden = !open || group !== 'account' || !data.positions.length;
+        const crossed = data.crossedKinds;
+        $('kindNote').innerHTML = `${crossed.length ? `${escapeHtml(crossed.join(', '))}: sold from one kind of account but bought in the other, so the split may be off. ` : ''}<a href="#accounts">Choose which accounts are for retirement</a>`;
         $('holdingsSort').value = `${layout.key}:${layout.dir}`;
         $('changeModes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.change === layout.change)));
         $('holdingsTable').classList.toggle('shows-gain', layout.change === 'gain');
@@ -929,8 +943,9 @@
             if (th.dataset.sort === layout.key) th.setAttribute('aria-sort', layout.dir > 0 ? 'ascending' : 'descending');
             else th.removeAttribute('aria-sort');
         });
-        const positions = sortedPositions(data.positions);
-        els.holdingsBody.innerHTML = (grouped ? groupedRows(positions) : positions.map(holdingRow).join(''))
+        const positions = sortedPositions(group === 'account' ? byAccountKind(data.positions) : data.positions);
+        const nameOf = group === 'account' ? (p) => (p.retirement ? 'Retirement' : 'Non-retirement') : (p) => p.sector || 'Unclassified';
+        els.holdingsBody.innerHTML = (group === 'none' ? positions.map(holdingRow).join('') : groupedRows(positions, nameOf))
             || '<tr><td colspan="6" class="pf-muted">No open positions.</td></tr>';
     }
 
@@ -1000,12 +1015,32 @@
     }
 
     function renderAccounts(data) {
+        $('kindsCard').hidden = !data.accountKinds.length;
+        $('accountKinds').innerHTML = data.accountKinds.map((a) => `
+            <li>
+                <span>${escapeHtml(a.name)}</span>
+                <span class="pf-switch" role="group" aria-label="${escapeHtml(a.name)}">
+                    <button type="button" data-account="${escapeHtml(a.name)}" data-retirement="true" aria-pressed="${a.retirement}">Retirement</button>
+                    <button type="button" data-account="${escapeHtml(a.name)}" data-retirement="false" aria-pressed="${!a.retirement}">Non-retirement</button>
+                </span>
+            </li>`).join('');
         activityTable($('accountsTable'), data.accounts, 'Account');
         activityTable($('sourcesTable'), data.sources, 'Source');
         // One source says nothing the account table doesn't already.
         $('sourcesCard').hidden = data.sources.length < 2;
         $('accountOptions').innerHTML = data.facets.accounts.map((a) => `<option value="${escapeHtml(a)}">`).join('');
     }
+
+    $('accountKinds').addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-account]');
+        if (!button || button.getAttribute('aria-pressed') === 'true') return;
+        const body = { name: button.dataset.account, retirement: button.dataset.retirement === 'true' };
+        const data = await run(() => api('/accounts', { method: 'PUT', body }));
+        if (!data) return;
+        render(data);
+        // The list was redrawn: keep the keyboard where it was.
+        [...$('accountKinds').querySelectorAll('button[aria-pressed="true"]')].find((b) => b.dataset.account === body.name)?.focus();
+    });
 
     // An account or source name jumps to its trades.
     ['accountsTable', 'sourcesTable'].forEach((id) => $(id).addEventListener('click', (event) => {

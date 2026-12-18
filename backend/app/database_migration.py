@@ -198,6 +198,8 @@ def migrate_database():
             ("amount", "FLOAT"), ("realized_reported", "FLOAT"),
         ):
             _add_column_if_missing(inspector, "portfolio_transactions", column, definition)
+        # A statement's holdings keep which accounts they came from.
+        _add_column_if_missing(inspector, "portfolio_holdings", "accounts", "TEXT")
 
         # Open passkey challenges are bounded per visitor as well as overall.
         if _add_column_if_missing(inspector, "passkey_challenges", "client_key", "VARCHAR"):

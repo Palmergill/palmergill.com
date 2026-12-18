@@ -148,6 +148,18 @@ def clear_portfolio(username: str = Depends(caller), db: Session = Depends(get_d
     return portfolio.breakdown(db, username)
 
 
+class AccountRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    retirement: bool
+
+
+@router.put("/accounts")
+def set_account(body: AccountRequest, username: str = Depends(caller), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Mark one of the caller's accounts as for retirement, or not."""
+    portfolio.set_account_kind(db, username, body.name, body.retirement)
+    return portfolio.breakdown(db, username)
+
+
 class WatchRequest(BaseModel):
     ticker: str = Field(..., min_length=1, max_length=12)
     alert_above: Optional[float] = Field(None, gt=0, le=1e7)
