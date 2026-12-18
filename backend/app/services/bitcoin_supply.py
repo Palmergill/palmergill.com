@@ -16,7 +16,8 @@ SERIES_START = date(2009, 1, 1)
 M2_CACHE_TTL_SECONDS = 24 * 60 * 60
 FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations"
 FRED_M2_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL"
-FRED_TIMEOUT_SECONDS = float(os.getenv("BITCOIN_M2_TIMEOUT_SECONDS", "10"))
+# FRED's CSV download routinely takes 8-10 seconds to start responding.
+FRED_TIMEOUT_SECONDS = float(os.getenv("BITCOIN_M2_TIMEOUT_SECONDS", "30"))
 
 # Known (height, date) points used to map calendar time onto block height.
 # Early blocks came slower than 10 minutes, so the 2009-2011 anchors keep
