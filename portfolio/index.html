@@ -98,17 +98,25 @@
 
             <!-- Overview: the headline, the line that got there, the top holdings. -->
             <div class="pf-panel" data-panel="overview">
+                <!-- The total and the day's change, on their own. -->
+                <section class="pf-card pf-hero pf-total" id="totalCard">
+                    <div class="pf-hero__top">
+                        <div>
+                            <p class="pf-hero__label" id="heroLabel">Total value</p>
+                            <p class="pf-hero__value" id="heroValue">—</p>
+                            <p class="pf-hero__day" id="heroDay" hidden></p>
+                        </div>
+                        <dl class="pf-metrics" id="heroMetrics"></dl>
+                    </div>
+                </section>
+
                 <div class="pf-dash">
                     <section class="pf-card pf-hero" id="historyCard">
-                        <div class="pf-hero__top">
-                            <div>
-                                <p class="pf-hero__label" id="heroLabel">Total value</p>
-                                <p class="pf-hero__value" id="heroValue">—</p>
-                                <p class="pf-hero__day" id="heroDay" hidden></p>
-                                <!-- The change over the chosen range, and nothing else. -->
-                                <p class="pf-hero__stats" id="historySub">Loading price history…</p>
-                            </div>
-                            <dl class="pf-metrics" id="heroMetrics"></dl>
+                        <div class="pf-history-head">
+                            <p class="pf-hero__label">Change over time</p>
+                            <p class="pf-history-value" id="historyValue">—</p>
+                            <!-- The change over the chosen range, and nothing else. -->
+                            <p class="pf-hero__stats" id="historySub">Loading price history…</p>
                         </div>
                         <div class="pf-chart" id="historyChart"></div>
                         <div class="pf-ranges" id="historyRanges" role="group" aria-label="Time range"></div>

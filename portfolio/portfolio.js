@@ -427,9 +427,9 @@
     }
 
     function renderHero(data) {
-        $('heroLabel').textContent = privacy ? 'Return' : 'Total value';
+        $('heroLabel').textContent = 'Total value';
         els.heroValue.className = 'pf-hero__value';
-        if (privacy) showFigure(els.heroValue, '—');
+        if (privacy) showFigure(els.heroValue, MASK);
         else rollTo(els.heroValue, data.totals.marketValue, (v) => fmtMoney(v, true));
         // The day's change since midnight Central.
         const t = data.totals;
@@ -1863,10 +1863,13 @@
         history.range = renderRanges(all);
         const points = pointsInRange();
         const sub = $('historySub');
+        const value = $('historyValue');
         const note = $('historyNote');
         const pending = history.data.pending.length;
         if (points.length < 2) {
             sub.textContent = pending ? 'Loading price history…' : all.length ? 'Not enough days in this range yet.' : 'No price history for these holdings.';
+            value.className = 'pf-history-value';
+            value.textContent = '—';
             note.hidden = true;
             $('historyLegend').hidden = true;
             drawChart([]);
@@ -1876,12 +1879,15 @@
         // The line, its dot and the range buttons go red when the range lost money;
         // with amounts hidden only the percent shows, so it decides instead.
         $('historyCard').classList.toggle('is-down', (privacy ? (pct ?? gain) : gain) < 0);
-        if (privacy) {
-            els.heroValue.className = `pf-hero__value ${tone(pct)}`;
-            showFigure(els.heroValue, fmtPct(pct, true));
-            sub.textContent = `Over ${history.range}`;
+        const over = history.range === 'All' ? 'All time' : `Over ${history.range}`;
+        if (privacy || pct == null) {
+            value.className = `pf-history-value ${tone(privacy ? pct : gain)}`;
+            value.textContent = privacy ? fmtPct(pct, true) : fmtSigned(gain, true);
+            sub.textContent = over;
         } else {
-            sub.innerHTML = rangeChangeHtml(gain, pct);
+            value.className = `pf-history-value ${tone(gain)}`;
+            value.textContent = fmtSigned(gain, true);
+            sub.innerHTML = `<span class="pf-history-change ${tone(gain)}">${fmtPct(pct, true)}</span> <span class="pf-dot">·</span> ${over}`;
         }
 
         const notes = [];
@@ -2052,13 +2058,13 @@
             const day = `<span class="pf-bench">${fmtDay(p.date)}${p.estimated ? ' · estimated' : ''}</span>`;
             if (privacy) {
                 const r = returns[i] ?? 0;
-                scrub.show(fmtPct(r, true), `pf-hero__value ${tone(r)}`, day);
+                scrub.show(fmtPct(r, true), `pf-history-value ${tone(r)}`, day);
             } else {
                 const { gain, pct } = rangeReturn(points.slice(0, i + 1));
-                scrub.show(fmtMoney(p.value, true), null, `${rangeChangeHtml(gain, pct)} <span class="pf-dot">·</span>${day}`);
+                scrub.show(fmtMoney(p.value, true), 'pf-history-value', `${rangeChangeHtml(gain, pct)} <span class="pf-dot">·</span>${day}`);
             }
         }
-        const scrub = scrubber(els.heroValue, $('historySub'));
+        const scrub = scrubber($('historyValue'), $('historySub'));
         hit.addEventListener('mousemove', hover);
         hit.addEventListener('touchmove', (event) => { hover(event.touches[0]); event.preventDefault(); }, { passive: false });
         const leave = () => {

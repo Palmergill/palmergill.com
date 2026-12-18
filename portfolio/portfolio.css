@@ -846,3 +846,16 @@ tr:hover > td .pf-badge { transform: scale(1.1) rotate(-4deg); }
     .pf-table td { padding-top: 10px; padding-bottom: 10px; }
     .pf-hero .pf-metrics div { padding: 0 14px 0 0; }
 }
+
+/* The total and the day's change sit in their own tile; the chart card
+   leads with the change over its range, and its scrub readout. */
+.pf-total { padding-bottom: 20px; }
+.pf-total .pf-hero__top { align-items: center; }
+.pf-history-head { margin-bottom: 6px; }
+.pf-history-value { font-family: var(--serif); font-size: 32px; line-height: 1.1; font-weight: 500; letter-spacing: -0.015em; color: var(--forest); font-variant-numeric: tabular-nums; font-feature-settings: "lnum", "tnum"; margin-top: 6px; }
+.pf-history-value.is-gain { color: var(--chart-up); }
+.pf-history-value.is-loss { color: var(--chart-down); }
+@media (max-width: 720px) {
+    .pf-total { padding-bottom: 16px; }
+    .pf-history-value { font-size: 26px; }
+}
