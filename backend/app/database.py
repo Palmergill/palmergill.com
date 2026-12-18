@@ -1413,6 +1413,23 @@ class DividendCheck(Base):
     found = Column(Boolean, nullable=False, default=False)
 
 
+class PriceMark(Base):
+    """A symbol's price at midnight US Central, the start of the portfolio's
+    day. Taken for assets that trade around the clock (crypto); a stock's
+    midnight price is its last close. ``day`` is the Central calendar day
+    the mark starts.
+    """
+
+    __tablename__ = "price_marks"
+    __table_args__ = (UniqueConstraint("ticker", "day", name="uq_price_marks_ticker_day"),)
+
+    id = Column(Integer, primary_key=True)
+    ticker = Column(String, nullable=False)
+    day = Column(Date, nullable=False)
+    price = Column(Float, nullable=False)
+    taken_at = Column(DateTime, nullable=False)
+
+
 class PriceCoverage(Base):
     """Which days the price provider has been asked about for one symbol.
 

@@ -36,6 +36,7 @@ from app.routers import (
 )
 from app.routers.analytics import cleanup_old_analytics, record_analytics_event
 from app.services import castle_defense as castle_defense_service
+from app.services import portfolio as portfolio_service
 import os
 from sqlalchemy import text
 
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI):
     rate_limit_sweep_task = asyncio.create_task(_periodic_rate_limit_sweep())
     castle_defense_tiers_task = asyncio.create_task(_periodic_castle_defense_tiers())
     background_tasks = [
+        asyncio.create_task(_periodic_price_marks()),
         cleanup_task,
         analytics_cleanup_task,
         analytics_writer_task,
@@ -171,6 +173,24 @@ async def _periodic_rate_limit_sweep(interval: int = 10 * 60) -> None:
         removed = await _run_with_timeout("rate limit sweep", _sweep)
         if removed:
             logger.info("Rate limit sweep evicted %d stale key(s)", removed)
+
+
+async def _periodic_price_marks(interval: int = 60) -> None:
+    """Record crypto prices at midnight Central, the portfolio's day start.
+    Outside the minutes after midnight each tick returns at once."""
+
+    def _cycle():
+        db = SessionLocal()
+        try:
+            return portfolio_service.take_midnight_marks(db)
+        finally:
+            db.close()
+
+    while True:
+        taken = await _run_with_timeout("portfolio midnight prices", _cycle)
+        if taken:
+            logger.info("Recorded %d midnight price mark(s)", taken)
+        await asyncio.sleep(interval)
 
 
 async def _periodic_castle_defense_tiers(interval: int = 60 * 60) -> None:

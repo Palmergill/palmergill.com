@@ -431,6 +431,14 @@
         els.heroValue.className = 'pf-hero__value';
         if (privacy) showFigure(els.heroValue, '—');
         else rollTo(els.heroValue, data.totals.marketValue, (v) => fmtMoney(v, true));
+        // The day's change since midnight Central.
+        const t = data.totals;
+        const day = $('heroDay');
+        day.hidden = t.dayChange == null;
+        if (t.dayChange == null) return;
+        const cls = tone(t.dayChange);
+        day.innerHTML = (privacy ? '' : `<span class="pf-hero__day-amount ${cls}">${fmtSigned(t.dayChange, true)}</span> `)
+            + `<span class="pf-hero__day-pct ${cls}">${fmtPct(t.dayChangePct, true)}</span> <span class="pf-hero__day-label">Today</span>`;
     }
 
     function metric(label, value, valueClass = '') {
@@ -474,8 +482,7 @@
         $('moverModes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === moverMode)));
         $('todayCard').hidden = t.dayChange == null;
         if (t.dayChange == null) return;
-        const asOf = data.positions.map((p) => p.priceAsOf).filter(Boolean).sort().pop();
-        $('todaySub').textContent = asOf ? `Close of ${fmtDay(asOf)}` : '';
+        $('todaySub').textContent = t.dayStart ? "Since midnight CT" : '';
         $('todayChange').innerHTML = privacy
             ? `<p class="pf-today ${tone(t.dayChange)}">${fmtPct(t.dayChangePct, true)}</p>`
             : `<p class="pf-today ${tone(t.dayChange)}">${fmtSigned(t.dayChange, true)}</p><p class="pf-sub ${tone(t.dayChange)}">${fmtPct(t.dayChangePct, true)}</p>`;

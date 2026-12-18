@@ -32,7 +32,7 @@ def _env(monkeypatch):
     monkeypatch.setattr(portfolio, "quotes", lambda db, positions: {
         t: {
             "price": PRICES.get(t), "name": t, "sector": "Technology", "asOf": None,
-            "status": "live" if t in PRICES else "unavailable", "day": None, "prevClose": None,
+            "status": "live" if t in PRICES else "unavailable", "day": None, "dayStart": None,
         }
         for t in positions
     })
@@ -251,11 +251,12 @@ def _reset_prices(monkeypatch):
         db.commit()
     finally:
         db.close()
-    from app.database import PriceCoverage
+    from app.database import PriceCoverage, PriceMark
 
     db = SessionLocal()
     try:
         db.query(PriceCoverage).delete()
+        db.query(PriceMark).delete()
         db.commit()
     finally:
         db.close()
@@ -717,7 +718,7 @@ def test_breakdown_shows_each_positions_day_change(monkeypatch):
     monkeypatch.setattr(portfolio, "quotes", lambda db, positions: {
         t: {
             "price": PRICES[t], "name": t, "sector": "Technology", "asOf": "2026-10-27",
-            "status": "live", "day": date(2026, 10, 27), "prevClose": PRICES[t] * 0.98,
+            "status": "live", "day": date(2026, 10, 27), "dayStart": PRICES[t] * 0.98,
         }
         for t in positions
     })
@@ -1331,5 +1332,88 @@ def test_two_refreshes_of_one_ticker_fetch_once_and_store_one_history(monkeypatc
         assert calls == [ticker]
         assert db.query(StockDividend).filter(StockDividend.ticker == ticker).count() == 2
         assert db.query(DividendCheck).filter(DividendCheck.ticker == ticker).count() == 1
+    finally:
+        db.close()
+
+
+def _seed_closes(symbol, closes):
+    from app.database import PriceClose, PriceCoverage
+
+    db = SessionLocal()
+    try:
+        for day, close in closes:
+            db.add(PriceClose(ticker=symbol, day=day, close=close))
+        days = [d for d, _ in closes]
+        db.add(PriceCoverage(symbol=symbol, requested_from=min(days), requested_to=max(days), checked_at=portfolio._naive_now()))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _central(monkeypatch, *args):
+    from datetime import datetime as dt
+
+    at = dt(*args, tzinfo=portfolio.CENTRAL)
+    monkeypatch.setattr(portfolio, "central_now", lambda: at)
+    monkeypatch.setattr(portfolio, "central_today", lambda: at.date())
+
+
+def test_a_stocks_day_starts_at_its_last_close_before_midnight_central(monkeypatch):
+    _reset_prices(monkeypatch)
+    _seed_closes("AAPL", [(date(2026, 12, 15), 190.0), (date(2026, 12, 16), 200.0), (date(2026, 12, 17), 210.0)])
+    db = SessionLocal()
+    try:
+        assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 17)) == {"AAPL": 200.0}
+        # Before today's close lands, the day hasn't moved.
+        assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 16)) == {"AAPL": 190.0}
+    finally:
+        db.close()
+
+
+def test_crypto_is_marked_at_midnight_central_and_the_day_starts_there(monkeypatch):
+    from app.database import PriceMark
+
+    _reset_prices(monkeypatch)
+    _seed_closes("X:BTCUSD", [(date(2026, 12, 16), 100000.0), (date(2026, 12, 17), 101000.0)])
+    # The midnight fetch finds today's bar has moved on.
+    monkeypatch.setattr(portfolio, "_fetch_closes", lambda s, a, b: [(date(2026, 12, 17), 102000.0)])
+    _central(monkeypatch, 2026, 12, 17, 0, 3)
+    db = SessionLocal()
+    try:
+        assert portfolio.take_midnight_marks(db) == 1
+        assert portfolio.take_midnight_marks(db) == 0  # once a day
+        assert portfolio.day_start_prices(db, ["X:BTCUSD"], date(2026, 12, 17)) == {"X:BTCUSD": 102000.0}
+        assert db.query(PriceMark).count() == 1
+    finally:
+        db.close()
+
+
+def test_no_midnight_mark_after_the_window_and_a_missed_one_stands_in_from_the_last_close(monkeypatch):
+    from app.database import PriceMark
+
+    _reset_prices(monkeypatch)
+    _seed_closes("X:BTCUSD", [(date(2026, 12, 16), 100000.0), (date(2026, 12, 17), 101000.0)])
+    _central(monkeypatch, 2026, 12, 17, 9, 30)
+    db = SessionLocal()
+    try:
+        assert portfolio.take_midnight_marks(db) == 0
+        assert portfolio.day_start_prices(db, ["X:BTCUSD"], date(2026, 12, 17)) == {"X:BTCUSD": 100000.0}
+        # Kept, so the day's start doesn't move once closes change.
+        assert db.query(PriceMark).filter(PriceMark.day == date(2026, 12, 17)).one().price == 100000.0
+    finally:
+        db.close()
+
+
+def test_a_newer_value_for_a_stored_day_replaces_it(monkeypatch):
+    from app.database import PriceClose
+
+    _reset_prices(monkeypatch)
+    db = SessionLocal()
+    try:
+        portfolio._store(db, "X:BTCUSD", [(date(2026, 12, 17), 101000.0)])
+        portfolio._store(db, "X:BTCUSD", [(date(2026, 12, 16), 100000.0), (date(2026, 12, 17), 103000.0)])
+        assert dict(db.query(PriceClose.day, PriceClose.close).filter(PriceClose.ticker == "X:BTCUSD")) == {
+            date(2026, 12, 16): 100000.0, date(2026, 12, 17): 103000.0,
+        }
     finally:
         db.close()

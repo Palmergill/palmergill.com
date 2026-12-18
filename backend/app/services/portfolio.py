@@ -24,6 +24,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from app import accounts
 from app.database import (
-    DividendCheck, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, SplitCheck,
+    DividendCheck, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, PriceMark, SplitCheck,
     StockDividend, StockSplit, StockSummary,
 )
 from app.services.polygon_client import PolygonPlanLimited, PolygonRateLimited
@@ -650,15 +651,21 @@ def _store(db: Session, symbol: str, rows: List[Tuple[date, float]]) -> None:
     if not rows:
         return
     have = {
-        d for (d,) in db.query(PriceClose.day).filter(
+        row.day: row for row in db.query(PriceClose).filter(
             PriceClose.ticker == symbol, PriceClose.day >= rows[0][0], PriceClose.day <= rows[-1][0]
         )
     }
     fresh = []
+    seen = set()
     for day, close in rows:
+        if day in seen:
+            continue
+        seen.add(day)
         if day not in have:
             fresh.append({"ticker": symbol, "day": day, "close": close})
-            have.add(day)
+        elif have[day].close != close:
+            # The newest bar is still forming when first fetched: keep it current.
+            have[day].close = close
     if fresh:
         db.bulk_insert_mappings(PriceClose, fresh)
     db.commit()
@@ -723,7 +730,7 @@ def ensure_closes(db: Session, wants: Dict[str, Tuple[date, date]], budget: _Bud
             due = _naive_now() - row.checked_at > PRICE_RECHECK
             if not pending and due and (end > row.requested_to or end >= today - timedelta(days=1)):
                 last = db.query(func.max(PriceClose.day)).filter(PriceClose.ticker == symbol).scalar()
-                begin = (last + timedelta(days=1)) if last else row.requested_to + timedelta(days=1)
+                begin = last if last else row.requested_to + timedelta(days=1)
                 outcome = _fetch_range(db, symbol, max(begin, row.requested_from), end, budget) if begin <= end else None
                 if outcome == "pending":
                     pending = True
@@ -790,6 +797,91 @@ def _company(db: Session, tickers: List[str], budget: _Budget) -> Dict[str, Dict
     return result
 
 
+# ── the day's change ───────────────────────────────────────────────────────
+#
+# The portfolio's day starts at midnight US Central. A stock's price at
+# midnight is its last close before that day. Crypto trades through the
+# night, so its price is recorded at midnight (`price_marks`) by
+# `take_midnight_marks`, which the app runs every minute. If the server was
+# down at midnight, the last close before the day stands in.
+
+CENTRAL = ZoneInfo("America/Chicago")
+# How long after midnight a mark still counts as taken at midnight.
+MARK_WINDOW = timedelta(minutes=20)
+MARK_CALLS = 2
+
+
+def central_now() -> datetime:
+    return _now().astimezone(CENTRAL)
+
+
+def central_today() -> date:
+    return central_now().date()
+
+
+def _around_the_clock(symbol: str) -> bool:
+    return symbol.startswith("X:")
+
+
+def _close_before(db: Session, symbol: str, day: date) -> Optional[float]:
+    return (
+        db.query(PriceClose.close)
+        .filter(PriceClose.ticker == symbol, PriceClose.day < day)
+        .order_by(PriceClose.day.desc()).limit(1).scalar()
+    )
+
+
+def take_midnight_marks(db: Session) -> int:
+    """Record each crypto symbol's price for the Central day just begun, while
+    it's still just past midnight. Returns how many were taken."""
+    now = central_now()
+    today = now.date()
+    midnight = datetime(today.year, today.month, today.day, tzinfo=CENTRAL)
+    if now - midnight > MARK_WINDOW:
+        return 0
+    symbols = [s for (s,) in db.query(PriceCoverage.symbol) if _around_the_clock(s)]
+    marked = {t for (t,) in db.query(PriceMark.ticker).filter(PriceMark.day == today)}
+    budget = _Budget(MARK_CALLS)
+    taken = 0
+    for symbol in symbols:
+        if symbol in marked:
+            continue
+        last = db.query(func.max(PriceClose.day)).filter(PriceClose.ticker == symbol).scalar()
+        if last is None:
+            continue
+        if _fetch_range(db, symbol, last, utc_today(), budget) is not None:
+            continue  # try again next minute
+        price = (
+            db.query(PriceClose.close).filter(PriceClose.ticker == symbol)
+            .order_by(PriceClose.day.desc()).limit(1).scalar()
+        )
+        db.add(PriceMark(ticker=symbol, day=today, price=price, taken_at=_naive_now()))
+        db.commit()
+        taken += 1
+    return taken
+
+
+def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[str, float]:
+    """Each symbol's price at midnight Central starting `today`."""
+    symbols = list(set(symbols))
+    marks = dict(
+        db.query(PriceMark.ticker, PriceMark.price)
+        .filter(PriceMark.day == today, PriceMark.ticker.in_(symbols))
+    ) if symbols else {}
+    result: Dict[str, float] = {}
+    for symbol in symbols:
+        price = marks.get(symbol)
+        if price is None:
+            price = _close_before(db, symbol, today)
+            if price is not None and _around_the_clock(symbol):
+                # Missed midnight: keep the stand-in so the day's start doesn't move.
+                db.add(PriceMark(ticker=symbol, day=today, price=price, taken_at=_naive_now()))
+        if price is not None:
+            result[symbol] = price
+    db.commit()
+    return result
+
+
 def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """Price and name for each open position. Fetches each symbol's closes
     back to its first trade in the same call, so the chart rarely needs
@@ -811,19 +903,14 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
     stocks = [t for t, p in positions.items() if p["asset"] == "stock"]
     company = _company(db, stocks, budget)
     stale_before = today - timedelta(days=STALE_AFTER_DAYS)
+    day_starts = day_start_prices(db, [s for s in symbols.values() if s and latest.get(s)], central_today())
     result = {}
     for ticker, position in positions.items():
         symbol = symbols[ticker]
         day = latest.get(symbol) if symbol else None
-        price = prev = None
+        price = None
         if day:
             price = db.query(PriceClose.close).filter(PriceClose.ticker == symbol, PriceClose.day == day).scalar()
-            # The close before it, for the day's change.
-            prev = (
-                db.query(PriceClose.day, PriceClose.close)
-                .filter(PriceClose.ticker == symbol, PriceClose.day < day)
-                .order_by(PriceClose.day.desc()).first()
-            )
         if position["asset"] == "crypto":
             info = {"name": CRYPTO_NAMES.get(ticker, ticker), "sector": "Bitcoin"}
         elif position["asset"] == "other":
@@ -844,7 +931,7 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
             state = "unavailable"
         result[ticker] = {
             **info, "price": price, "status": state, "asOf": day.isoformat() if day else None,
-            "day": day, "prevClose": prev[1] if prev and state != "trade" else None,
+            "day": day, "dayStart": day_starts.get(symbol) if state != "trade" else None,
         }
     return result
 
@@ -1636,6 +1723,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
     open_positions = {t: p for t, p in positions.items() if p["shares"] > EPSILON}
     prices = quotes(db, open_positions)
     sparks = _sparklines(db, {t: s for t, p in open_positions.items() if (s := market_symbol(t, p["asset"]))})
+    day_start = central_today()
 
     rows: List[Dict[str, Any]] = []
     day_bases: Dict[str, float] = {}
@@ -1643,9 +1731,9 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
         quote = prices[ticker]
         value = position["shares"] * quote["price"] if quote["price"] is not None else None
         day_change = day_change_pct = None
-        if value is not None and quote["prevClose"]:
-            day_change, base = _day_change(position["shares"], quote["price"], quote["prevClose"], [
-                t for t in transactions if t.ticker == ticker and t.trade_date == quote["day"]
+        if value is not None and quote["dayStart"]:
+            day_change, base = _day_change(position["shares"], quote["price"], quote["dayStart"], [
+                t for t in transactions if t.ticker == ticker and t.trade_date == day_start
             ])
             day_change_pct = _ratio(day_change, base)
             day_bases[ticker] = base
@@ -1661,7 +1749,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             "priceStatus": quote["status"],
             "priceAsOf": quote["asOf"],
             "marketValue": value,
-            "prevClose": quote["prevClose"],
+            "dayStartPrice": quote["dayStart"],
             "dayChange": day_change,
             "dayChangePct": day_change_pct,
             "costBasis": cost,
@@ -1751,6 +1839,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             "fees": sum(t.fees or 0.0 for t in transactions),
             "dayChange": day_total if day_rows else None,
             "dayChangePct": _ratio(day_total, day_base) if day_rows else None,
+            "dayStart": day_start.isoformat(),
         },
         "dividends": dividends,
         "taxes": taxes,
@@ -2319,12 +2408,14 @@ def position_brief(db: Session, username: str) -> Dict[str, Any]:
     holdings, transactions, _ = load_adjusted(db, username)
     positions, _ = build_positions(holdings, transactions)
     open_positions = {t: p for t, p in positions.items() if p["shares"] > EPSILON}
-    stored = _stored_closes(db, {t: s for t, p in open_positions.items() if (s := market_symbol(t, p["asset"]))})
+    symbols = {t: s for t, p in open_positions.items() if (s := market_symbol(t, p["asset"]))}
+    stored = _stored_closes(db, symbols)
+    starts = day_start_prices(db, [s for t, s in symbols.items() if stored.get(t)], central_today())
     brief = {}
     for ticker, p in open_positions.items():
         closes = stored.get(ticker) or []
         price = closes[-1][1] if closes else None
-        prev = closes[-2][1] if len(closes) > 1 else None
+        prev = starts.get(symbols.get(ticker))
         brief[ticker] = {
             "shares": p["shares"], "avgCost": _ratio(p["cost"], p["shares"]),
             # The tracker's own latest close, so research shows the same value.
@@ -2459,7 +2550,7 @@ def watchlist(db: Session, username: str) -> Dict[str, Any]:
     items = []
     for r in rows:
         q = prices.get(r.ticker, {})
-        price, prev = q.get("price"), q.get("prevClose")
+        price, prev = q.get("price"), q.get("dayStart")
         triggered = None
         if price is not None and r.alert_above is not None and price >= r.alert_above:
             triggered = "above"
