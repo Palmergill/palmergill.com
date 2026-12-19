@@ -38,13 +38,14 @@ from sqlalchemy.orm import Session
 
 from app import accounts
 from app.database import (
-    DividendCheck, PortfolioAccount, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, PriceMark, SplitCheck,
+    DividendCheck, PortfolioAccount, PortfolioHolding, PortfolioTransaction, PortfolioWatch, PriceBackfill, PriceClose, PriceCoverage, PriceMark, SecurityName, SplitCheck,
     StockDividend, StockSplit, StockSummary,
 )
 from app.services.polygon_client import PolygonPlanLimited, PolygonRateLimited
 from app.services.stock_data_client import stock_data_client
 from app.services.tiingo_client import TiingoRateLimited, tiingo_client
 from app.services import treasury
+from app.services.common_names import COMMON_NAMES, clean_name, common_name
 
 logger = logging.getLogger(__name__)
 
@@ -942,13 +943,16 @@ UNCLASSIFIED = "Unclassified"
 
 
 def _company(db: Session, tickers: List[str], budget: _Budget) -> Dict[str, Dict[str, Optional[str]]]:
-    """Name and sector: the stock pages' cache if it has them, else one
-    details call each, with whatever budget the prices left over."""
+    """Name and sector: the stock pages' cache if it has them, then what was
+    looked up before, else one details call each, with whatever budget the
+    prices left over."""
     summaries = {row.ticker: row for row in db.query(StockSummary).filter(StockSummary.ticker.in_(tickers))}
+    for row in db.query(SecurityName).filter(SecurityName.ticker.in_(tickers)):
+        _meta.setdefault(row.ticker, {"name": row.name, "sector": row.sector})
     result = {}
     for ticker in tickers:
         row = summaries.get(ticker)
-        if row and row.sector:
+        if row and row.sector and (ticker in COMMON_NAMES or row.name not in (None, "", ticker)):
             result[ticker] = {"name": row.name, "sector": row.sector}
         elif ticker in _meta:
             result[ticker] = _meta[ticker]
@@ -965,10 +969,26 @@ def _company(db: Session, tickers: List[str], budget: _Budget) -> Dict[str, Dict
             if found is not None:
                 _meta[ticker] = found
                 _meta_retry.pop(ticker, None)
+                if found["name"] and found["name"] != ticker:
+                    db.merge(SecurityName(ticker=ticker, name=found["name"], sector=found["sector"]))
+                    db.commit()
             result[ticker] = found or {"name": row.name if row else None, "sector": None}
         else:
             result[ticker] = {"name": row.name if row else None, "sector": None}
     return result
+
+
+def closed_names(db: Session, closed: Dict[str, Dict[str, Any]], prices_settled: bool) -> Dict[str, Optional[str]]:
+    """Everyday names for positions since sold. One not known yet is looked
+    up, one a visit and only once no price is waiting on the same calls."""
+    unknown = [t for t, p in closed.items() if p["asset"] == "stock" and t not in COMMON_NAMES]
+    found = _company(db, unknown, _Budget(1 if prices_settled else 0)) if unknown else {}
+    return {
+        t: CRYPTO_NAMES.get(t) if p["asset"] == "crypto"
+        else clean_name(t) if p["asset"] == "other"
+        else common_name(t, found.get(t, {}).get("name"))
+        for t, p in closed.items()
+    }
 
 
 # ── the day's change ───────────────────────────────────────────────────────
@@ -1112,11 +1132,12 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
         if position["asset"] == "crypto":
             info = {"name": CRYPTO_NAMES.get(ticker, ticker), "sector": "Bitcoin"}
         elif position["asset"] == "other":
-            info = {"name": None, "sector": "Other holdings"}
+            info = {"name": clean_name(ticker), "sector": "Other holdings"}
         else:
             info = company.get(ticker, {"name": None, "sector": None})
             if ticker in KNOWN_SECTORS:
                 info = {**info, "sector": KNOWN_SECTORS[ticker]}
+            info = {**info, "name": common_name(ticker, info["name"])}
 
         if price is not None:
             state = "sample" if stock_data_client._use_mock() else ("live" if day >= stale_before else "stale")
@@ -2001,15 +2022,17 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             part["weight"] = _ratio(part["marketValue"], total_value)
     rows.sort(key=lambda r: (r["marketValue"] is None, -(r["marketValue"] or 0), r["ticker"]))
 
+    shut = {t: p for t, p in positions.items() if p["shares"] <= EPSILON and p["trades"]}
+    names = closed_names(db, shut, all(q["status"] != "pending" for q in prices.values()))
     closed = sorted((
         {
-            "ticker": ticker, "asset": p["asset"], "trades": p["trades"],
+            "ticker": ticker, "name": names[ticker], "asset": p["asset"], "trades": p["trades"],
             "bought": p["bought"], "sold": p["sold"],
             "realizedGain": p["realized"] if p["realizedCounted"] else None,
             "first": p["first"].isoformat() if p["first"] else None,
             "last": p["last"].isoformat() if p["last"] else None,
         }
-        for ticker, p in positions.items() if p["shares"] <= EPSILON and p["trades"]
+        for ticker, p in shut.items()
     ), key=lambda r: r["last"] or "", reverse=True)
 
     # Gain only over positions that have both a price and a known basis, so a
@@ -2263,7 +2286,12 @@ def holding_detail(db: Session, username: str, ticker: str) -> Dict[str, Any]:
     year = [c["close"] for c in closes if c["date"] >= (today - timedelta(days=365)).isoformat()]
     trades = sorted((t for t in transactions if t.ticker == ticker), key=lambda t: (t.trade_date, t.id))
     facts = _company_facts(db, ticker) if position["asset"] == "stock" else None
-    name = (facts or {}).get("name") or (quote or {}).get("name") or CRYPTO_NAMES.get(ticker)
+    if is_open:
+        name = quote["name"]
+    else:
+        name = closed_names(db, {ticker: position}, False)[ticker]
+    if not name and facts:
+        name = common_name(ticker, facts["name"])
     return {
         "ticker": ticker,
         "asset": position["asset"],

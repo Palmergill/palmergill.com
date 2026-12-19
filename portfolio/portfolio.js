@@ -768,6 +768,7 @@
     const layout = { key: 'marketValue', dir: -1, group: 'none', change: 'day' };
     try {
         const saved = JSON.parse(localStorage.getItem('pf.holdings') || '{}');
+        if (saved.key === 'ticker') saved.key = 'name'; // as it was first saved
         if ([...$('holdingsSort').options].some((o) => o.value === `${saved.key}:${saved.dir}`)) {
             layout.key = saved.key;
             layout.dir = saved.dir;
@@ -785,8 +786,7 @@
 
     function sortedPositions(list) {
         return [...list].sort((a, b) => {
-            const av = a[layout.key];
-            const bv = b[layout.key];
+            const [av, bv] = [a, b].map((p) => (layout.key === 'name' ? p.name || p.ticker : p[layout.key]));
             if (av == null && bv == null) return 0;
             if (av == null) return 1;
             if (bv == null) return -1;
@@ -798,7 +798,7 @@
         const th = event.target.closest('th[data-sort]');
         if (!th) return;
         const key = th.dataset.sort;
-        setLayout({ key, dir: layout.key === key ? -layout.dir : key === 'ticker' ? 1 : -1 });
+        setLayout({ key, dir: layout.key === key ? -layout.dir : key === 'name' ? 1 : -1 });
     });
     $('holdingsSort').addEventListener('change', (event) => {
         const [key, dir] = event.target.value.split(':');
@@ -821,18 +821,20 @@
         return `<td class="num pf-strong ${extra}">${flag}${p.weight == null ? '—' : fmtPct(p.weight)}</td>`;
     }
 
-    // The company, with its ticker and what you hold under it.
+    // Holdings go by everyday name; the ticker is left to the tooltip.
+    function nameLink(p) {
+        return `<a class="pf-ticker" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.ticker)}" aria-label="${escapeHtml(p.name && p.name !== p.ticker ? `${p.name}, ${p.ticker}` : p.ticker)}">${escapeHtml(p.name || p.ticker)}</a>`;
+    }
+    function priceNote(p) {
+        if (p.price == null) return p.priceStatus === 'pending' ? 'Price loading' : 'Price unavailable';
+        if (p.priceStatus === 'stale') return `Close from ${fmtDay(p.priceAsOf)}`;
+        return p.priceStatus === 'trade' ? 'Valued at your last trade' : '';
+    }
+    // The company, with the shares you hold under it.
     function holdingCell(p) {
-        let price;
-        if (p.price == null) price = p.priceStatus === 'pending' ? 'price loading…' : 'price unavailable';
-        else {
-            price = fmtPrice(p.price);
-            if (p.priceStatus === 'stale') price += ` · close ${fmtDay(p.priceAsOf)}`;
-            if (p.priceStatus === 'trade') price += ' · last trade';
-        }
-        const held = privacy ? price : `${fmtShares(p.shares)} × ${price}`;
-        const sub = [tickerNote(p), held].filter(Boolean).join(' · ');
-        return `<span class="pf-sec"><span class="pf-sec__text"><span class="pf-holding__top">${companyLink(p)}</span><span class="pf-sub">${sub}</span></span></span>`;
+        const unit = p.asset === 'crypto' ? 'coin' : 'share';
+        const sub = privacy ? '' : `${fmtShares(p.shares)} ${unit}${p.shares === 1 ? '' : 's'}`;
+        return `<span class="pf-sec"><span class="pf-sec__text"><span class="pf-holding__top">${nameLink(p)}</span>${sub ? `<span class="pf-sub">${sub}</span>` : ''}</span></span>`;
     }
     function changeCell(amount, pct, extra) {
         if (amount == null) return `<td class="num pf-muted ${extra}">—</td>`;
@@ -842,10 +844,11 @@
     }
     // Value, its share of the portfolio, and that share as a bar.
     function valueCell(p) {
-        if (p.marketValue == null) return '<td class="num pf-muted">—</td>';
+        const note = priceNote(p);
+        if (p.marketValue == null) return `<td class="num pf-muted" title="${note}">—</td>`;
         const heavy = p.weight > CONCENTRATED;
         const bar = `<span class="pf-weight ${heavy ? 'is-heavy' : ''}"${heavy ? ' title="Over 25% of the portfolio"' : ''}><i><b style="width:${((p.weight || 0) * 100).toFixed(1)}%"></b></i><span>${fmtPct(p.weight)}</span></span>`;
-        return `<td class="num pf-strong">${privacy ? '' : fmtMoney(p.marketValue, true)}${bar}</td>`;
+        return `<td class="num pf-strong"${note ? ` title="${note}"` : ''}>${privacy ? '' : fmtMoney(p.marketValue, true)}${bar}</td>`;
     }
     function holdingRow(p) {
         return `
@@ -964,7 +967,7 @@
     function renderClosed(data) {
         els.closedBody.innerHTML = data.closedPositions.map((c) => `
             <tr data-ticker="${escapeHtml(c.ticker)}">
-                <td>${securityLink(c)}</td>
+                <td>${nameLink(c)}</td>
                 <td class="num pf-strong ${tone(c.realizedGain)}">${fmtSigned(c.realizedGain, true)}</td>
                 <td class="num pf-hide-sm">${fmtMoney(c.bought, true)}</td>
                 <td class="num pf-hide-sm">${fmtMoney(c.sold, true)}</td>

@@ -225,8 +225,8 @@
                                     <option value="gainPct:1">Total gain %, worst</option>
                                     <option value="costBasis:-1">Cost, largest</option>
                                     <option value="costBasis:1">Cost, smallest</option>
-                                    <option value="ticker:1">Ticker, A to Z</option>
-                                    <option value="ticker:-1">Ticker, Z to A</option>
+                                    <option value="name:1">Name, A to Z</option>
+                                    <option value="name:-1">Name, Z to A</option>
                                 </select>
                             </label>
                         </div>
@@ -236,7 +236,7 @@
                         <table class="pf-table pf-table--sticky pf-holdings" id="holdingsTable">
                             <thead>
                                 <tr>
-                                    <th scope="col" data-sort="ticker"><button type="button">Security</button></th>
+                                    <th scope="col" data-sort="name"><button type="button">Name</button></th>
                                     <th scope="col" class="num pf-hide-md">30 days</th>
                                     <th scope="col" class="num pf-col-day" data-sort="dayChangePct"><button type="button" data-day-label="">Today</button></th>
                                     <th scope="col" class="num pf-col-gain" data-sort="gainPct"><button type="button">Total gain</button></th>
@@ -251,7 +251,7 @@
                         <table class="pf-table" id="closedTable">
                             <thead>
                                 <tr>
-                                    <th scope="col">Security</th>
+                                    <th scope="col">Name</th>
                                     <th scope="col" class="num">Realized</th>
                                     <th scope="col" class="num pf-hide-sm">Bought</th>
                                     <th scope="col" class="num pf-hide-sm">Sold</th>
@@ -607,6 +607,6 @@
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="app-shell.js?v=8"></script>
-    <script src="portfolio.js?v=57"></script>
+    <script src="portfolio.js?v=58"></script>
 </body>
 </html>

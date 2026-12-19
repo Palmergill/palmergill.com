@@ -60,7 +60,7 @@ test('a multi-broker trade history uploads through the file picker and fills eve
 
     await page.getByRole('link', { name: 'Holdings', exact: true }).click();
     await expect(page.locator('#holdingsTable')).toContainText('Twenty One Capital');
-    await expect(page.locator('#holdingsTable')).toContainText('BTC');
+    await expect(page.locator('#holdingsTable')).toContainText('Bitcoin');
 
     await page.getByRole('link', { name: 'Activity', exact: true }).click();
     await expect(page.locator('#transactionsTable tbody tr')).toHaveCount(5);
@@ -109,8 +109,11 @@ test('the holdings page switches to closed positions, sorts, groups, and remembe
     await expect(page.locator('#holdingsSummary')).toContainText('1 closed');
 
     // The menu and the headers drive one sort.
-    await page.locator('#holdingsSort').selectOption('ticker:1');
-    expect(await tickers()).toEqual(['AAPL', 'MSFT', 'XOM']);
+    await page.locator('#holdingsSort').selectOption('name:1');
+    expect(await tickers()).toEqual(['AAPL', 'XOM', 'MSFT']);
+    // Everyday names, with only the shares under them.
+    await expect(rows.locator('td:first-child .pf-ticker')).toHaveText(['Apple', 'Exxon', 'Microsoft']);
+    await expect(rows.locator('td:first-child .pf-sub')).toHaveText(['10 shares', '30 shares', '4 shares']);
     await page.locator('#holdingsTable').getByRole('button', { name: 'Cost' }).click();
     expect(await tickers()).toEqual(['XOM', 'AAPL', 'MSFT']);
     await expect(page.locator('#holdingsSort')).toHaveValue('costBasis:-1');
@@ -118,6 +121,7 @@ test('the holdings page switches to closed positions, sorts, groups, and remembe
     // The closed position's loss reads as one, in the loss colour.
     await page.getByRole('button', { name: 'Closed 1' }).click();
     await expect(page.locator('#openView')).toBeHidden();
+    await expect(page.locator('#closedTable tr[data-ticker="KO"] td').first()).toHaveText('Coca-Cola');
     const realized = page.locator('#closedTable tr[data-ticker="KO"] td').nth(1);
     await expect(realized).toHaveText('−$100');
     const colours = await realized.evaluate((cell) => {

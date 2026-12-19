@@ -1429,6 +1429,17 @@ class DividendCheck(Base):
     found = Column(Boolean, nullable=False, default=False)
 
 
+class SecurityName(Base):
+    """A security's registered name and sector, kept so a restart doesn't
+    have to ask the provider for every one again."""
+
+    __tablename__ = "security_names"
+
+    ticker = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    sector = Column(String, nullable=True)
+
+
 class PriceMark(Base):
     """A symbol's price at midnight US Central, the start of the portfolio's
     day. Taken for assets that trade around the clock (crypto); a stock's
