@@ -1359,16 +1359,38 @@ def _central(monkeypatch, *args):
     monkeypatch.setattr(portfolio, "central_today", lambda: at.date())
 
 
-def test_a_stocks_day_starts_at_its_last_close_before_midnight_central(monkeypatch):
+def test_a_stocks_day_is_its_latest_trading_day(monkeypatch):
     _reset_prices(monkeypatch)
     _seed_closes("AAPL", [(date(2026, 12, 15), 190.0), (date(2026, 12, 16), 200.0), (date(2026, 12, 17), 210.0)])
     db = SessionLocal()
     try:
         assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 17)) == {"AAPL": 200.0}
-        # Before today's close lands, the day hasn't moved.
-        assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 16)) == {"AAPL": 190.0}
+        # Friday before its close is in, and the weekend, still show Thursday's move.
+        assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 18)) == {"AAPL": 200.0}
+        assert portfolio.day_start_prices(db, ["AAPL"], date(2026, 12, 20)) == {"AAPL": 200.0}
+        # Closes that stopped weeks ago aren't a day's change.
+        assert portfolio.day_start_prices(db, ["AAPL"], date(2027, 1, 10)) == {}
     finally:
         db.close()
+
+
+def test_the_breakdown_shows_the_last_trading_days_change_until_todays_close_is_in(monkeypatch):
+    _reset_prices(monkeypatch)
+    monkeypatch.setattr(portfolio, "quotes", REAL_QUOTES)
+    monkeypatch.setattr(portfolio, "utc_today", lambda: date(2026, 12, 19))
+    monkeypatch.setattr(portfolio, "_fetch_meta", lambda ticker: {"name": ticker, "sector": "Technology"})
+    _central(monkeypatch, 2026, 12, 19, 9, 0)
+    _seed_closes("AAPL", [(date(2026, 12, 17), 200.0), (date(2026, 12, 18), 210.0)])
+    client = _member_client()
+    _buy(client, ticker="AAPL", shares=10, price=150.0, day="2026-12-17")
+    # Bought at Friday's close: no gain from Friday's move.
+    _buy(client, ticker="AAPL", shares=2, price=210.0, day="2026-12-18")
+
+    body = client.get("/api/stocks/portfolio").json()
+    assert body["totals"]["dayChange"] == pytest.approx(100.0)
+    assert body["totals"]["stockDay"] == "2026-12-18"
+    assert body["totals"]["dayStart"] == "2026-12-19"
+    assert sum(p["dayChange"] for p in body["positions"][0]["byKind"]) == pytest.approx(100.0)
 
 
 def test_crypto_is_marked_at_midnight_central_and_the_day_starts_there(monkeypatch):

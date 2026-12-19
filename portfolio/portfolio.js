@@ -346,6 +346,7 @@
 
         renderHero(data);
         renderMetrics(data);
+        renderDayLabels(data.totals);
         renderToday(data);
         renderMap(data);
         renderUpcoming(data);
@@ -428,19 +429,30 @@
         host.dataset.drawn = key;
     }
 
+    // Which day the change covers. Stocks' closes arrive once a day is over, so
+    // it's often the last trading day, and then it goes by its name.
+    const pastDay = (t) => Boolean(t.stockDay && t.dayStart && t.stockDay < t.dayStart);
+    const dayName = (t) => (pastDay(t)
+        ? new Date(`${t.stockDay}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+        : 'Today');
+    const dayNote = (t) => (pastDay(t) ? 'Last trading day' : 'From the last close');
+    function renderDayLabels(t) {
+        document.querySelectorAll('[data-day-label]').forEach((el) => { el.textContent = dayName(t) + el.dataset.dayLabel; });
+    }
+
     function renderHero(data) {
         $('heroLabel').textContent = 'Total value';
         els.heroValue.className = 'pf-hero__value';
         if (privacy) showFigure(els.heroValue, MASK);
         else rollTo(els.heroValue, data.totals.marketValue, (v) => fmtMoney(v, true));
-        // The day's change since midnight Central.
+        // The day's change: today's, or the last trading day's until today's closes are in.
         const t = data.totals;
         const day = $('heroDay');
         day.hidden = t.dayChange == null;
         if (t.dayChange == null) return;
         const cls = tone(t.dayChange);
         day.innerHTML = (privacy ? '' : `<span class="pf-hero__day-amount ${cls}">${fmtSigned(t.dayChange, true)}</span> `)
-            + `<span class="pf-hero__day-pct ${cls}">${fmtPct(t.dayChangePct, true)}</span> <span class="pf-hero__day-label">Today</span>`;
+            + `<span class="pf-hero__day-pct ${cls}">${fmtPct(t.dayChangePct, true)}</span> <span class="pf-hero__day-label">${dayName(t)}</span>`;
     }
 
     function metric(label, value, valueClass = '') {
@@ -484,7 +496,7 @@
         $('moverModes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === moverMode)));
         $('todayCard').hidden = t.dayChange == null;
         if (t.dayChange == null) return;
-        $('todaySub').textContent = t.dayStart ? "Since midnight CT" : '';
+        $('todaySub').textContent = dayNote(t);
         $('todayCard').classList.toggle('is-up', t.dayChange > 0);
         $('todayCard').classList.toggle('is-down', t.dayChange < 0);
         const widest = Math.max(...movers.map((p) => Math.abs(p[key])), 0) || 1;
@@ -553,7 +565,7 @@
         const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
         $('dayMap').innerHTML = squarify(blocks, width, height).map(({ p, x, y, w, h }) => {
             const move = p.dayChangePct == null ? 'No change yet' : fmtPct(p.dayChangePct, true);
-            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} today" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
+            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} ${dayName(data.totals)}" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
         }).join('');
     }
     phone.addEventListener('change', () => { if (lastData) renderMap(lastData); });
@@ -906,7 +918,7 @@
             : gainTile(label, fmtSigned(amount, true), [pct == null ? '' : fmtPct(pct, true), sub].filter(Boolean).join(' '), tone(amount)));
         $('holdingsSummary').innerHTML = [
             privacy ? '' : gainTile('Value', fmtMoney(t.marketValue, true), t.pricedPositions < t.positions ? `${countFormat.format(t.pricedPositions)} of ${countFormat.format(t.positions)} priced` : ''),
-            change('Today', t.dayChange, t.dayChangePct, t.dayChange == null ? '' : 'since midnight CT'),
+            change(dayName(t), t.dayChange, t.dayChangePct, t.dayChange == null ? '' : dayNote(t).toLowerCase()),
             change('Unrealized gain', t.gain, t.gainPct, t.gain == null ? 'No cost basis' : privacy ? '' : `on ${fmtMoney(t.costBasis, true)}`),
             gainTile('Open positions', countFormat.format(data.positions.length), closed.length ? `${countFormat.format(closed.length)} closed` : ''),
         ].join('');

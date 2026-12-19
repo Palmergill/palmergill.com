@@ -128,7 +128,7 @@
 
                 <section class="pf-card" id="mapCard" hidden>
                     <div class="pf-card__head pf-card__head--row">
-                        <h2 class="pf-card__title">Today, by position</h2>
+                        <h2 class="pf-card__title" data-day-label=", by position">Today, by position</h2>
                         <p class="pf-card__sub">Larger is worth more. Color is today's move.</p>
                     </div>
                     <div class="pf-map" id="dayMap"></div>
@@ -205,7 +205,7 @@
                         </div>
                         <div class="pf-controls" id="holdingsControls">
                             <div class="pf-switch pf-switch--phone" id="changeModes" role="group" aria-label="Change shown">
-                                <button type="button" data-change="day" aria-pressed="true">Today</button>
+                                <button type="button" data-change="day" data-day-label="" aria-pressed="true">Today</button>
                                 <button type="button" data-change="gain" aria-pressed="false">Total</button>
                             </div>
                             <label class="pf-sort">Group
@@ -219,8 +219,8 @@
                                 <select id="holdingsSort">
                                     <option value="marketValue:-1">Value, largest</option>
                                     <option value="marketValue:1">Value, smallest</option>
-                                    <option value="dayChangePct:-1">Today %, best</option>
-                                    <option value="dayChangePct:1">Today %, worst</option>
+                                    <option value="dayChangePct:-1" data-day-label=" %, best">Today %, best</option>
+                                    <option value="dayChangePct:1" data-day-label=" %, worst">Today %, worst</option>
                                     <option value="gainPct:-1">Total gain %, best</option>
                                     <option value="gainPct:1">Total gain %, worst</option>
                                     <option value="costBasis:-1">Cost, largest</option>
@@ -238,7 +238,7 @@
                                 <tr>
                                     <th scope="col" data-sort="ticker"><button type="button">Security</button></th>
                                     <th scope="col" class="num pf-hide-md">30 days</th>
-                                    <th scope="col" class="num pf-col-day" data-sort="dayChangePct"><button type="button">Today</button></th>
+                                    <th scope="col" class="num pf-col-day" data-sort="dayChangePct"><button type="button" data-day-label="">Today</button></th>
                                     <th scope="col" class="num pf-col-gain" data-sort="gainPct"><button type="button">Total gain</button></th>
                                     <th scope="col" class="num pf-hide-sm" data-sort="costBasis"><button type="button">Cost</button></th>
                                     <th scope="col" class="num" data-sort="marketValue"><button type="button">Value</button></th>
@@ -607,6 +607,6 @@
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="app-shell.js?v=8"></script>
-    <script src="portfolio.js?v=56"></script>
+    <script src="portfolio.js?v=57"></script>
 </body>
 </html>

@@ -912,8 +912,11 @@ def _company(db: Session, tickers: List[str], budget: _Budget) -> Dict[str, Dict
 
 # ── the day's change ───────────────────────────────────────────────────────
 #
-# The portfolio's day starts at midnight US Central. A stock's price at
-# midnight is its last close before that day. Crypto trades through the
+# A stock's day is its latest trading day: the newest close against the close
+# before it. The provider posts a day's close only once that day is over, so
+# measuring from the last close before today would compare a price with
+# itself and read 0. The page names the day when it isn't today.
+# Crypto's day starts at midnight US Central. It trades through the
 # night, so its price is recorded at midnight (`price_marks`) by
 # `take_midnight_marks`, which the app runs every minute. If the server was
 # down at midnight, the last close before the day stands in.
@@ -974,9 +977,20 @@ def take_midnight_marks(db: Session) -> int:
     return taken
 
 
+def _trading_day(symbol: Optional[str], newest: date, today: date) -> date:
+    """The day a symbol's change covers, given the day of its newest close."""
+    return today if symbol and _around_the_clock(symbol) else min(newest, today)
+
+
 def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[str, float]:
-    """Each symbol's price at midnight Central starting `today`."""
+    """The price each symbol's day is measured from: crypto's at midnight
+    Central starting `today`, a stock's at the close before its latest one.
+    A stock with no recent close has no day to measure."""
     symbols = list(set(symbols))
+    newest = dict(
+        db.query(PriceClose.ticker, func.max(PriceClose.day))
+        .filter(PriceClose.ticker.in_(symbols), PriceClose.day <= today).group_by(PriceClose.ticker)
+    ) if symbols else {}
     marks = dict(
         db.query(PriceMark.ticker, PriceMark.price)
         .filter(PriceMark.day == today, PriceMark.ticker.in_(symbols))
@@ -984,9 +998,14 @@ def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[s
     result: Dict[str, float] = {}
     for symbol in symbols:
         price = marks.get(symbol)
-        if price is None:
+        if not _around_the_clock(symbol):
+            last = newest.get(symbol)
+            if last is None or last < today - timedelta(days=STALE_AFTER_DAYS):
+                continue
+            price = _close_before(db, symbol, _trading_day(symbol, last, today))
+        elif price is None:
             price = _close_before(db, symbol, today)
-            if price is not None and _around_the_clock(symbol):
+            if price is not None:
                 # Missed midnight: keep the stand-in so the day's start doesn't move.
                 db.add(PriceMark(ticker=symbol, day=today, price=price, taken_at=_naive_now()))
         if price is not None:
@@ -1847,7 +1866,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
     kinds = account_kinds(db, username)
     by_kind, crossed = split_by_kind(holdings, transactions, {a["name"]: a["retirement"] for a in kinds})
 
-    def in_accounts(ticker: str, price: Optional[float], start: Optional[float]) -> List[Dict[str, Any]]:
+    def in_accounts(ticker: str, price: Optional[float], start: Optional[float], since: date) -> List[Dict[str, Any]]:
         """The position in retirement accounts and in the rest, each a row of its own."""
         parts = []
         for retirement, side in by_kind.get(ticker, {}).items():
@@ -1856,7 +1875,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             value = side["shares"] * price if price is not None else None
             change = base = None
             if value is not None and start:
-                change, base = _day_change(side["shares"], price, start, [t for t in side["trades"] if t.trade_date == day_start])
+                change, base = _day_change(side["shares"], price, start, [t for t in side["trades"] if t.trade_date >= since])
             gain = value - side["cost"] if value is not None and side["cost"] is not None else None
             parts.append({
                 "retirement": retirement, "shares": side["shares"], "marketValue": value,
@@ -1868,16 +1887,20 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
 
     rows: List[Dict[str, Any]] = []
     day_bases: Dict[str, float] = {}
+    stock_days: List[date] = []
     for ticker, position in open_positions.items():
         quote = prices[ticker]
         value = position["shares"] * quote["price"] if quote["price"] is not None else None
+        since = _trading_day(market_symbol(ticker, position["asset"]), quote["day"] or day_start, day_start)
         day_change = day_change_pct = None
         if value is not None and quote["dayStart"]:
             day_change, base = _day_change(position["shares"], quote["price"], quote["dayStart"], [
-                t for t in transactions if t.ticker == ticker and t.trade_date == day_start
+                t for t in transactions if t.ticker == ticker and t.trade_date >= since
             ])
             day_change_pct = _ratio(day_change, base)
             day_bases[ticker] = base
+            if position["asset"] != "crypto":
+                stock_days.append(since)
         cost = position["cost"]
         gain = value - cost if value is not None and cost is not None else None
         rows.append({
@@ -1902,7 +1925,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             "trades": position["trades"],
             "weight": None,
             "spark": sparks.get(ticker, []),
-            "byKind": in_accounts(ticker, quote["price"], quote["dayStart"]),
+            "byKind": in_accounts(ticker, quote["price"], quote["dayStart"], since),
         })
 
     total_value = sum(r["marketValue"] for r in rows if r["marketValue"] is not None)
@@ -1984,6 +2007,9 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             "dayChange": day_total if day_rows else None,
             "dayChangePct": _ratio(day_total, day_base) if day_rows else None,
             "dayStart": day_start.isoformat(),
+            # The trading day the stocks' change covers: before dayStart until
+            # today's closes are in, and through a weekend or holiday.
+            "stockDay": max(stock_days).isoformat() if stock_days else None,
         },
         "dividends": dividends,
         "taxes": taxes,
