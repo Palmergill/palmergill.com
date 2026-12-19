@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
+import requests
 from fastapi import HTTPException
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -710,6 +711,62 @@ def _coingecko_closes(start: date, end: date) -> List[Tuple[date, float]]:
     return sorted(closes.items())
 
 
+BITCOIN = "X:BTCUSD"
+# How long a live bitcoin price is kept before asking again.
+BITCOIN_RECHECK = timedelta(minutes=5)
+_bitcoin_next: Optional[datetime] = None
+
+
+def _coingecko_hourly() -> List[Tuple[datetime, float]]:
+    from app.services.bitcoin_coingecko import CoinGeckoClient
+
+    prices = CoinGeckoClient(timeout=6).get_market_chart(2).get("prices") or []
+    return [(datetime.fromtimestamp(stamp / 1000, tz=timezone.utc), float(price)) for stamp, price in prices]
+
+
+def _coinbase_hourly() -> List[Tuple[datetime, float]]:
+    response = requests.get(
+        "https://api.exchange.coinbase.com/products/BTC-USD/candles", params={"granularity": 3600}, timeout=6,
+    )
+    response.raise_for_status()
+    # [start, low, high, open, close, volume]; the newest is still forming.
+    candles = sorted(response.json())
+    points = [(datetime.fromtimestamp(c[0], tz=timezone.utc), float(c[3])) for c in candles]
+    return points + [(_now(), float(candles[-1][4]))] if candles else []
+
+
+def refresh_bitcoin(db: Session) -> bool:
+    """Store bitcoin's price now as today's close so far, and its price at
+    midnight Central as the day's start. The daily closes arrive only once a
+    day is over, which would leave the day's change at 0."""
+    global _bitcoin_next
+    if stock_data_client._use_mock() or (_bitcoin_next and _bitcoin_next > _now()):
+        return False
+    _bitcoin_next = _now() + BITCOIN_RECHECK
+    today = central_today()
+    midnight = datetime(today.year, today.month, today.day, tzinfo=CENTRAL)
+    for source in (_coingecko_hourly, _coinbase_hourly):
+        try:
+            points = source()
+        except Exception as exc:  # noqa: BLE001 - the other source, or the last close, stands in
+            logger.warning("Live bitcoin price unavailable (%s): %s", source.__name__, type(exc).__name__)
+            continue
+        if not points or _now() - points[-1][0] > timedelta(hours=2):
+            continue
+        at, start = min(points, key=lambda p: abs(p[0] - midnight))
+        if abs(at - midnight) > timedelta(hours=1):
+            continue
+        _store(db, BITCOIN, [(utc_today(), points[-1][1])])
+        mark = db.query(PriceMark).filter(PriceMark.ticker == BITCOIN, PriceMark.day == today).first()
+        if mark is None:
+            db.add(PriceMark(ticker=BITCOIN, day=today, price=start, taken_at=_naive_now()))
+        else:
+            mark.price = start
+        db.commit()
+        return True
+    return False
+
+
 def _fetch_closes(symbol: str, start: date, end: date) -> List[Tuple[date, float]]:
     if stock_data_client._use_mock():
         history = stock_data_client.mock.get_price_history(symbol.replace("X:", "").replace("USD", "") if symbol.startswith("X:") else symbol, days=min(4000, (end - start).days + 1))
@@ -843,7 +900,9 @@ def ensure_closes(db: Session, wants: Dict[str, Tuple[date, date]], budget: _Bud
             due = _naive_now() - row.checked_at > PRICE_RECHECK
             if not pending and due and (end > row.requested_to or end >= today - timedelta(days=1)):
                 last = db.query(func.max(PriceClose.day)).filter(PriceClose.ticker == symbol).scalar()
-                begin = last if last else row.requested_to + timedelta(days=1)
+                # Bitcoin's newest days hold a live price until their close is in.
+                held = last - timedelta(days=3) if last and symbol == BITCOIN else last
+                begin = held if held else row.requested_to + timedelta(days=1)
                 outcome = _fetch_range(db, symbol, max(begin, row.requested_from), end, budget) if begin <= end else None
                 if outcome == "pending":
                     pending = True
@@ -852,6 +911,8 @@ def ensure_closes(db: Session, wants: Dict[str, Tuple[date, date]], budget: _Bud
                     row.checked_at = _naive_now()
             db.commit()
             status[symbol] = "pending" if pending else "ready"
+        if BITCOIN in wants:
+            refresh_bitcoin(db)
     return status
 
 
@@ -917,9 +978,10 @@ def _company(db: Session, tickers: List[str], budget: _Budget) -> Dict[str, Dict
 # measuring from the last close before today would compare a price with
 # itself and read 0. The page names the day when it isn't today.
 # Crypto's day starts at midnight US Central. It trades through the
-# night, so its price is recorded at midnight (`price_marks`) by
-# `take_midnight_marks`, which the app runs every minute. If the server was
-# down at midnight, the last close before the day stands in.
+# night, so its price at midnight is kept in `price_marks`: bitcoin's comes from
+# `refresh_bitcoin` with the live price, any other's from
+# `take_midnight_marks`, which the app runs every minute. Failing both, the
+# last close before the day stands in.
 
 CENTRAL = ZoneInfo("America/Chicago")
 # How long after midnight a mark still counts as taken at midnight.
@@ -956,6 +1018,8 @@ def take_midnight_marks(db: Session) -> int:
     if now - midnight > MARK_WINDOW:
         return 0
     symbols = [s for (s,) in db.query(PriceCoverage.symbol) if _around_the_clock(s)]
+    if BITCOIN in symbols:
+        refresh_bitcoin(db)
     marked = {t for (t,) in db.query(PriceMark.ticker).filter(PriceMark.day == today)}
     budget = _Budget(MARK_CALLS)
     taken = 0
@@ -998,11 +1062,13 @@ def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[s
     result: Dict[str, float] = {}
     for symbol in symbols:
         price = marks.get(symbol)
+        last = newest.get(symbol)
         if not _around_the_clock(symbol):
-            last = newest.get(symbol)
             if last is None or last < today - timedelta(days=STALE_AFTER_DAYS):
                 continue
             price = _close_before(db, symbol, _trading_day(symbol, last, today))
+        elif last is None or last < today:
+            continue  # no price from today yet, so no change to show
         elif price is None:
             price = _close_before(db, symbol, today)
             if price is not None:

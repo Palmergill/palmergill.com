@@ -28,6 +28,9 @@ def _env(monkeypatch):
     monkeypatch.setenv("APP_AUTH_PASSWORD", SECRET)
     monkeypatch.delenv("LOCAL_SITE_ROOT", raising=False)
     monkeypatch.delenv("LOCAL_AUTH_USER", raising=False)
+    # No live bitcoin price unless a test gives one.
+    monkeypatch.setattr(portfolio, "_coingecko_hourly", lambda: [])
+    monkeypatch.setattr(portfolio, "_coinbase_hourly", lambda: [])
     # No provider calls: a fixed price per ticker.
     monkeypatch.setattr(portfolio, "quotes", lambda db, positions: {
         t: {
@@ -263,6 +266,7 @@ def _reset_prices(monkeypatch):
         db.close()
     portfolio._meta.clear()
     monkeypatch.setattr(portfolio, "_rate_limited_until", None)
+    monkeypatch.setattr(portfolio, "_bitcoin_next", None)
     monkeypatch.setattr(portfolio, "_fetch_meta", lambda t: {"name": t, "sector": "Technology"})
 
 
@@ -1423,6 +1427,59 @@ def test_no_midnight_mark_after_the_window_and_a_missed_one_stands_in_from_the_l
         assert portfolio.day_start_prices(db, ["X:BTCUSD"], date(2026, 12, 17)) == {"X:BTCUSD": 100000.0}
         # Kept, so the day's start doesn't move once closes change.
         assert db.query(PriceMark).filter(PriceMark.day == date(2026, 12, 17)).one().price == 100000.0
+    finally:
+        db.close()
+
+
+def _bitcoin_hours(*prices):
+    from datetime import datetime as dt
+
+    # Midnight Central on December 19 is 06:00 UTC.
+    return [(dt(2026, 12, 19, hour, 0, 5, tzinfo=portfolio.timezone.utc), price) for hour, price in prices]
+
+
+@pytest.mark.parametrize("coingecko_up", [True, False])
+def test_bitcoins_change_runs_from_midnight_to_its_live_price(monkeypatch, coingecko_up):
+    from datetime import datetime as dt
+
+    _reset_prices(monkeypatch)
+    monkeypatch.setattr(portfolio, "quotes", REAL_QUOTES)
+    monkeypatch.setattr(portfolio.stock_data_client, "_use_mock", lambda: False)
+    monkeypatch.setattr(portfolio, "utc_today", lambda: date(2026, 12, 19))
+    monkeypatch.setattr(portfolio, "_now", lambda: dt(2026, 12, 19, 15, 10, tzinfo=portfolio.timezone.utc))
+    # The provider has only finished days.
+    _seed_closes("X:BTCUSD", [(date(2026, 12, 17), 99000.0), (date(2026, 12, 18), 100000.0)])
+    hours = _bitcoin_hours((5, 90000.0), (6, 101000.0), (7, 95000.0), (15, 103000.0))
+    calls = []
+
+    def coingecko():
+        calls.append(1)
+        if not coingecko_up:
+            raise RuntimeError("rate limited")
+        return hours
+
+    monkeypatch.setattr(portfolio, "_coingecko_hourly", coingecko)
+    monkeypatch.setattr(portfolio, "_coinbase_hourly", lambda: hours)
+    client = _member_client()
+    _buy(client, ticker="BTC", shares=2, price=50000.0, day="2026-12-17")
+
+    body = client.get("/api/stocks/portfolio").json()
+    assert body["positions"][0]["price"] == 103000.0
+    assert body["totals"]["dayChange"] == pytest.approx(4000.0)
+    client.get("/api/stocks/portfolio")
+    assert len(calls) == 1  # kept for five minutes
+
+
+def test_bitcoin_shows_no_change_rather_than_zero_without_a_price_from_today(monkeypatch):
+    from app.database import PriceMark
+
+    _reset_prices(monkeypatch)
+    _seed_closes("X:BTCUSD", [(date(2026, 12, 17), 99000.0), (date(2026, 12, 18), 100000.0)])
+    db = SessionLocal()
+    try:
+        db.add(PriceMark(ticker="X:BTCUSD", day=date(2026, 12, 19), price=100000.0, taken_at=portfolio._naive_now()))
+        db.commit()
+        assert portfolio.day_start_prices(db, ["X:BTCUSD"], date(2026, 12, 19)) == {}
     finally:
         db.close()
 
