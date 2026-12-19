@@ -502,7 +502,7 @@
         const widest = Math.max(...movers.map((p) => Math.abs(p[key])), 0) || 1;
         $('moversBody').innerHTML = movers.map((p) => `
             <tr data-ticker="${escapeHtml(p.ticker)}">
-                <td><span class="pf-sec">${securityLink(p)}</span></td>
+                <td><span class="pf-sec">${nameLink(p)}</span></td>
                 <td class="pf-mover"><span class="pf-mover__bar ${tone(p.dayChange)}" style="width:${(Math.abs(p[key]) / widest * 100).toFixed(0)}%"></span></td>
                 ${dayPill(p)}
             </tr>`).join('');
@@ -565,7 +565,7 @@
         const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
         $('dayMap').innerHTML = squarify(blocks, width, height).map(({ p, x, y, w, h }) => {
             const move = p.dayChangePct == null ? 'No change yet' : fmtPct(p.dayChangePct, true);
-            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} ${dayName(data.totals)}" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
+            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} (${escapeHtml(p.ticker)}) ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} ${dayName(data.totals)}" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.name || p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
         }).join('');
     }
     phone.addEventListener('change', () => { if (lastData) renderMap(lastData); });
@@ -593,10 +593,11 @@
             if (e.amount == null) return 'Ex-dividend';
             return `Ex-dividend · ${privacy || e.total == null ? `${fmtPrice(e.amount)}/sh` : fmtMoney(e.total)}`;
         };
+        const names = new Map((lastData ? lastData.positions : []).map((p) => [p.ticker, p.name]));
         $('upcomingList').innerHTML = events.map((e) => `
             <li>
                 <span class="pf-upcoming__date">${eventDay.format(new Date(`${e.date}T00:00:00Z`))}</span>
-                <a class="pf-ticker" href="${holdingHref(e.ticker)}">${escapeHtml(e.ticker)}</a>
+                ${nameLink({ ticker: e.ticker, name: names.get(e.ticker) })}
                 <span class="pf-upcoming__what">${escapeHtml(what(e))}</span>
             </li>`).join('');
     }
@@ -604,7 +605,7 @@
     function allocationSlices(positions) {
         const priced = positions.filter((p) => p.marketValue != null && p.marketValue > 0);
         const slices = priced.slice(0, ALLOCATION_ROWS).map((p) => ({
-            label: p.ticker, value: p.marketValue, weight: p.weight,
+            label: p.name || p.ticker, value: p.marketValue, weight: p.weight,
         }));
         const rest = priced.slice(ALLOCATION_ROWS);
         if (rest.length) {
@@ -650,7 +651,7 @@
         const g = donutGroups[index ?? 0];
         if (!g || !$('donutFigure')) return;
         $('donutFigure').textContent = fmtPct(g.weight);
-        $('donutLabel').textContent = g.label.length > 16 ? `${g.label.slice(0, 15)}…` : g.label;
+        $('donutLabel').textContent = g.label.length > 14 ? `${g.label.slice(0, 13).trimEnd()}…` : g.label;
         els.sectorCard.classList.toggle('is-focused', index != null);
         els.sectorCard.querySelectorAll('[data-slice]').forEach((node) => node.classList.toggle('is-on', index != null && Number(node.dataset.slice) === index));
     }
@@ -700,19 +701,6 @@
         renderSectors(lastData);
     });
 
-    // A company by name, or by ticker where no name is known; the label says both.
-    function companyLink(p) {
-        if (!p.name || p.name === p.ticker) return securityLink(p);
-        return `<a class="pf-ticker" href="${holdingHref(p.ticker)}" aria-label="${escapeHtml(p.name)}, ${escapeHtml(p.ticker)}">${escapeHtml(p.name)}</a>`;
-    }
-    function tickerNote(p) {
-        return p.name && p.name !== p.ticker ? escapeHtml(p.ticker) : '';
-    }
-    function securityCell(p) {
-        const note = tickerNote(p);
-        return `<span class="pf-sec"><span class="pf-sec__text">${companyLink(p)}${note ? `<span class="pf-sub">${note}</span>` : ''}</span></span>`;
-    }
-
     function gainCell(p, extra = '') {
         if (privacy) return `<td class="num ${extra} ${tone(p.gain)}">${fmtPct(p.gainPct, true)}</td>`;
         return `<td class="num ${extra} ${tone(p.gain)}">${fmtSigned(p.gain, true)}${p.gainPct != null ? `<span class="pf-sub ${tone(p.gain)}">${fmtPct(p.gainPct, true)}</span>` : ''}</td>`;
@@ -754,7 +742,7 @@
             : 'All holdings';
         els.topHoldingsBody.innerHTML = top.map((p) => `
             <tr data-ticker="${escapeHtml(p.ticker)}">
-                <td>${securityCell(p)}</td>
+                <td>${nameLink(p)}</td>
                 ${weightCell(p, 'pf-hide-sm')}
                 <td class="num pf-strong">${fmtMoney(p.marketValue, true)}</td>
                 ${dayCell(p)}

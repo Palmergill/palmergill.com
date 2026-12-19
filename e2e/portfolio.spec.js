@@ -20,6 +20,7 @@ test('a member uploads holdings, sees the breakdown, and nobody else does', asyn
     await page.getByRole('button', { name: 'Upload', exact: true }).click();
 
     await expect(page.getByText('Imported 2 holdings. Skipped 1 row: cash or money market.')).toBeVisible();
+    await expect(page.locator('#topHoldingsTable tbody td:first-child')).toHaveText(['Apple', 'Microsoft']);
     await page.getByRole('link', { name: 'Holdings', exact: true }).click();
     await expect(page.locator('#holdingsTable').getByRole('link', { name: 'AAPL' })).toBeVisible();
     // The suite has no market data provider, so assert on what was uploaded.
