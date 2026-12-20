@@ -198,3 +198,89 @@ test('holdings group by retirement account, and an account can be switched', asy
     await expect(groups).toHaveCount(1);
     await expect(page.locator('#holdingsTable tr[data-ticker="AAPL"]')).toHaveCount(1);
 });
+
+const TRADES = [
+    'date,source,account,type,security,quantity,price,amount_usd,fees_usd,realized_gain_loss,notes',
+    '2023-02-06,Uploaded CSV,Robinhood,buy,AAPL,10,150.00,1500.00,0,,',
+    '2023-05-06,Uploaded CSV,Robinhood,sell,AAPL,4,200.00,800.00,0,,',
+    '2024-05-06,Uploaded CSV,Robinhood,buy,KO,10,60.00,600.00,0,,',
+    '2024-06-06,Uploaded CSV,Robinhood,sell,KO,10,50.00,500.00,0,,',
+    '2025-12-10,Uploaded CSV,Robinhood Roth IRA,buy,Twenty One Capital,40,11.50,460.00,0,,',
+].join('\n');
+async function uploadTrades(page) {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await page.getByText('Or paste CSV text').click();
+    await page.getByPlaceholder(/Symbol,Quantity/).fill(TRADES);
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('Imported 5 trades.')).toBeVisible();
+}
+
+test('deleting a trade asks first, and can be undone', async ({ page }) => {
+    await uploadTrades(page);
+    await page.getByRole('link', { name: 'Activity', exact: true }).click();
+    const rows = page.locator('#transactionsTable tbody tr');
+    await expect(rows).toHaveCount(5);
+    const remove = page.getByRole('button', { name: 'Remove sell of Coca-Cola on 2024-06-06' });
+
+    // Saying no, by button or by Escape, deletes nothing.
+    await remove.click();
+    const dialog = page.getByRole('dialog', { name: 'Delete this trade?' });
+    await expect(dialog).toContainText('Sell of Coca-Cola on Jun 6, 2024');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await remove.click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(rows).toHaveCount(5);
+
+    await remove.click();
+    await dialog.getByRole('button', { name: 'Delete trade' }).click();
+    await expect(rows).toHaveCount(4);
+    await expect(remove).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('The trade is back.')).toBeVisible();
+    await expect(rows).toHaveCount(5);
+    await expect(remove).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+});
+
+test('a phone shows every trade and lot without scrolling sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await uploadTrades(page);
+    const inside = async (locator) => {
+        const box = await locator.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(375);
+    };
+    await page.goto('/portfolio/#activity');
+    const trade = page.locator('#transactionsTable tbody tr', { hasText: 'Twenty One Capital' });
+    await inside(trade.getByText('$460.00'));
+    await inside(trade.getByRole('button'));
+    await expect(trade).toContainText('Dec 10, 2025');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.goto('/portfolio/#taxes');
+    await inside(page.locator('#lotsTable tbody tr', { hasText: 'Twenty One Capital' }).locator('.pf-term'));
+});
+
+test('a year of losses hangs below the zero line', async ({ page }) => {
+    await uploadTrades(page);
+    await page.goto('/portfolio/#gains');
+    const bar = (year) => page.locator(`.pf-year[data-year="${year}"] .pf-year__bar`);
+    await expect(page.locator('.pf-year[data-year="2024"]')).toContainText('−$100');
+    const [gain, loss] = [await bar(2023).boundingBox(), await bar(2024).boundingBox()];
+    expect(gain.height).toBeGreaterThan(loss.height);
+    expect(Math.abs(gain.y + gain.height - loss.y)).toBeLessThan(2);
+});
+
+test('Research and the watchlist are tabs of one section', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/research/');
+    await page.getByRole('link', { name: 'Watchlist', exact: true }).click();
+    await expect(page).toHaveURL(/\/portfolio\/#watchlist$/);
+    // It works before anything is uploaded.
+    await expect(page.getByRole('button', { name: 'Watch', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add your portfolio' })).toBeHidden();
+    await page.getByRole('link', { name: 'Holdings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Add your portfolio' })).toBeVisible();
+});

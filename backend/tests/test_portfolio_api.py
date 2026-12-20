@@ -1598,3 +1598,94 @@ def test_a_snapshot_from_before_accounts_were_kept_still_reads():
     body = client.get("/api/stocks/portfolio").json()
     assert list(_kinds(body, "MSFT")) == [False]
     assert [a["name"] for a in body["accountKinds"]] == ["No account"]
+
+
+# ── undoing a delete ────────────────────────────────────────────────────────
+
+
+def test_undo_puts_a_deleted_trade_back_exactly():
+    client = _member_client()
+    csv = (
+        "date,source,account,type,security,quantity,price,amount_usd,fees_usd,realized_gain_loss,notes\n"
+        "2024-01-02,Export,Roth IRA,buy,AAPL,10,100,1000,0,,first\n"
+        "2024-06-03,Export,Roth IRA,sell,AAPL,4,150,599.5,0.5,199.5,trimmed\n"
+    )
+    before = client.post("/api/stocks/portfolio/import", json={"csv": csv}).json()["portfolio"]
+    rows = client.get("/api/stocks/portfolio/transactions").json()["rows"]
+    sale = next(r for r in rows if r["side"] == "sell")
+
+    deleted = client.delete(f"/api/stocks/portfolio/transactions/{sale['id']}").json()
+    assert deleted["transactionCount"] == 1
+    restored = client.post("/api/stocks/portfolio/transactions/restore", json=deleted["removed"])
+    assert restored.status_code == 201
+    assert restored.json()["totals"] == before["totals"]
+    again = next(r for r in client.get("/api/stocks/portfolio/transactions").json()["rows"] if r["side"] == "sell")
+    assert {k: v for k, v in again.items() if k != "id"} == {k: v for k, v in sale.items() if k != "id"}
+
+
+def test_undo_restores_a_dividend_and_only_for_members():
+    client = _member_client()
+    client.post("/api/stocks/portfolio/import", json={"csv": (
+        "date,type,security,quantity,price,amount\n2024-01-02,buy,AAPL,10,100,1000\n2024-02-02,dividend,AAPL,,,12.5\n"
+    )})
+    paid = next(r for r in client.get("/api/stocks/portfolio/transactions").json()["rows"] if r["side"] == "dividend")
+    removed = client.delete(f"/api/stocks/portfolio/transactions/{paid['id']}").json()["removed"]
+    assert TestClient(app).post("/api/stocks/portfolio/transactions/restore", json=removed).status_code == 403
+    assert client.post("/api/stocks/portfolio/transactions/restore", json=removed).status_code == 201
+    back = [r for r in client.get("/api/stocks/portfolio/transactions").json()["rows"] if r["side"] == "dividend"]
+    assert [r["amount"] for r in back] == [12.5]
+
+
+def test_the_session_check_never_runs_on_the_event_loop(monkeypatch):
+    """Waiting there for a database connection froze the whole server."""
+    import asyncio
+
+    on_loop = []
+    real = accounts.get_user
+
+    def watched(db, username):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return real(db, username)
+
+    client = _member_client()
+    monkeypatch.setattr(accounts, "get_user", watched)
+    assert client.get("/api/stocks/portfolio").status_code == 200
+    assert on_loop and not any(on_loop)
+
+
+def test_request_logs_are_written_off_the_calling_thread(monkeypatch):
+    """Uvicorn logs requests from the event loop; a write there could freeze it."""
+    import logging
+    import threading
+
+    from app import log_handler
+
+    wrote_on = []
+    monkeypatch.setattr(log_handler, "SessionLocal", lambda: wrote_on.append(threading.current_thread()) or SessionLocal())
+    handler = log_handler.DatabaseLogHandler()
+    message = f"hello {uuid.uuid4().hex}"
+    handler.emit(logging.LogRecord("app.test", logging.INFO, __file__, 1, message, None, None))
+    assert handler.drain()
+    assert wrote_on and threading.current_thread() not in wrote_on
+    db = SessionLocal()
+    try:
+        assert db.query(log_handler.LogEntry).filter(log_handler.LogEntry.message == message).count() == 1
+    finally:
+        db.close()
+
+
+def test_trades_are_found_by_the_name_the_page_shows():
+    client = _member_client()
+    client.post("/api/stocks/portfolio/import", json={"csv": (
+        "date,type,security,quantity,price\n2024-01-02,buy,AAPL,10,100\n2024-01-03,buy,XOM,5,100\n2024-01-04,buy,BTC,1,40000\n"
+    )})
+    found = lambda q: [r["ticker"] for r in client.get("/api/stocks/portfolio/transactions", params={"q": q}).json()["rows"]]
+    assert found("apple") == ["AAPL"]
+    assert found("Exxon") == ["XOM"]
+    assert found("bitc") == ["BTC"]
+    assert found("xom") == ["XOM"]
+    assert found("nothing") == []

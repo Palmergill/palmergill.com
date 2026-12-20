@@ -112,6 +112,7 @@ body.nav-open .app-nav__foot { display: flex; position: absolute; top: calc(100%
 }
 .app-search input:hover { border-color: var(--line-strong); }
 .app-search input::placeholder { color: var(--muted); }
+.app-search input:placeholder-shown { text-overflow: ellipsis; }
 .app-search input:focus { outline: none; border-color: var(--leaf); box-shadow: var(--focus-ring); }
 .app-search > svg { position: absolute; left: 13px; top: 11px; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 .app-search kbd { position: absolute; right: 10px; top: 9px; font: 400 11px var(--font); color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 4px; pointer-events: none; }
@@ -124,6 +125,14 @@ body.nav-open .app-nav__foot { display: flex; position: absolute; top: calc(100%
 .app-search__list li strong { font-size: 13px; font-weight: 600; color: var(--ink); min-width: 56px; }
 .app-search__list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-search__list li.is-active, .app-search__list li:hover { background: var(--surface); }
+/* Sub-tabs inside a section. */
+.pf-subtabs { display: flex; border-bottom: 1px solid var(--line); margin-top: -4px; gap: 30px; }
+.pf-subtabs[hidden] { display: none; }
+.pf-subtabs a { margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; padding: 8px 0 11px; font-size: 14px; transition: color 0.15s, border-color 0.15s; }
+.pf-subtabs a:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+.pf-subtabs a[aria-current="page"], .pf-subtabs a[aria-current="page"]:hover { color: var(--forest); border-bottom-color: var(--leaf); }
+.pf-subtabs a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
 .app-main { max-width: 1280px; margin: 0 auto; padding: 28px 32px 80px; }
 .app-search__open { display: none; }
 

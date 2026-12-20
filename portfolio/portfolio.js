@@ -17,6 +17,8 @@
     const TOP_HOLDINGS = 10;
     const TRADES_PER_PAGE = 50;
     const REALIZED_SHOWN = 12;
+    const LOSSES_SHOWN = 5;
+    const DIVIDENDS_SHOWN = 6;
     const PAGE_TITLES = {
         overview: 'Overview', holdings: 'Holdings', gains: 'Analysis', income: 'Analysis',
         taxes: 'Analysis', watchlist: 'Watchlist', activity: 'Activity', accounts: 'Activity',
@@ -26,6 +28,7 @@
     const SUBTABS = {
         gains: [['gains', 'Performance'], ['income', 'Income'], ['taxes', 'Taxes']],
         activity: [['activity', 'Trades'], ['accounts', 'Accounts']],
+        research: [['/portfolio/research/', 'Stocks'], ['watchlist', 'Watchlist']],
     };
     const TABS = ['overview', 'holdings', 'gains', 'income', 'taxes', 'watchlist', 'activity', 'accounts'];
     // A position past this share of the portfolio is flagged.
@@ -192,9 +195,15 @@
     function holdingHref(ticker) {
         return `#holding/${encodeURIComponent(ticker)}`;
     }
+    // Everyday names by ticker, for lists whose rows carry only the ticker.
+    let names = new Map();
+    const nameOf = (ticker) => names.get(ticker) || ticker;
+    // A security by its everyday name, with the ticker small beside it.
     function securityLink(row) {
         const tag = ASSET_TAGS[row.asset] ? `<span class="pf-tag">${ASSET_TAGS[row.asset]}</span>` : '';
-        return `<a class="pf-ticker" href="${holdingHref(row.ticker)}">${escapeHtml(row.ticker)}</a>${tag}`;
+        const name = nameOf(row.ticker);
+        const symbol = name === row.ticker ? '' : ` <span class="pf-symbol" aria-hidden="true">${escapeHtml(row.ticker)}</span>`;
+        return `${nameLink({ ticker: row.ticker, name })}${symbol}${tag}`;
     }
 
     // ── API ────────────────────────────────────────────────────────────────
@@ -271,7 +280,7 @@
         if (tab !== 'holding') listTab = tab;
         const shown = SECTION_OF[tab === 'holding' ? listTab : tab] || (tab === 'holding' ? listTab : tab);
         renderSubtabs(tab);
-        $('pageTitle').textContent = tab === 'holding' ? holdingTicker() : PAGE_TITLES[tab];
+        $('pageTitle').textContent = tab === 'holding' ? nameOf(holdingTicker()) : PAGE_TITLES[tab];
         document.title = `${$('pageTitle').textContent} — Portfolio`;
         els.tabs.querySelectorAll('a[data-tab]').forEach((link) => {
             if (link.dataset.tab === shown) link.setAttribute('aria-current', 'page');
@@ -299,7 +308,7 @@
         bar.hidden = !tabs;
         if (!tabs) return;
         bar.innerHTML = tabs
-            .map(([key, label]) => `<a href="#${key}"${key === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+            .map(([key, label]) => `<a href="${key.startsWith('/') ? key : `#${key}`}"${key === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('');
     }
 
     // Tapping anywhere on a security's row opens it.
@@ -308,7 +317,11 @@
         if (!row || event.target.closest('a, button, input, select')) return;
         window.location.hash = holdingHref(row.dataset.ticker);
     });
-    window.addEventListener('hashchange', showTab);
+    // With nothing uploaded yet, the tab decides between the form and the watchlist.
+    window.addEventListener('hashchange', () => {
+        if (lastData && !lastData.positions.length && !lastData.transactionCount) render(lastData);
+        else showTab();
+    });
 
     // ── views ──────────────────────────────────────────────────────────────
 
@@ -327,13 +340,16 @@
 
     function render(data) {
         lastData = data;
+        names = new Map([...data.closedPositions, ...data.positions].filter((p) => p.name).map((p) => [p.ticker, p.name]));
         // The page can go live minutes before the API that splits positions.
         data.accountKinds ??= [];
         data.crossedKinds ??= [];
         els.loadingView.hidden = true;
         els.signedOutView.hidden = true;
         const empty = data.positions.length === 0 && data.transactionCount === 0;
-        els.dashboard.hidden = empty;
+        // A watchlist needs no portfolio.
+        const watching = empty && currentTab() === 'watchlist';
+        els.dashboard.hidden = empty && !watching;
         els.headActions.hidden = empty;
         els.uploadTitle.textContent = empty ? 'Add your portfolio' : 'Upload more';
         // The sample adds trades to whatever is there, so offer it only to an empty portfolio.
@@ -341,7 +357,8 @@
         els.replaceLabel.textContent = data.transactionCount
             ? `Replace my ${plural(data.transactionCount, 'saved trade')} with this file`
             : 'Replace my saved trades with this file';
-        if (empty) setUploadOpen(true);
+        if (empty) setUploadOpen(!watching);
+        if (watching) showTab();
         if (empty) return;
 
         renderHero(data);
@@ -504,7 +521,7 @@
             <tr data-ticker="${escapeHtml(p.ticker)}">
                 <td><span class="pf-sec">${nameLink(p)}</span></td>
                 <td class="pf-mover"><span class="pf-mover__bar ${tone(p.dayChange)}" style="width:${(Math.abs(p[key]) / widest * 100).toFixed(0)}%"></span></td>
-                ${dayPill(p)}
+                ${dayPill(p, key)}
             </tr>`).join('');
     }
 
@@ -524,7 +541,6 @@
     // The day as a map, squarified: positions fill rows along the shorter side,
     // largest first, each row closed once another block would make it thinner.
     const MAP_BLOCKS = 24;
-    const phone = window.matchMedia('(max-width: 560px)');
     function squarify(items, width, height) {
         const area = items.reduce((sum, p) => sum + p.marketValue, 0) || 1;
         const sized = items.map((p) => ({ p, a: (p.marketValue / area) * width * height }));
@@ -557,18 +573,54 @@
         if (size < 0.0005) return 'is-flat';
         return `${pct > 0 ? 'is-up' : 'is-down'}${size < 0.01 ? 1 : size < 0.025 ? 2 : 3}`;
     }
+    // The smallest block that can still hold a ticker, in pixels.
+    const MAP_MIN = { w: 56, h: 34 };
+    // Label sizes, largest first: the type, the block it needs, its side padding.
+    const MAP_LABELS = [
+        { cls: 'is-lg', font: 25, w: 170, h: 150, pad: 34 },
+        { cls: 'is-md', font: 17, w: 105, h: 84, pad: 34 },
+        { cls: 'is-sm', font: 12.5, w: 75, h: 59, pad: 20 },
+        { cls: 'is-xs', font: 11.5, w: 0, h: 0, pad: 14 },
+    ];
+    const ruler = document.createElement('canvas').getContext('2d');
+    // The largest label whose longest word fits across; failing that, the ticker.
+    function mapLabel(name, ticker, w, h) {
+        const fits = MAP_LABELS.filter((l) => w >= l.w && h >= l.h).find((l) => {
+            ruler.font = `500 ${l.font}px Geist, sans-serif`;
+            return name.split(/\s+/).every((word) => ruler.measureText(word).width <= w - l.pad);
+        });
+        return fits ? { cls: fits.cls, text: name } : { cls: 'is-xs', text: ticker };
+    }
+    // Positions too small for a label share one block, so none goes unnamed.
+    function mapBlocks(positions, width, height) {
+        const shown = positions.slice(0, MAP_BLOCKS);
+        const rest = positions.slice(MAP_BLOCKS);
+        for (;;) {
+            const t = groupTotals(rest);
+            const other = { others: rest.length, marketValue: t.marketValue, dayChangePct: t.dayChangePct };
+            const blocks = squarify(rest.length ? [...shown, other] : shown, width, height);
+            const small = blocks.some((b) => b.w < MAP_MIN.w || b.h < MAP_MIN.h);
+            if (rest.length !== 1 && (!small || shown.length < 3)) return blocks;
+            rest.unshift(shown.pop());
+        }
+    }
     function renderMap(data) {
-        const blocks = data.positions.filter((p) => p.marketValue > 0).slice(0, MAP_BLOCKS);
-        $('mapCard').hidden = data.totals.dayChange == null || blocks.length < 2;
-        if ($('mapCard').hidden) return;
-        const [width, height] = phone.matches ? [80, 100] : [350, 100];
-        const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
-        $('dayMap').innerHTML = squarify(blocks, width, height).map(({ p, x, y, w, h }) => {
+        const positions = data.positions.filter((p) => p.marketValue > 0);
+        $('mapCard').hidden = data.totals.dayChange == null || positions.length < 2;
+        const host = $('dayMap');
+        const { clientWidth: width, clientHeight: height } = host;
+        if ($('mapCard').hidden || !width) return;
+        host.innerHTML = mapBlocks(positions, width, height).map(({ p, x, y, w, h }) => {
             const move = p.dayChangePct == null ? 'No change yet' : fmtPct(p.dayChangePct, true);
-            return `<a class="${moveShade(p.dayChangePct)}" href="${holdingHref(p.ticker)}" title="${escapeHtml(p.name || p.ticker)} (${escapeHtml(p.ticker)}) ${move}" aria-label="${escapeHtml(p.name || p.ticker)}, ${move} ${dayName(data.totals)}" style="left:${pct(x, width)};top:${pct(y, height)};width:${pct(w, width)};height:${pct(h, height)}"><span><b>${escapeHtml(p.name || p.ticker)}</b><em>${p.dayChangePct == null ? '—' : move}</em></span></a>`;
+            const name = p.others ? 'Other' : p.name || p.ticker;
+            const label = mapLabel(name, p.others ? name : p.ticker, w, h);
+            const about = p.others ? `${p.others} smaller holdings` : name;
+            return `<a class="${moveShade(p.dayChangePct)} ${label.cls}" href="${p.others ? '#holdings' : holdingHref(p.ticker)}" title="${escapeHtml(about)}${p.others ? '' : ` (${escapeHtml(p.ticker)})`} ${move}" aria-label="${escapeHtml(about)}, ${move} ${dayName(data.totals)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px"><span><b>${escapeHtml(label.text)}</b>${h < 50 ? '' : `<em>${p.dayChangePct == null ? '—' : move}</em>`}</span></a>`;
         }).join('');
     }
-    phone.addEventListener('change', () => { if (lastData) renderMap(lastData); });
+    // It measures its box: drawn when shown, resized, or the font arrives.
+    new ResizeObserver(() => { if (lastData) renderMap(lastData); }).observe($('dayMap'));
+    document.fonts?.ready.then(() => { if (lastData) renderMap(lastData); });
 
     function renderUpcoming(data) {
         const key = data.positions.map((p) => p.ticker).sort().join(',');
@@ -593,11 +645,10 @@
             if (e.amount == null) return 'Ex-dividend';
             return `Ex-dividend · ${privacy || e.total == null ? `${fmtPrice(e.amount)}/sh` : fmtMoney(e.total)}`;
         };
-        const names = new Map((lastData ? lastData.positions : []).map((p) => [p.ticker, p.name]));
         $('upcomingList').innerHTML = events.map((e) => `
             <li>
                 <span class="pf-upcoming__date">${eventDay.format(new Date(`${e.date}T00:00:00Z`))}</span>
-                ${nameLink({ ticker: e.ticker, name: names.get(e.ticker) })}
+                ${nameLink({ ticker: e.ticker, name: nameOf(e.ticker) })}
                 <span class="pf-upcoming__what">${escapeHtml(what(e))}</span>
             </li>`).join('');
     }
@@ -723,13 +774,16 @@
         if (privacy) return `<td class="num ${tone(p.dayChange)}">${fmtPct(p.dayChangePct, true)}</td>`;
         return `<td class="num ${tone(p.dayChange)}">${fmtSigned(p.dayChange, true)}<span class="pf-sub ${tone(p.dayChange)}">${fmtPct(p.dayChangePct, true)}</span></td>`;
     }
-    // The same, as a green or red pill: the day's dollars, percent under it.
-    function dayPill(p) {
+    // The same, as a green or red pill: the figure the list ranks by, with the
+    // other under it.
+    function dayPill(p, key) {
         if (p.dayChange == null) return '<td class="num pf-muted">—</td>';
         const t = tone(p.dayChange);
         const pill = `<span class="pf-day ${t ? `pf-day--${t === 'is-gain' ? 'up' : 'down'}` : ''}">`;
         if (privacy) return `<td class="num">${pill}${fmtPct(p.dayChangePct, true)}</span></td>`;
-        return `<td class="num">${pill}${fmtSigned(p.dayChange, true)}</span><span class="pf-sub ${t}">${fmtPct(p.dayChangePct, true)}</span></td>`;
+        const figures = [fmtPct(p.dayChangePct, true), fmtSigned(p.dayChange, true)];
+        if (key === 'dayChange') figures.reverse();
+        return `<td class="num">${pill}${figures[0]}</span><span class="pf-sub ${t}">${figures[1]}</span></td>`;
     }
 
     function renderTopHoldings(data) {
@@ -980,7 +1034,7 @@
             <thead><tr><th scope="col">Security</th><th scope="col">Split</th><th scope="col" class="num">Date</th><th scope="col" class="num">Trades adjusted</th></tr></thead>
             <tbody>${applied.map((a) => `
                 <tr>
-                    <td>${securityLink({ ticker: a.ticker, asset: 'stock' })}</td>
+                    <td class="pf-security">${securityLink({ ticker: a.ticker, asset: 'stock' })}</td>
                     <td>${splitLabel(a.ratio)}</td>
                     <td class="num">${fmtDay(a.date)}</td>
                     <td class="num">${countFormat.format(a.trades)}</td>
@@ -1100,12 +1154,17 @@
     // Realized gain by year, a column each; a column opens that year's trades.
     function renderYears(data) {
         const years = [...data.years].reverse();
-        const top = Math.max(...years.map((y) => Math.abs(y.realized || 0)), 1);
+        const size = (y) => Math.abs(y.realized || 0);
+        const up = Math.max(...years.map((y) => Math.max(y.realized || 0, 0)), 0);
+        const down = Math.max(...years.map((y) => Math.max(-(y.realized || 0), 0)), 0);
+        // Gains stand on the zero line and losses hang from it, to one scale.
+        $('yearCols').style.setProperty('--up', up + down ? (up / (up + down)).toFixed(4) : 1);
+        $('yearCols').classList.toggle('has-losses', down > 0);
         $('yearCols').innerHTML = years.length ? years.map((y) => `
             <button type="button" class="pf-year" data-year="${y.year}">
-                <span class="pf-year__col">
+                <span class="pf-year__col ${y.realized < 0 ? 'is-loss' : 'is-gain'}" style="--size:${(size(y) / ((y.realized < 0 ? down : up) || 1)).toFixed(4)}">
                     <span class="pf-year__value ${tone(y.realized)}">${privacy ? '' : y.realized ? compactMoney(y.realized).replace('$-', '−$') : '$0'}</span>
-                    <span class="pf-year__bar ${y.realized < 0 ? 'is-loss' : 'is-gain'}" style="height:${Math.max(1, Math.abs(y.realized || 0) / top * 82).toFixed(1)}%"></span>
+                    <span class="pf-year__bar"></span>
                 </span>
                 <span class="pf-year__year">${y.year}</span>
                 <span class="pf-year__trades">${plural(y.trades, 'trade')}</span>
@@ -1142,15 +1201,18 @@
             <thead><tr><th scope="col">Security</th><th scope="col" class="num">Realized</th><th scope="col" class="num">Return</th><th scope="col" class="num pf-hide-sm">Sold</th></tr></thead>
             <tbody>${shown.map((r) => `
                 <tr data-ticker="${escapeHtml(r.ticker)}">
-                    <td>${securityLink({ ticker: r.ticker, asset: 'stock' })}</td>
+                    <td class="pf-security">${securityLink({ ticker: r.ticker, asset: 'stock' })}</td>
                     <td class="num pf-strong ${tone(r.realizedGain)}">${fmtSigned(r.realizedGain, true)}</td>
                     <td class="num ${tone(rate(r))}">${fmtPct(rate(r), true)}</td>
                     <td class="num pf-hide-sm">${fmtMoney(r.sold, true)}</td>
                 </tr>`).join('') || '<tr><td colspan="4" class="pf-muted">No sells yet.</td></tr>'}
             </tbody>`;
-        const toggle = $('realizedToggle');
-        toggle.hidden = realized.length <= REALIZED_SHOWN;
-        toggle.textContent = showAllRealized ? 'Show fewer' : `Show all ${realized.length}`;
+        moreToggle('realizedToggle', realized.length, REALIZED_SHOWN, showAllRealized);
+    }
+    // The button under a long list that shows the rest of it.
+    function moreToggle(id, count, shown, all) {
+        $(id).hidden = count <= shown;
+        $(id).textContent = all ? 'Show fewer' : `Show all ${countFormat.format(count)}`;
     }
 
     $('realizedToggle').addEventListener('click', () => {
@@ -1220,12 +1282,13 @@
             const realized = t.side === 'sell' && (t.realized != null || t.realizedReported != null)
                 ? `<span class="${tone(t.realized)}">${fmtSigned(t.realized, true)}</span>${t.realizedReported != null ? `<span class="pf-sub" title="As your file reported it">file: ${fmtSigned(t.realizedReported, true)}</span>` : ''}`
                 : '';
+            const when = `${fmtDay(t.tradeDate)}${t.duplicateOf
+                    ? `<span class="pf-tag" title="The same trade as the ${escapeHtml(t.duplicateOf.source || 'other')} row on ${fmtDay(t.duplicateOf.date)}, so it's counted once">duplicate</span>`
+                    : t.counted ? '' : '<span class="pf-tag" title="On or before your holdings date, so it is already in them">in holdings</span>'}`;
             return `
             <tr class="${t.counted ? '' : 'pf-tx-ignored'}">
-                <td>${fmtDay(t.tradeDate)}${t.duplicateOf
-                    ? `<span class="pf-tag" title="The same trade as the ${escapeHtml(t.duplicateOf.source || 'other')} row on ${fmtDay(t.duplicateOf.date)}, so it's counted once">duplicate</span>`
-                    : t.counted ? '' : '<span class="pf-tag" title="On or before your holdings date, so it is already in them">in holdings</span>'}</td>
-                <td>${t.aliasOf ? `${securityLink({ ticker: t.aliasOf, asset: 'stock' })}<span class="pf-tag" title="Filed as “${escapeHtml(t.ticker)}” in this source">${escapeHtml(t.ticker)}</span>` : securityLink(t)}${t.notes ? `<span class="pf-name pf-note-cell" title="${escapeHtml(t.notes)}">${escapeHtml(t.notes)}</span>` : ''}</td>
+                <td class="pf-hide-sm">${when}</td>
+                <td class="pf-security">${t.aliasOf ? `${securityLink({ ticker: t.aliasOf, asset: 'stock' })}<span class="pf-tag" title="Filed as “${escapeHtml(t.ticker)}” in this source">${escapeHtml(t.ticker)}</span>` : securityLink(t)}${t.notes ? `<span class="pf-name pf-note-cell" title="${escapeHtml(t.notes)}">${escapeHtml(t.notes)}</span>` : ''}<span class="pf-sub pf-show-sm">${when}</span></td>
                 <td><span class="pf-side pf-side--${t.side}">${SIDE_LABELS[t.side] || t.side}</span></td>
                 ${t.side === 'dividend' ? `<td class="num pf-hide-sm pf-muted">—</td>
                 <td class="num pf-hide-sm pf-muted">—</td>` : t.splitFactor !== 1
@@ -1237,7 +1300,7 @@
                 <td class="num pf-hide-md">${realized}</td>
                 <td class="pf-hide-md pf-wrap">${escapeHtml(t.account || '—')}</td>
                 <td class="pf-hide-lg pf-wrap">${escapeHtml(t.source || '—')}</td>
-                <td class="num"><button type="button" class="pf-remove" data-id="${t.id}" aria-label="Remove ${t.side} of ${escapeHtml(t.ticker)} on ${t.tradeDate}">×</button></td>
+                <td class="num"><button type="button" class="pf-remove" data-id="${t.id}" data-what="${escapeHtml(`${SIDE_LABELS[t.side] || t.side} of ${nameOf(t.aliasOf || t.ticker)} on ${fmtDay(t.tradeDate)}`)}" aria-label="Remove ${t.side} of ${escapeHtml(nameOf(t.aliasOf || t.ticker))} on ${t.tradeDate}">×</button></td>
             </tr>`;
         }).join('') || '<tr><td colspan="10" class="pf-muted">No trades match.</td></tr>';
 
@@ -1337,7 +1400,7 @@
             : fmtSigned(gain, true));
         $('contribList').innerHTML = rows.length ? rows.map((r) => `
             <li>
-                <a class="pf-ticker" href="${holdingHref(r.ticker)}">${escapeHtml(r.ticker)}</a>
+                <span class="pf-who">${securityLink(r)}</span>
                 <span class="pf-contrib__bar"><i class="${r.gain >= 0 ? 'is-gain' : 'is-loss'}" style="width:${(Math.abs(r.gain) / scale * 50).toFixed(1)}%"></i></span>
                 <span class="pf-contrib__value ${tone(r.gain)}">${value(r.gain)}</span>
             </li>`).join('') : '<li class="pf-contrib__none">No change</li>';
@@ -1619,7 +1682,7 @@
         const top = d.byTicker[0]?.amount || 1;
         $('incomeByTicker').innerHTML = d.byTicker.map((r) => `
             <div class="pf-payer">
-                <a class="pf-ticker" href="${holdingHref(r.ticker)}">${escapeHtml(r.ticker)}</a>
+                <span class="pf-who">${securityLink(r)}</span>
                 <span class="pf-payer__track"><span style="width:${(r.amount / top * 100).toFixed(1)}%"></span></span>
                 <span class="pf-payer__amount">${fmtMoney(r.amount)}</span>
                 <span class="pf-payer__share">${fmtPct(r.amount / (d.total || 1))}</span>
@@ -1632,11 +1695,16 @@
         $('incomeRecent').innerHTML = `
             <thead><tr><th scope="col">Date</th><th scope="col">Security</th><th scope="col" class="num">Amount</th></tr></thead>
             <tbody>${d.recent.map((r) => `
-                <tr data-ticker="${escapeHtml(r.ticker)}"><td class="pf-muted">${fmtDay(r.date)}</td><td>${securityLink({ ticker: r.ticker, asset: 'stock' })}${r.estimated ? '<span class="pf-tag">Estimated</span>' : ''}</td><td class="num pf-strong">${fmtMoney(r.amount)}</td></tr>`).join('')
+                <tr data-ticker="${escapeHtml(r.ticker)}"><td class="pf-muted">${fmtDay(r.date)}</td><td class="pf-security">${securityLink({ ticker: r.ticker, asset: 'stock' })}${r.estimated ? '<span class="pf-tag">Estimated</span>' : ''}</td><td class="num pf-strong">${fmtMoney(r.amount)}</td></tr>`).join('')
                 || '<tr><td colspan="3" class="pf-muted">No dividends yet.</td></tr>'}
             </tbody>`;
     }
 
+    let showAllUpcoming = false;
+    $('upcomingToggle').addEventListener('click', () => {
+        showAllUpcoming = !showAllUpcoming;
+        drawIncomeUpcoming();
+    });
     // Dividends on what's held that are still to be paid, by pay day, from
     // the same calendar as the Overview's upcoming list.
     function drawIncomeUpcoming() {
@@ -1645,7 +1713,8 @@
             .filter((e) => e.kind === 'dividend' && (e.payDate || e.date) >= now)
             .sort((a, b) => (a.payDate || a.date).localeCompare(b.payDate || b.date));
         $('incomeUpcomingCard').hidden = !events.length;
-        $('incomeUpcoming').innerHTML = events.map((e) => {
+        moreToggle('upcomingToggle', events.length, DIVIDENDS_SHOWN, showAllUpcoming);
+        $('incomeUpcoming').innerHTML = (showAllUpcoming ? events : events.slice(0, DIVIDENDS_SHOWN)).map((e) => {
             const day = new Date(`${e.payDate || e.date}T00:00:00Z`);
             const perShare = e.amount == null ? '' : `${fmtPrice(e.amount)}/sh`;
             const amount = privacy || e.total == null ? perShare : fmtMoney(e.total);
@@ -1653,7 +1722,7 @@
             if (perShare && amount !== perShare) what.push(perShare);
             return `<li>
                 <span class="pf-cal__date"><small>${MONTHS[day.getUTCMonth()]}</small><b>${day.getUTCDate()}</b></span>
-                <span class="pf-cal__what"><a class="pf-ticker" href="${holdingHref(e.ticker)}">${escapeHtml(e.ticker)}</a><small>${e.payDate ? '' : 'Pay date not set · '}${what.join(' · ')}</small></span>
+                <span class="pf-cal__what">${securityLink(e)}<small>${e.payDate ? '' : 'Pay date not set · '}${what.join(' · ')}</small></span>
                 <span class="pf-cal__amount">${amount}</span>
             </li>`;
         }).join('');
@@ -1724,9 +1793,9 @@
     }
     function lotRow(lot, withTicker = true) {
         return `<tr${withTicker ? ` data-ticker="${escapeHtml(lot.ticker)}"` : ''}>
-            ${withTicker ? `<td>${securityLink({ ticker: lot.ticker, asset: 'stock' })}</td>` : ''}
-            <td>${lot.date ? fmtDay(lot.date) : '—'}</td>
-            <td class="num">${fmtShares(lot.shares)}</td>
+            ${withTicker ? `<td class="pf-security">${securityLink({ ticker: lot.ticker, asset: 'stock' })}<span class="pf-sub pf-show-sm">${privacy ? '' : `${fmtShares(lot.shares)} · `}${lot.date ? fmtDay(lot.date) : 'No date'}</span></td>` : ''}
+            <td class="${withTicker ? 'pf-hide-sm' : ''}">${lot.date ? fmtDay(lot.date) : '—'}</td>
+            <td class="num ${withTicker ? 'pf-hide-sm' : ''}">${fmtShares(lot.shares)}</td>
             <td class="num pf-hide-sm">${fmtPrice(lot.cost)}</td>
             <td class="num pf-hide-sm">${fmtMoney(lot.value, true)}</td>
             ${gainCell(lot)}
@@ -1735,12 +1804,14 @@
         </tr>`;
     }
     function lotHead(withTicker = true) {
-        return `<thead><tr>${withTicker ? '<th scope="col">Security</th>' : ''}<th scope="col">Acquired</th><th scope="col" class="num">Shares</th>
+        const spare = withTicker ? 'pf-hide-sm' : '';
+        return `<thead><tr>${withTicker ? '<th scope="col">Security</th>' : ''}<th scope="col" class="${spare}">Acquired</th><th scope="col" class="num ${spare}">Shares</th>
             <th scope="col" class="num pf-hide-sm">Cost/sh</th><th scope="col" class="num pf-hide-sm">Value</th><th scope="col" class="num">Gain</th>
             <th scope="col">Term</th><th scope="col" class="num pf-hide-sm">Long-term on</th></tr></thead>`;
     }
 
     let lotTerm = 'all';
+    let showAllLosses = false;
     const DAY_MS = 86400000;
     function renderTaxes(data) {
         const tx = data.taxes;
@@ -1775,7 +1846,7 @@
         $('soonCard').hidden = !soon.length;
         $('soonList').innerHTML = soon.map((l) => `
             <li>
-                <span class="pf-soon__who"><a class="pf-ticker" href="${holdingHref(l.ticker)}">${escapeHtml(l.ticker)}</a><small class="${tone(l.gain)}">${fmtSigned(l.gain, true)}</small></span>
+                <span class="pf-soon__who">${securityLink({ ticker: l.ticker })}<small class="${tone(l.gain)}">${fmtSigned(l.gain, true)}</small></span>
                 <span class="pf-soon__track"><span style="width:${((365 - l.days) / 365 * 100).toFixed(1)}%"></span></span>
                 <span class="pf-soon__days">${plural(l.days, 'day')}<small>${fmtDay(l.longTermOn)}</small></span>
             </li>`).join('');
@@ -1784,15 +1855,20 @@
         $('harvestSub').textContent = losses.length ? fmtSigned(lossTotal, true) : '';
         $('harvestTable').innerHTML = `
             <thead><tr><th scope="col">Security</th><th scope="col">Term</th><th scope="col" class="num">Loss</th><th scope="col" class="num">Return</th></tr></thead>
-            <tbody>${losses.map((l) => `
+            <tbody>${(showAllLosses ? losses : losses.slice(0, LOSSES_SHOWN)).map((l) => `
                 <tr data-ticker="${escapeHtml(l.ticker)}">
-                    <td>${securityLink({ ticker: l.ticker, asset: 'stock' })}</td>
+                    <td class="pf-security">${securityLink({ ticker: l.ticker, asset: 'stock' })}</td>
                     <td>${termPill(l)}</td>
                     <td class="num pf-strong is-loss">${fmtSigned(l.gain, true)}</td>
                     <td class="num is-loss">${fmtPct(l.gainPct, true)}</td>
                 </tr>`).join('')}</tbody>`;
+        moreToggle('harvestToggle', losses.length, LOSSES_SHOWN, showAllLosses);
         renderLots();
     }
+    $('harvestToggle').addEventListener('click', () => {
+        showAllLosses = !showAllLosses;
+        if (lastData) renderTaxes(lastData);
+    });
     function renderLots() {
         const lots = (lastData?.taxes.lots || []).filter((l) => lotTerm === 'all' || l.term === lotTerm);
         $('lotFilter').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.term === lotTerm)));
@@ -1834,7 +1910,7 @@
             <thead><tr><th scope="col">Ticker</th><th scope="col" class="num">Price</th><th scope="col" class="num">Day</th><th scope="col">Alerts</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
             <tbody>${items.map((i) => `
                 <tr>
-                    <td><a class="pf-ticker" href="/portfolio/research/?ticker=${encodeURIComponent(i.ticker)}">${escapeHtml(i.ticker)}</a>${i.name && i.name !== i.ticker ? `<span class="pf-name">${escapeHtml(i.name)}</span>` : ''}</td>
+                    <td><a class="pf-ticker" href="/portfolio/research/?ticker=${encodeURIComponent(i.ticker)}" aria-label="${escapeHtml(i.name && i.name !== i.ticker ? `${i.name}, ${i.ticker}` : i.ticker)}">${escapeHtml(i.name || i.ticker)}</a>${i.name && i.name !== i.ticker ? ` <span class="pf-symbol" aria-hidden="true">${escapeHtml(i.ticker)}</span>` : ''}</td>
                     <td class="num pf-strong">${i.price != null ? fmtPrice(i.price) : `<span class="pf-muted">${i.priceStatus === 'pending' ? 'Loading…' : 'Unavailable'}</span>`}</td>
                     <td class="num ${tone(i.dayChangePct)}">${i.dayChangePct != null ? fmtPct(i.dayChangePct, true) : '—'}</td>
                     <td>${alertText(i)}</td>
@@ -2338,7 +2414,7 @@
         const d = holding.data;
         const pos = d.position;
         const tag = ASSET_TAGS[d.asset] ? ` · ${ASSET_TAGS[d.asset]}` : '';
-        $('holdingName').textContent = `${d.ticker}${d.name && d.name !== d.ticker ? ` · ${d.name}` : ''}${tag}`;
+        $('holdingName').textContent = `${d.name && d.name !== d.ticker ? `${d.name} · ` : ''}${d.ticker}${tag}`;
         if (d.price == null) showFigure($('holdingPrice'), '—');
         else rollTo($('holdingPrice'), d.price, fmtPrice);
 
@@ -2680,18 +2756,75 @@
     els.transactionsBody.addEventListener('click', async (event) => {
         const button = event.target.closest('.pf-remove');
         if (!button) return;
+        const what = button.dataset.what;
+        if (!await ask({ title: 'Delete this trade?', text: `${what}. Your totals will change to match.`, action: 'Delete trade' })) return;
         const data = await run(() => api(`/transactions/${button.dataset.id}`, { method: 'DELETE' }));
-        if (data) render(data);
+        if (!data) return;
+        render(data);
+        offerUndo(`Deleted: ${what}`, data.removed);
     });
+
+    // Puts back the last trade deleted, for as long as its note is up.
+    const UNDO_MS = 15000;
+    const undo = { trade: null, timer: null };
+    function closeUndo() {
+        clearTimeout(undo.timer);
+        undo.trade = null;
+        $('undoToast').hidden = true;
+    }
+    const startUndoTimer = () => {
+        clearTimeout(undo.timer);
+        undo.timer = setTimeout(closeUndo, UNDO_MS);
+    };
+    function offerUndo(message, trade) {
+        if (!trade) return;
+        undo.trade = trade;
+        $('undoText').textContent = message;
+        $('undoToast').hidden = false;
+        // The row that had the keyboard is gone.
+        $('undoButton').focus({ preventScroll: true });
+        startUndoTimer();
+    }
+    $('undoToast').addEventListener('mouseenter', () => clearTimeout(undo.timer));
+    $('undoToast').addEventListener('mouseleave', () => { if (undo.trade) startUndoTimer(); });
+    $('undoClose').addEventListener('click', closeUndo);
+    $('undoButton').addEventListener('click', async () => {
+        const trade = undo.trade;
+        if (!trade) return;
+        clearTimeout(undo.timer);
+        $('undoButton').disabled = true;
+        const data = await run(() => api('/transactions/restore', { method: 'POST', body: trade }));
+        $('undoButton').disabled = false;
+        // Still there to try again if it failed.
+        if (!data) { startUndoTimer(); return; }
+        closeUndo();
+        render(data);
+        showNotice('The trade is back.');
+    });
+
+    // Asks before something is deleted; resolves true only on the action.
+    function ask({ title, text, action }) {
+        const dialog = $('askDialog');
+        $('askTitle').textContent = title;
+        $('askText').textContent = text;
+        $('askAction').textContent = action;
+        dialog.returnValue = '';
+        dialog.showModal();
+        return new Promise((resolve) => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+        });
+    }
+    // A click on the backdrop lands on the dialog itself: that's a no.
+    $('askDialog').addEventListener('click', (event) => { if (event.target === $('askDialog')) $('askDialog').close(); });
     els.clearHoldingsButton.addEventListener('click', async () => {
-        if (!window.confirm('Remove your uploaded holdings? Your trades stay.')) return;
+        if (!await ask({ title: 'Remove your uploaded holdings?', text: 'Your trades stay.', action: 'Remove holdings' })) return;
         const data = await run(() => api('/holdings', { method: 'DELETE' }));
         if (data) render(data);
     });
     els.clearAllButton.addEventListener('click', async () => {
-        if (!window.confirm('Delete your whole portfolio, holdings and trades? This can\'t be undone.')) return;
+        if (!await ask({ title: 'Delete your whole portfolio?', text: 'Every holding and trade goes. This can\'t be undone.', action: 'Delete everything' })) return;
         const data = await run(() => api('', { method: 'DELETE' }));
-        if (data) { showNotice('Your portfolio was deleted.'); render(data); }
+        if (data) { closeUndo(); showNotice('Your portfolio was deleted.'); render(data); }
     });
 
     redrawOnResize('historyChart', () => { if (history.data && currentTab() === 'overview') renderHistory(); });

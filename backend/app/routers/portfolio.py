@@ -50,6 +50,23 @@ class TransactionRequest(BaseModel):
     account: Optional[str] = Field(None, max_length=120)
 
 
+class RestoreRequest(BaseModel):
+    """A trade as deleting it returned it. Wider than a hand-entered one: a
+    dividend has no shares or price, and a file's own fields come back too."""
+    ticker: str = Field(..., min_length=1, max_length=200)
+    asset: str = Field("stock", pattern="^(stock|crypto|other)$")
+    side: str = Field(..., pattern="^(buy|sell|dividend)$")
+    shares: float = Field(..., ge=0, allow_inf_nan=False)
+    price: float = Field(..., ge=0, allow_inf_nan=False)
+    fees: float = Field(0.0, allow_inf_nan=False)
+    trade_date: date
+    account: Optional[str] = Field(None, max_length=1000)
+    source: Optional[str] = Field(None, max_length=1000)
+    notes: Optional[str] = Field(None, max_length=10000)
+    amount: Optional[float] = Field(None, allow_inf_nan=False)
+    realized_reported: Optional[float] = Field(None, allow_inf_nan=False)
+
+
 # Every plain `def`: the price lookups are synchronous provider calls, which
 # FastAPI runs in its threadpool rather than on the event loop.
 
@@ -132,7 +149,14 @@ def delete_transaction(
     username: str = Depends(caller),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    portfolio.delete_transaction(db, username, transaction_id)
+    removed = portfolio.delete_transaction(db, username, transaction_id)
+    return {**portfolio.breakdown(db, username), "removed": removed}
+
+
+@router.post("/transactions/restore", status_code=201)
+def restore_transaction(body: RestoreRequest, username: str = Depends(caller), db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Undo a delete: the same trade again, under a new id."""
+    portfolio.add_transactions(db, username, [body.model_dump()], upload=False)
     return portfolio.breakdown(db, username)
 
 

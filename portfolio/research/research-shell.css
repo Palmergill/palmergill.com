@@ -158,3 +158,6 @@ body.app #empty .trending-label { margin-bottom: 16px; }
 .ov-range-btn:hover { color: var(--ink); background: none; }
 .ov-range-btn[aria-pressed="true"], .ov-range-btn[aria-pressed="true"]:hover { color: var(--on-leaf); background: var(--ink); font-weight: 500; }
 .demo-banner { border-radius: var(--r); }
+
+/* Stocks and Watchlist, over whatever the page shows. */
+.container.app-main > .pf-subtabs { margin-bottom: 20px; }

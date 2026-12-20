@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="app-shell.css?v=13">
-    <link rel="stylesheet" href="portfolio.css?v=46">
+    <link rel="stylesheet" href="app-shell.css?v=14">
+    <link rel="stylesheet" href="portfolio.css?v=47">
 </head>
 <body class="app">
 <noscript>
@@ -129,7 +129,7 @@
                 <section class="pf-card" id="mapCard" hidden>
                     <div class="pf-card__head pf-card__head--row">
                         <h2 class="pf-card__title" data-day-label=", by position">Today, by position</h2>
-                        <p class="pf-card__sub">Larger is worth more. Color is today's move.</p>
+                        <p class="pf-card__sub">Larger is worth more. Color is the day's move.</p>
                     </div>
                     <div class="pf-map" id="dayMap"></div>
                 </section>
@@ -149,7 +149,7 @@
                                         <th scope="col">Name</th>
                                         <th scope="col" class="num pf-hide-sm">Weight</th>
                                         <th scope="col" class="num">Value</th>
-                                        <th scope="col" class="num">Day</th>
+                                        <th scope="col" class="num" data-day-label="">Today</th>
                                         <th scope="col" class="num pf-hide-sm">Gain</th>
                                         <th scope="col" class="num pf-hide-md">30 days</th>
                                     </tr>
@@ -288,7 +288,7 @@
                         <button type="submit" class="pf-button">Save trade</button>
                     </form>
                     <form class="pf-filters" id="filters" role="search">
-                        <input type="search" id="filterQuery" placeholder="Search ticker or note" aria-label="Search trades" autocomplete="off">
+                        <input type="search" id="filterQuery" placeholder="Search name, ticker or note" aria-label="Search trades" autocomplete="off">
                         <select id="filterSide" aria-label="Side"><option value="">All activity</option><option value="buy">Buys</option><option value="sell">Sells</option><option value="dividend">Dividends</option></select>
                         <select id="filterYear" aria-label="Year"><option value="">All years</option></select>
                         <select id="filterAccount" aria-label="Account"><option value="">All accounts</option></select>
@@ -299,7 +299,7 @@
                         <table class="pf-table pf-table--tx" id="transactionsTable">
                             <thead>
                                 <tr>
-                                    <th scope="col">Date</th>
+                                    <th scope="col" class="pf-hide-sm">Date</th>
                                     <th scope="col">Security</th>
                                     <th scope="col">Side</th>
                                     <th scope="col" class="num pf-hide-sm">Shares</th>
@@ -388,6 +388,7 @@
                         </div>
                         <ul class="pf-contrib" id="contribList"></ul>
                     </section>
+                    <div class="pf-stack">
                     <section class="pf-card">
                         <div class="pf-card__head pf-card__head--row">
                             <h2 class="pf-card__title">Total return</h2>
@@ -395,14 +396,6 @@
                         </div>
                         <div class="pf-bridge" id="bridge"></div>
                     </section>
-                </div>
-                <section class="pf-card" id="monthlyCard" hidden>
-                    <div class="pf-card__head">
-                        <h2 class="pf-card__title">Monthly returns</h2>
-                    </div>
-                    <div class="pf-table-wrap"><table class="pf-table pf-heat" id="monthlyTable"></table></div>
-                </section>
-                <div class="pf-grid">
                     <section class="pf-card" id="drawdownCard" hidden>
                         <div class="pf-card__head pf-card__head--row">
                             <h2 class="pf-card__title">Drawdown</h2>
@@ -416,7 +409,14 @@
                         </div>
                         <div class="pf-years" id="yearCols"></div>
                     </section>
+                    </div>
                 </div>
+                <section class="pf-card" id="monthlyCard" hidden>
+                    <div class="pf-card__head">
+                        <h2 class="pf-card__title">Monthly returns</h2>
+                    </div>
+                    <div class="pf-table-wrap"><table class="pf-table pf-heat" id="monthlyTable"></table></div>
+                </section>
                 <section class="pf-card">
                     <div class="pf-card__head pf-card__head--row">
                         <h2 class="pf-card__title">Realized by security</h2>
@@ -464,6 +464,7 @@
                             <h2 class="pf-card__title">Coming up</h2>
                         </div>
                         <ul class="pf-cal" id="incomeUpcoming"></ul>
+                        <button type="button" class="pf-more" id="upcomingToggle" hidden></button>
                     </section>
                 </div>
                 <section class="pf-card">
@@ -501,6 +502,7 @@
                             <p class="pf-harvest-total is-loss" id="harvestSub"></p>
                         </div>
                         <div class="pf-table-wrap"><table class="pf-table" id="harvestTable"></table></div>
+                        <button type="button" class="pf-more" id="harvestToggle" hidden></button>
                     </section>
                 </div>
                 <section class="pf-card">
@@ -604,9 +606,26 @@
         </section>
     </main>
 
+    <div class="pf-toast" id="undoToast" role="status" hidden>
+        <span id="undoText"></span>
+        <button type="button" class="pf-button" id="undoButton">Undo</button>
+        <button type="button" class="pf-remove" id="undoClose" aria-label="Dismiss">×</button>
+    </div>
+
+    <dialog class="pf-dialog" id="askDialog" aria-labelledby="askTitle" aria-describedby="askText">
+        <form method="dialog">
+            <h2 class="pf-card__title" id="askTitle"></h2>
+            <p id="askText"></p>
+            <div class="pf-row">
+                <button type="submit" class="pf-button pf-button--quiet" value="" autofocus>Cancel</button>
+                <button type="submit" class="pf-button pf-button--danger" id="askAction" value="yes"></button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="app-shell.js?v=8"></script>
-    <script src="portfolio.js?v=59"></script>
+    <script src="app-shell.js?v=9"></script>
+    <script src="portfolio.js?v=60"></script>
 </body>
 </html>

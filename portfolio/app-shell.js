@@ -96,6 +96,11 @@
             <button type="button" class="app-search__open" aria-label="Research a ticker or company" aria-expanded="false" aria-controls="appSearchInput"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>`;
         const input = document.getElementById('appSearchInput');
         const list = document.getElementById('appSearchList');
+        // Between a phone and a wide screen the field is too short for its hint.
+        const tight = window.matchMedia('(min-width: 901px) and (max-width: 1120px)');
+        const setHint = () => { input.placeholder = tight.matches ? 'Search' : 'Research a ticker or company'; };
+        tight.addEventListener('change', setHint);
+        setHint();
         // On a phone the field folds into an icon and opens on its own row.
         const opener = host.querySelector('.app-search__open');
         const setOpen = (open) => {

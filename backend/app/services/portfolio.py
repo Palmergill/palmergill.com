@@ -420,15 +420,27 @@ def add_transactions(
     }
 
 
-def delete_transaction(db: Session, username: str, transaction_id: int) -> None:
-    deleted = (
+# What a trade is, apart from whose it is and its row id: enough to put a
+# deleted one back exactly as it was.
+TRADE_FIELDS = (
+    "ticker", "asset", "side", "shares", "price", "fees", "trade_date",
+    "account", "source", "notes", "amount", "realized_reported",
+)
+
+
+def delete_transaction(db: Session, username: str, transaction_id: int) -> Dict[str, Any]:
+    """Delete one trade and return it, so the page can offer to undo."""
+    trade = (
         db.query(PortfolioTransaction)
         .filter(PortfolioTransaction.username == username, PortfolioTransaction.id == transaction_id)
-        .delete()
+        .first()
     )
-    if not deleted:
+    if trade is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
+    removed = {field: getattr(trade, field) for field in TRADE_FIELDS}
+    db.delete(trade)
     db.commit()
+    return removed
 
 
 def clear(db: Session, username: str, holdings: bool = True, transactions: bool = True) -> None:
@@ -2147,6 +2159,22 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
 TRADE_PAGE_MAX = 200
 
 
+def _tickers_named(db: Session, username: str, text: str) -> List[str]:
+    """The member's tickers whose everyday name contains `text`, from names
+    already on file: searching never asks a provider."""
+    mine = db.query(PortfolioTransaction.ticker, PortfolioTransaction.asset).filter(
+        PortfolioTransaction.username == username).distinct().all()
+    tickers = [t for t, _ in mine]
+    names: Dict[str, Optional[str]] = {}
+    for table in (SecurityName, StockSummary):
+        names.update({t: n for t, n in db.query(table.ticker, table.name).filter(table.ticker.in_(tickers)) if n})
+    needle = text.casefold()
+    return [
+        t for t, asset in mine
+        if needle in ((CRYPTO_NAMES.get(t) if asset == "crypto" else common_name(t, names.get(t))) or "").casefold()
+    ]
+
+
 def list_transactions(
     db: Session, username: str, *, offset: int = 0, limit: int = 50, q: str = "", side: str = "",
     account: str = "", source: str = "", year: Optional[int] = None, asset: str = "",
@@ -2162,7 +2190,10 @@ def list_transactions(
     query = db.query(PortfolioTransaction).filter(PortfolioTransaction.username == username)
     if q:
         like = f"%{q.strip()}%"
-        query = query.filter(or_(PortfolioTransaction.ticker.ilike(like), PortfolioTransaction.notes.ilike(like)))
+        query = query.filter(or_(
+            PortfolioTransaction.ticker.ilike(like), PortfolioTransaction.notes.ilike(like),
+            PortfolioTransaction.ticker.in_(_tickers_named(db, username, q.strip())),
+        ))
     if side in ("buy", "sell", "dividend"):
         query = query.filter(PortfolioTransaction.side == side)
     for field, value, fallback in (("account", account, "No account"), ("source", source, "No source")):
