@@ -18,7 +18,7 @@ from app import accounts, passkeys
 from app.accounts import ROLE_ADMIN, ROLE_MEMBER, AccountError
 from app.database import SessionLocal, engine
 from app.database_migration import init_db_with_migration
-from app.log_handler import install_db_logging
+from app.log_handler import drain_db_logging, install_db_logging
 from app.version import APP_VERSION
 from app.routers import (
     admin,
@@ -82,6 +82,7 @@ async def lifespan(app: FastAPI):
         for task in background_tasks:
             with suppress(asyncio.CancelledError):
                 await task
+        await asyncio.to_thread(drain_db_logging)
 
 
 async def _analytics_writer() -> None:
@@ -827,7 +828,10 @@ async def require_app_auth(request: Request, call_next):
         # request let an account holder reset the counter between guesses.
         clear_auth_failures(request)
     else:
-        identity = session_identity(request) or local_dev_identity(request)
+        # Off the event loop: both read the database, and waiting here for a
+        # free connection would stop the very requests that hold them from
+        # finishing.
+        identity = await asyncio.to_thread(lambda: session_identity(request) or local_dev_identity(request))
 
     if identity:
         request.state.app_auth_authenticated = True

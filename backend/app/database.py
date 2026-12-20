@@ -23,6 +23,10 @@ import os
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./stock_data.db")
 
+# Plain `def` routes run on up to 40 threads, each with a session of its own.
+# The default pool of 15 left the rest waiting 30 seconds for a connection.
+POOL = {"pool_size": 10, "max_overflow": 30, "pool_timeout": 10}
+
 # Check if using PostgreSQL
 is_postgres = DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://")
 
@@ -30,13 +34,15 @@ if is_postgres:
     # PostgreSQL config - no special connect args needed
     engine = create_engine(
         DATABASE_URL,
+        **POOL,
         pool_pre_ping=True,  # Verify connections before using
         pool_recycle=300,    # Recycle connections after 5 minutes
     )
 else:
     # SQLite config for local dev
     engine = create_engine(
-        DATABASE_URL, 
+        DATABASE_URL,
+        **({} if ":memory:" in DATABASE_URL or DATABASE_URL == "sqlite://" else POOL),
         connect_args={"check_same_thread": False}
     )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
