@@ -200,6 +200,8 @@ def migrate_database():
             _add_column_if_missing(inspector, "portfolio_transactions", column, definition)
         # A statement's holdings keep which accounts they came from.
         _add_column_if_missing(inspector, "portfolio_holdings", "accounts", "TEXT")
+        # Old splits and dividends come from the same long-history answer.
+        _add_column_if_missing(inspector, "price_backfills", "actions", "BOOLEAN NOT NULL DEFAULT FALSE")
 
         # Open passkey challenges are bounded per visitor as well as overall.
         if _add_column_if_missing(inspector, "passkey_challenges", "client_key", "VARCHAR"):

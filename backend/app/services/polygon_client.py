@@ -267,27 +267,75 @@ class PolygonClient:
             if r.get("c") is not None
         ]
 
-    def get_dividend_calendar(self, start, end, pages: int = 4) -> List[Dict]:
-        """Every declared dividend going ex in [start, end], across the
-        market: a few paged calls instead of one per ticker."""
-        url = f"{self.BASE_URL}/v3/reference/dividends"
-        params = {
-            "ex_dividend_date.gte": start.isoformat(), "ex_dividend_date.lte": end.isoformat(),
-            "limit": 1000, "apiKey": self.api_key,
+    def get_market_closes(self, day) -> Dict[str, float]:
+        """Every US stock's split-adjusted close on one day, in one call.
+        Empty on a day the market was shut. Raises as `get_daily_closes` does;
+        the free plan has a day from 8:15 PM Eastern."""
+        response = requests.get(
+            f"{self.BASE_URL}/v2/aggs/grouped/locale/us/market/stocks/{day.isoformat()}",
+            params={"adjusted": "true", "apiKey": self.api_key},
+            timeout=30,
+        )
+        if response.status_code == 429:
+            raise PolygonRateLimited("market closes")
+        if response.status_code == 403:
+            raise PolygonPlanLimited("market closes")
+        response.raise_for_status()
+        return {
+            r["T"]: float(r["c"]) for r in response.json().get("results") or []
+            if r.get("T") and r.get("c") is not None
         }
+
+    def _corporate_actions(self, kind: str, tickers: List[str], sort: str, pages: int = 5) -> List[Dict]:
+        """Every split or dividend on record for many tickers at once. Raises
+        rather than return part of the answer."""
+        url = f"{self.BASE_URL}/stocks/v1/{kind}"
+        params = {"ticker.any_of": ",".join(tickers), "limit": 5000, "sort": sort, "apiKey": self.api_key}
         rows: List[Dict] = []
         for _ in range(pages):
-            response = requests.get(url, params=params, timeout=15)
+            response = requests.get(url, params=params, timeout=20)
             if response.status_code == 429:
-                raise PolygonRateLimited("dividends")
+                raise PolygonRateLimited(kind)
             response.raise_for_status()
             body = response.json()
             rows.extend(body.get("results") or [])
             url = body.get("next_url")
             if not url:
-                break
+                return rows
             params = {"apiKey": self.api_key}
-        return rows
+        raise RuntimeError(f"{kind}: more than {pages} pages")
+
+    def get_splits_for(self, tickers: List[str]) -> Dict[str, List[tuple]]:
+        """`get_splits` for many tickers in one call; those with none are left out."""
+        out: Dict[str, List[tuple]] = {}
+        for r in self._corporate_actions("splits", tickers, "execution_date.desc"):
+            if r.get("execution_date") and r.get("split_from") and r.get("split_to"):
+                out.setdefault(r["ticker"], []).append(
+                    (date.fromisoformat(r["execution_date"]), float(r["split_from"]), float(r["split_to"])))
+        return out
+
+    def get_dividends_for(self, tickers: List[str]) -> Dict[str, List[tuple]]:
+        """`get_dividends` for many tickers in one call; those with none are left out."""
+        rows: Dict[str, List[Dict]] = {}
+        for r in self._corporate_actions("dividends", tickers, "ex_dividend_date.desc"):
+            rows.setdefault(r.get("ticker"), []).append(r)
+        return {t: self._cash_dividends(r) for t, r in rows.items()}
+
+    @staticmethod
+    def _cash_dividends(rows: List[Dict]) -> List[tuple]:
+        out = []
+        for r in rows:
+            if not r.get("ex_dividend_date") or r.get("cash_amount") is None:
+                continue
+            if (r.get("currency") or "USD").upper() != "USD":
+                continue
+            pay = r.get("pay_date")
+            out.append((
+                date.fromisoformat(r["ex_dividend_date"]),
+                date.fromisoformat(pay) if pay else None,
+                float(r["cash_amount"]),
+            ))
+        return out
 
     def get_dividends(self, ticker: str) -> List[tuple]:
         """(ex-date, pay date or None, cash per share) for every cash
@@ -300,19 +348,7 @@ class PolygonClient:
         if response.status_code == 429:
             raise PolygonRateLimited(ticker)
         response.raise_for_status()
-        out = []
-        for r in response.json().get("results") or []:
-            if not r.get("ex_dividend_date") or r.get("cash_amount") is None:
-                continue
-            if (r.get("currency") or "USD").upper() != "USD":
-                continue
-            pay = r.get("pay_date")
-            out.append((
-                date.fromisoformat(r["ex_dividend_date"]),
-                date.fromisoformat(pay) if pay else None,
-                float(r["cash_amount"]),
-            ))
-        return out
+        return self._cash_dividends(response.json().get("results") or [])
 
     def get_splits(self, ticker: str) -> List[tuple]:
         """(execution date, split_from, split_to) for every split, in one call."""

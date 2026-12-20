@@ -135,6 +135,8 @@ def add_transaction(body: TransactionRequest, username: str = Depends(caller), d
     ticker, asset, reason = portfolio.classify_security(body.ticker, body.account or "")
     if not ticker:
         raise HTTPException(status_code=422, detail=f"Ticker: {reason}.")
+    if not portfolio.plausible_trade_date(body.trade_date):
+        raise HTTPException(status_code=422, detail="That trade date is in the future or too long ago.")
     # By hand, a second identical trade is meant: no duplicate check.
     portfolio.add_transactions(db, username, [{
         "ticker": ticker, "asset": asset, "side": body.side, "shares": body.shares, "price": body.price,

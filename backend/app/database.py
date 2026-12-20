@@ -1359,9 +1359,9 @@ class PortfolioWatch(Base):
 class PriceClose(Base):
     """One ticker's close on one trading day, as the portfolio uses it.
 
-    Not per account: a close is public market data. Past closes never change,
-    so once stored they are never fetched again; the portfolio only asks the
-    provider for the days since the newest row.
+    Not per account: a close is public market data, in today's shares. Only
+    the days since the newest row are asked for; a later split rescales the
+    stored ones (``portfolio.settle_splits``).
     """
 
     __tablename__ = "price_closes"
@@ -1383,6 +1383,9 @@ class PriceBackfill(Base):
     requested_from = Column(Date, nullable=False)
     checked_at = Column(DateTime, nullable=False)
     found = Column(Boolean, nullable=False, default=False)
+    # Whether the same answer's old splits and dividends were kept too. False
+    # for one from before they were, which is asked once more.
+    actions = Column(Boolean, nullable=False, default=False, server_default=false())
 
 
 class StockSplit(Base):

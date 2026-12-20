@@ -20,12 +20,15 @@ The one split that holds up is retirement against everything else
 side, and a sell its own side can't cover is taken from the other.
 """
 import csv
+import functools
 import io
 import json
 import logging
 import re
 import math
 import threading
+from bisect import bisect_left, bisect_right
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -33,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from fastapi import HTTPException
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app import accounts
@@ -105,7 +108,7 @@ COLUMN_ALIASES = {
         "averageprice", "avgprice", "unitcost",
     ),
     "date": ("tradedate", "date", "transactiondate", "rundate", "activitydate", "settlementdate"),
-    "side": ("action", "side", "type", "transactiontype", "activity", "buysell", "activitytype"),
+    "side": ("action", "side", "type", "transactiontype", "activity", "buysell", "activitytype", "transcode"),
     "fees": (
         "fees", "feesusd", "fee", "commission", "commissions", "feescomm", "commissionfees",
         "commissionsandfees",
@@ -147,6 +150,8 @@ def parse_number(value: Optional[str]) -> Optional[float]:
         number = float(text)
     except ValueError:
         return None
+    if not math.isfinite(number):  # "NaN", or too big to be real
+        return None
     return -number if negative else number
 
 
@@ -163,13 +168,18 @@ def parse_date(value: Optional[str]) -> Optional[date]:
     return None
 
 
+def plausible_trade_date(day: date) -> bool:
+    # A day's grace: it may already be tomorrow where the trade was made.
+    return date(1950, 1, 1) <= day <= utc_today() + timedelta(days=1)
+
+
 def parse_side(value: Optional[str]) -> Optional[str]:
     text = (value or "").lower()
     if "sell" in text or "sold" in text:
         return "sell"
     if "buy" in text or "bought" in text or "reinvest" in text or "purchase" in text:
         return "buy"
-    if "dividend" in text or text.strip() in {"div", "cash div", "qualified div"}:
+    if "dividend" in text or text.strip() in {"div", "cash div", "qualified div", "cdiv"}:
         return "dividend"
     return None
 
@@ -265,8 +275,12 @@ def parse_csv(text: str, kind: str = "auto") -> Dict[str, Any]:
             if cost is None:
                 avg = parse_number(cell(row, "avg_cost"))
                 cost = avg * abs(shares) if avg is not None else None
+            if shares < 0:
+                # Counting it as shares owned would add what it takes away.
+                skipped.append({"line": line, "reason": "a short position"})
+                continue
             parsed.append({
-                "ticker": ticker, "shares": abs(shares), "cost_basis": abs(cost) if cost is not None else None,
+                "ticker": ticker, "shares": shares, "cost_basis": abs(cost) if cost is not None else None,
                 "account": text_cell(row, "account", 120),
             })
             continue
@@ -286,6 +300,9 @@ def parse_csv(text: str, kind: str = "auto") -> Dict[str, Any]:
             if not paid or not trade_date:
                 skipped.append({"line": line, "reason": "a dividend with no amount or date"})
                 continue
+            if not plausible_trade_date(trade_date):
+                skipped.append({"line": line, "reason": f"dated {trade_date.isoformat()}"})
+                continue
             parsed.append({
                 "ticker": ticker, "asset": asset, "side": "dividend", "shares": 0.0, "price": 0.0, "fees": 0.0,
                 "trade_date": trade_date, "amount": abs(paid), "account": account, "source": source,
@@ -304,23 +321,32 @@ def parse_csv(text: str, kind: str = "auto") -> Dict[str, Any]:
         if not trade_date:
             skipped.append({"line": line, "reason": "no trade date"})
             continue
+        if not plausible_trade_date(trade_date):
+            skipped.append({"line": line, "reason": f"dated {trade_date.isoformat()}"})
+            continue
         shares = abs(shares)
         amount = parse_number(cell(row, "amount"))
         price = parse_number(cell(row, "price"))
+        fees = abs(parse_number(cell(row, "fees")) or 0.0)
         if price is None and amount is not None:
-            price = abs(amount) / shares
+            # The total is after fees: on top of a buy, out of a sale.
+            price = max(abs(amount) + (fees if side == "sell" else -fees), 0.0) / shares
         if price is None or price < 0:
             skipped.append({"line": line, "reason": "no price"})
             continue
         parsed.append({
             "ticker": ticker, "asset": asset, "side": side, "shares": shares, "price": abs(price),
-            "fees": abs(parse_number(cell(row, "fees")) or 0.0), "trade_date": trade_date,
+            "fees": fees, "trade_date": trade_date,
             "amount": abs(amount) if amount is not None else None,
             "account": account, "source": source,
             "notes": text_cell(row, "notes", 500),
             "realized_reported": parse_number(cell(row, "realized")),
         })
 
+    if kind == "transactions" and parsed and parsed[0]["trade_date"] > parsed[-1]["trade_date"]:
+        # Newest first, as most brokerages export: turned round, so trades on
+        # the same day are kept in the order they were made.
+        parsed.reverse()
     return {"kind": kind, "rows": parsed, "skipped": skipped}
 
 
@@ -370,7 +396,8 @@ def add_transactions(
     db: Session, username: str, rows: List[Dict[str, Any]], replace: bool = False, upload: bool = True,
 ) -> Dict[str, int]:
     """Save trades. From an upload, rows identical to one already saved are
-    skipped, so the same export twice doesn't double it, and the sample's
+    skipped, one for one, so the same export twice doesn't double it and a
+    later one with a second identical fill adds just that. The sample's
     trades make way for real ones. A trade added by hand is just added.
 
     A file with no usable rows changes nothing, even with `replace`: one
@@ -398,17 +425,23 @@ def add_transactions(
         existing = []
 
     # A dividend has no price; its amount tells two apart.
-    seen = {
+    saved = Counter(
         _trade_key(t.ticker, t.side, t.shares, t.amount if t.side == "dividend" else t.price, t.trade_date, t.account)
         for t in existing
-    }
-    fresh = rows if not upload else [
-        r for r in rows
-        if _trade_key(
+    )
+    fresh = []
+    for r in rows:
+        key = _trade_key(
             r["ticker"], r["side"], r["shares"], r.get("amount") if r["side"] == "dividend" else r["price"],
             r["trade_date"], r.get("account"),
-        ) not in seen
-    ]
+        )
+        if not saved[key] and r["side"] != "dividend" and r.get("fees") and r.get("amount"):
+            # One saved when a missing price was the total over the shares, fee and all.
+            key = _trade_key(r["ticker"], r["side"], r["shares"], r["amount"] / r["shares"], r["trade_date"], r.get("account"))
+        if upload and saved[key] > 0:
+            saved[key] -= 1
+        else:
+            fresh.append(r)
     if len(existing) + len(fresh) > MAX_TRANSACTIONS:
         db.rollback()
         raise HTTPException(status_code=422, detail=f"A portfolio holds up to {MAX_TRANSACTIONS:,} transactions.")
@@ -525,7 +558,7 @@ def split_by_kind(
 
     as_of = holdings[0].as_of if holdings else None
     crossed: List[str] = []
-    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+    for tx in sorted(transactions, key=_made_at):
         if as_of and tx.trade_date <= as_of:
             continue
         both = sides(tx.ticker)
@@ -558,10 +591,40 @@ def split_by_kind(
 # ── positions ───────────────────────────────────────────────────────────────
 
 
+def _made_at(tx: Any) -> Tuple[date, int, int]:
+    """The order trades were made in."""
+    return tx.trade_date, getattr(tx, "after_buys", 0), tx.id
+
+
+def _order_same_day(holdings: List[Any], transactions: List[Any]) -> None:
+    """A file gives a trade's day but not its time, so a day trade can be
+    listed with its sell before the buy that covered it. Where a day's sells
+    need more shares than were held and the same day has buys, the buys are
+    taken to have come first."""
+    as_of = holdings[0].as_of if holdings else None
+    held = {h.ticker: h.shares for h in holdings}
+    days: Dict[Tuple[date, str], List[Any]] = {}
+    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+        if not (as_of and tx.trade_date <= as_of):
+            days.setdefault((tx.trade_date, tx.ticker), []).append(tx)
+    for (_, ticker), trades in days.items():
+        shares = start = held.get(ticker, 0.0)
+        short = False
+        for tx in trades:
+            short = short or (tx.side == "sell" and tx.shares - shares > DUST_SHARES)
+            shares = shares + tx.shares if tx.side == "buy" else max(shares - tx.shares, 0.0)
+        if short and any(tx.side == "buy" for tx in trades):
+            for tx in trades:
+                tx.after_buys = int(tx.side == "sell")
+            shares = max(start + sum(t.shares if t.side == "buy" else -t.shares for t in trades), 0.0)
+        held[ticker] = 0.0 if shares < DUST_SHARES else shares
+
+
 def _load(db: Session, username: str) -> Tuple[List[PortfolioHolding], List[PortfolioTransaction]]:
     holdings = db.query(PortfolioHolding).filter(PortfolioHolding.username == username).all()
+    # Columns, not objects: nothing here changes them, and it's twice as fast.
     transactions = (
-        db.query(PortfolioTransaction)
+        db.query(*(getattr(PortfolioTransaction, field) for field in ("id", *TRADE_FIELDS)))
         .filter(PortfolioTransaction.username == username)
         .order_by(PortfolioTransaction.trade_date, PortfolioTransaction.id)
         .all()
@@ -599,7 +662,7 @@ def build_positions(
     oversold: List[str] = []
     realized_by_tx: Dict[int, float] = {}
     by_year: Dict[int, Dict[str, float]] = {}
-    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+    for tx in sorted(transactions, key=_made_at):
         position = positions.setdefault(tx.ticker, blank(tx.ticker, tx.asset or "stock"))
         position["asset"] = tx.asset or position["asset"]
         position["trades"] += 1
@@ -670,15 +733,29 @@ def build_positions(
 # and the page labels that as an estimate.
 
 CALLS_PER_REQUEST = 4
-# How long a symbol's newest close counts as current before asking for more.
+# How long after asking in vain for a close that should be out to ask again.
 PRICE_RECHECK = timedelta(hours=4)
+# How long after a failed call to try that symbol again.
+PRICE_RETRY = timedelta(minutes=15)
+# The provider has a trading day's closes from 8:15 PM Eastern; a few minutes' grace.
+EASTERN = ZoneInfo("America/New_York")
+CLOSES_OUT = (20, 20)
+# A close this far from the last one is looked at on its own before it's kept.
+MARKET_JUMP = math.log(1.25)
+# The same day's close coming back this different means the provider has
+# rewritten its history, as it does at a split.
+REWRITTEN = math.log(1.1)
 RATE_LIMIT_COOLDOWN = timedelta(seconds=65)
 # A close this many days old (a long weekend, a holiday) is still current.
 STALE_AFTER_DAYS = 5
 # Short-history plans refuse a range that starts further back than this.
 PLAN_HISTORY_DAYS = 729
 
-_lock = threading.Lock()
+_lock = threading.RLock()
+# When a symbol whose last price call failed may be asked about again.
+_price_retry: Dict[str, datetime] = {}
+# Set while the one-call-for-everything endpoints can't be used.
+_market_off_until: Optional[datetime] = None
 _meta: Dict[str, Dict[str, Optional[str]]] = {}
 # When a ticker whose details lookup failed may be asked about again.
 _meta_retry: Dict[str, datetime] = {}
@@ -698,6 +775,26 @@ def retry_after_seconds() -> int:
     if _rate_limited_until and _rate_limited_until > _now():
         return int((_rate_limited_until - _now()).total_seconds()) + 1
     return 2
+
+
+def _paused(until: Optional[datetime]) -> bool:
+    return until is not None and until > _now()
+
+
+def market_today() -> date:
+    """The date in New York: a split takes effect when its day starts there."""
+    return _now().astimezone(EASTERN).date()
+
+
+def latest_session() -> Tuple[date, datetime]:
+    """The latest weekday whose closes should be out, and when they came out
+    (naive UTC). A holiday counts as a session; asking finds it empty."""
+    now = _now().astimezone(EASTERN)
+    day = now.date() if (now.hour, now.minute) >= CLOSES_OUT else now.date() - timedelta(days=1)
+    while day.weekday() > 4:
+        day -= timedelta(days=1)
+    out = datetime(day.year, day.month, day.day, *CLOSES_OUT, tzinfo=EASTERN)
+    return day, out.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def market_symbol(ticker: str, asset: str) -> Optional[str]:
@@ -769,13 +866,15 @@ def refresh_bitcoin(db: Session) -> bool:
         at, start = min(points, key=lambda p: abs(p[0] - midnight))
         if abs(at - midnight) > timedelta(hours=1):
             continue
-        _store(db, BITCOIN, [(utc_today(), points[-1][1])])
-        mark = db.query(PriceMark).filter(PriceMark.ticker == BITCOIN, PriceMark.day == today).first()
-        if mark is None:
-            db.add(PriceMark(ticker=BITCOIN, day=today, price=start, taken_at=_naive_now()))
-        else:
-            mark.price = start
-        db.commit()
+        with _lock:
+            _store(db, BITCOIN, [(utc_today(), points[-1][1])])
+        with _lock:
+            mark = db.query(PriceMark).filter(PriceMark.ticker == BITCOIN, PriceMark.day == today).first()
+            if mark is None:
+                db.add(PriceMark(ticker=BITCOIN, day=today, price=start, taken_at=_naive_now()))
+            else:
+                mark.price = start
+            db.commit()
         return True
     return False
 
@@ -786,14 +885,36 @@ def _fetch_closes(symbol: str, start: date, end: date) -> List[Tuple[date, float
         rows = [(parse_date(r.get("date")), r.get("close")) for r in history]
         return [(d, float(c)) for d, c in rows if d and c is not None and start <= d <= end]
     stock_data_client._require_real_data_configured()
+    failure: Optional[Exception] = None
     try:
-        return stock_data_client.polygon.get_daily_closes(symbol, start, end)
+        rows = stock_data_client.polygon.get_daily_closes(symbol, start, end)
+        if rows:
+            return rows
     except PolygonRateLimited:
         raise
-    except Exception:
-        if symbol == "X:BTCUSD":
+    except Exception as exc:  # noqa: BLE001 - another provider may have it
+        failure = exc
+        if symbol == BITCOIN:
             return _coingecko_closes(start, end)
-        raise
+        if isinstance(exc, PolygonPlanLimited) and start < utc_today() - timedelta(days=PLAN_HISTORY_DAYS):
+            raise  # it has the recent part: the caller asks again for that
+    # Tiingo stands in for recent days: when Polygon is down, and for what it
+    # doesn't carry at all, like mutual funds. (Old days have their own backfill.)
+    if end >= utc_today() - timedelta(days=STALE_AFTER_DAYS) and tiingo_client.is_configured():
+        try:
+            closes = (
+                tiingo_client.get_crypto_closes(symbol[2:], max(start, end - timedelta(days=PLAN_HISTORY_DAYS)))
+                if symbol.startswith("X:")
+                else tiingo_client.get_daily_closes(symbol, max(start, end - timedelta(days=PLAN_HISTORY_DAYS)))
+            )
+            if closes:
+                return [(day, close) for day, close in closes if start <= day <= end]
+        except Exception as exc:  # noqa: BLE001 - as if it had nothing
+            logger.warning("[%s] Tiingo closes unavailable: %s", symbol, type(exc).__name__)
+            failure = failure or exc
+    if failure:
+        raise failure
+    return []
 
 
 def _fetch_meta(ticker: str) -> Optional[Dict[str, Optional[str]]]:
@@ -854,28 +975,212 @@ def _store(db: Session, symbol: str, rows: List[Tuple[date, float]]) -> None:
     db.commit()
 
 
-def _fetch_range(db: Session, symbol: str, start: date, end: date, budget: _Budget) -> Optional[str]:
-    """Fetch and store one range. Returns None on success, or "pending" /
+def _ask(symbol: str, start: date, end: date, budget: _Budget) -> Tuple[List[Tuple[date, float]], Optional[str]]:
+    """One range of closes, and None or why there are none: "pending" (no
+    call to spend), "limited" (the plan doesn't reach that far back) or
     "failed". A plan that can't reach `start` is asked again from as far back
     as it can go."""
     if start > end:
-        return None
+        return [], None
+    if _paused(_price_retry.get(symbol)):
+        return [], "failed"
     if not budget.spend():
-        return "pending"
+        return [], "pending"
     try:
         rows = _fetch_closes(symbol, start, end)
     except PolygonRateLimited:
         _rate_limited()
-        return "pending"
+        return [], "pending"
     except PolygonPlanLimited:
         floor = utc_today() - timedelta(days=PLAN_HISTORY_DAYS)
         if start >= floor or floor > end:
-            return "failed"
-        return _fetch_range(db, symbol, floor, end, budget)
+            return [], "limited"
+        return _ask(symbol, floor, end, budget)
     except Exception as exc:  # noqa: BLE001 - one bad symbol shouldn't sink the page
         logger.warning("[%s] daily closes unavailable: %s", symbol, type(exc).__name__)
-        return "failed"
+        _price_retry[symbol] = _now() + PRICE_RETRY
+        return [], "failed"
+    _price_retry.pop(symbol, None)
+    return rows, None
+
+
+def _fetch_range(db: Session, symbol: str, start: date, end: date, budget: _Budget) -> Optional[str]:
+    rows, problem = _ask(symbol, start, end, budget)
     _store(db, symbol, rows)
+    return problem
+
+
+class _SplitFound(Exception):
+    """A split turned up while prices were loading: what was worked out from
+    the shares before it has to be worked out again."""
+
+
+def _again_after_a_split(view):
+    """Run a page's figures again when a split turned up part-way."""
+    @functools.wraps(view)
+    def run(*args, **kwargs):
+        for _ in range(5):
+            try:
+                return view(*args, **kwargs)
+            except _SplitFound:
+                continue
+        return view(*args, **kwargs)
+    return run
+
+
+def _newer_due(symbol: str, row: PriceCoverage, last: Optional[date]) -> bool:
+    """Whether a close newer than the stored ones should be out."""
+    waited = _naive_now() - row.checked_at > PRICE_RECHECK
+    if _around_the_clock(symbol) or last is None:
+        return waited
+    session, out = latest_session()
+    if row.checked_at < out:
+        return True  # not asked since that day's closes came out
+    return last < session and waited
+
+
+def _newest_days(db: Session, symbols: Iterable[str]) -> Dict[str, date]:
+    return dict(
+        db.query(PriceClose.ticker, func.max(PriceClose.day))
+        .filter(PriceClose.ticker.in_(list(symbols))).group_by(PriceClose.ticker).all()
+    )
+
+
+def _closes_on(db: Session, days: Dict[str, date]) -> Dict[str, float]:
+    """Each symbol's stored close on its own day, in one query."""
+    if not days:
+        return {}
+    return {
+        symbol: close for symbol, day, close in db.query(PriceClose.ticker, PriceClose.day, PriceClose.close)
+        .filter(PriceClose.ticker.in_(list(days)), PriceClose.day.in_(set(days.values())))
+        if days[symbol] == day
+    }
+
+
+_market_days: Dict[Tuple[date, date], Dict[str, float]] = {}
+
+
+def _market_closes(day: date, budget: _Budget) -> Optional[Dict[str, float]]:
+    """Every US stock's close on one day (empty for a holiday), or None if
+    it can't be had now. The last few are remembered: a second member's new
+    stocks are then priced without a call."""
+    global _market_off_until
+    # Kept only for the day it was asked: a split changes what it would say.
+    key = (day, market_today())
+    if key in _market_days:
+        return _market_days[key]
+    if (
+        stock_data_client._use_mock() or not stock_data_client.polygon.is_configured()
+        or _paused(_market_off_until) or not budget.spend()
+    ):
+        return None
+    try:
+        closes = stock_data_client.polygon.get_market_closes(day)
+    except PolygonRateLimited:
+        _rate_limited()
+        return None
+    except Exception as exc:  # noqa: BLE001 - back to a call per stock
+        logger.warning("Market closes for %s unavailable: %s", day, type(exc).__name__)
+        _market_off_until = _now() + timedelta(hours=1)
+        return None
+    if closes:  # an empty one may be a holiday, or just late
+        while len(_market_days) >= 4:
+            _market_days.pop(next(iter(_market_days)))
+        _market_days[key] = closes
+    return closes
+
+
+def _first_prices(db: Session, symbols: List[str], budget: _Budget) -> None:
+    """The latest two closes for stocks with none stored, in two calls for
+    all of them, so a new portfolio has its prices and day change at once
+    while each stock's history is still being fetched."""
+    if len(symbols) <= 2:
+        return
+    day, _ = latest_session()
+    fresh, found = [], 0
+    while found < 2:
+        closes = _market_closes(day, budget)
+        if closes is None:
+            break
+        if closes:
+            found += 1
+            fresh += [{"ticker": s, "day": day, "close": closes[s]} for s in symbols if s in closes]
+        day -= timedelta(days=3 if day.weekday() == 0 else 1)
+    if fresh:
+        db.bulk_insert_mappings(PriceClose, fresh)
+        db.commit()
+
+
+def _update_from_market(db: Session, due: Dict[str, PriceCoverage], newest: Dict[str, date], budget: _Budget) -> None:
+    """Bring many stocks up to date with one call per missing day, where
+    that's fewer calls than one per stock. A stock the market file doesn't
+    have, or whose price jumped as it does at a split, is left due for a call
+    of its own."""
+    session, _ = latest_session()
+    behind = {
+        s: newest[s] for s in due
+        if not _around_the_clock(s) and s in newest and session - timedelta(days=7) <= newest[s] < session
+    }
+    if not behind:
+        return
+    first = min(behind.values())
+    days = [d for i in range(1, (session - first).days + 1) if (d := first + timedelta(days=i)).weekday() < 5]
+    if len(days) >= len(behind):
+        return
+    market: Dict[date, Dict[str, float]] = {}
+    for day in days:
+        closes = _market_closes(day, budget)
+        if closes is None:
+            return
+        market[day] = closes
+    previous = _closes_on(db, behind)
+    fresh = []
+    for symbol, last in behind.items():
+        traded = [d for d in days if d > last and market[d]]
+        if any(symbol not in market[d] for d in traded):
+            continue
+        prices = [previous[symbol]] + [market[d][symbol] for d in traded]
+        if any(a <= 0 or b <= 0 or abs(math.log(b / a)) > MARKET_JUMP for a, b in zip(prices, prices[1:])):
+            continue
+        fresh += [{"ticker": symbol, "day": d, "close": market[d][symbol]} for d in traded]
+        due[symbol].requested_to = max(due[symbol].requested_to, utc_today())
+        due[symbol].checked_at = _naive_now()
+        if traded:
+            newest[symbol] = traded[-1]
+    if fresh:
+        db.bulk_insert_mappings(PriceClose, fresh)
+    db.commit()
+
+
+def _extend(db: Session, symbol: str, row: PriceCoverage, last: Optional[date], end: date, budget: _Budget) -> Optional[str]:
+    """Ask for one symbol's closes since its newest stored one, that one
+    included: if it comes back changed, the history before it has too."""
+    # Bitcoin's newest days hold a live price until their close is in.
+    held = last - timedelta(days=3) if last and symbol == BITCOIN else last
+    begin = max(held or row.requested_to + timedelta(days=1), row.requested_from)
+    rows, problem = _ask(symbol, begin, end, budget)
+    if problem:
+        return problem
+    split = False
+    if last and not _around_the_clock(symbol):
+        before, after = _closes_on(db, {symbol: last}).get(symbol), dict(rows).get(last)
+        if before and after and before > 0 and after > 0 and abs(math.log(after / before)) > REWRITTEN:
+            known = splits_for(db, [symbol])
+            ensure_splits(db, [symbol], _Budget(1), recheck=timedelta(0))
+            now_known = splits_for(db, [symbol])
+            rescaled = settle_splits(db, now_known)
+            split = bool(rescaled) or now_known != known
+            if not rescaled:
+                # No split explains it: take the whole history as it is now.
+                rows, problem = _ask(symbol, row.requested_from, end, budget)
+                if problem:
+                    return problem
+    _store(db, symbol, rows)
+    row.requested_to = max(row.requested_to, end)
+    row.checked_at = _naive_now()
+    db.commit()
+    if split:
+        raise _SplitFound(symbol)
     return None
 
 
@@ -884,49 +1189,87 @@ def ensure_closes(db: Session, wants: Dict[str, Tuple[date, date]], budget: _Bud
     asked for, within budget. Symbols come back "ready" (asked; whatever the
     provider had is stored) or "pending" (not asked yet; ask again)."""
     today = utc_today()
-    status: Dict[str, str] = {}
-    with _lock:  # the breakdown and the chart load together; fetch once
-        coverage = {c.symbol: c for c in db.query(PriceCoverage).filter(PriceCoverage.symbol.in_(list(wants)))}
-        for symbol, (start, end) in wants.items():
-            end = min(end, today)
-            row = coverage.get(symbol)
-            if row is None:
-                outcome = _fetch_range(db, symbol, start, end, budget)
-                if outcome == "pending":
-                    status[symbol] = "pending"
-                    continue
-                # A failed first fetch is recorded as asked-for-nothing, so it's
-                # tried again after PRICE_RECHECK rather than on every request.
-                asked_to = end if outcome is None else start - timedelta(days=1)
-                db.add(PriceCoverage(symbol=symbol, requested_from=start, requested_to=asked_to, checked_at=_naive_now()))
-                db.commit()
-                status[symbol] = "ready"
-                continue
+    wants = {s: (start, min(end, today)) for s, (start, end) in wants.items()}
 
-            pending = False
-            if start < row.requested_from - timedelta(days=STALE_AFTER_DAYS):
-                outcome = _fetch_range(db, symbol, start, row.requested_from - timedelta(days=1), budget)
-                if outcome == "pending":
-                    pending = True
-                else:
-                    row.requested_from = start
-            due = _naive_now() - row.checked_at > PRICE_RECHECK
-            if not pending and due and (end > row.requested_to or end >= today - timedelta(days=1)):
-                last = db.query(func.max(PriceClose.day)).filter(PriceClose.ticker == symbol).scalar()
-                # Bitcoin's newest days hold a live price until their close is in.
-                held = last - timedelta(days=3) if last and symbol == BITCOIN else last
-                begin = held if held else row.requested_to + timedelta(days=1)
-                outcome = _fetch_range(db, symbol, max(begin, row.requested_from), end, budget) if begin <= end else None
-                if outcome == "pending":
-                    pending = True
-                else:
-                    row.requested_to = max(row.requested_to, end)
-                    row.checked_at = _naive_now()
-            db.commit()
-            status[symbol] = "pending" if pending else "ready"
-        if BITCOIN in wants:
-            refresh_bitcoin(db)
+    def rows() -> Dict[str, PriceCoverage]:
+        return {
+            c.symbol: c for c in db.query(PriceCoverage)
+            .filter(PriceCoverage.symbol.in_(list(wants))).populate_existing()
+        }
+
+    def needs(symbol: str, row: Optional[PriceCoverage], newest: Dict[str, date]) -> Tuple[bool, bool]:
+        """(older days wanted, newer days due)"""
+        start, end = wants[symbol]
+        if row is None:
+            return False, True
+        older = start < row.requested_from - timedelta(days=STALE_AFTER_DAYS)
+        newer = (end > row.requested_to or end >= today - timedelta(days=1)) and _newer_due(symbol, row, newest.get(symbol))
+        return older, newer
+
+    coverage, newest = rows(), _newest_days(db, wants)
+    status = {symbol: "ready" for symbol in wants}
+    if any(any(needs(s, coverage.get(s), newest)) for s in wants):
+        with _lock:  # the breakdown and the chart load together; fetch once
+            coverage, newest = rows(), _newest_days(db, wants)
+            _update_from_market(
+                db, {s: c for s, c in coverage.items() if needs(s, c, newest)[1]}, newest, budget,
+            )
+            _first_prices(
+                db, [s for s in wants if s not in coverage and s not in newest and not _around_the_clock(s)], budget,
+            )
+            for symbol, (start, end) in wants.items():
+                row = coverage.get(symbol)
+                older, newer = needs(symbol, row, newest)
+                if row is None:
+                    problem = _fetch_range(db, symbol, start, end, budget)
+                    if problem == "pending":
+                        status[symbol] = "pending"
+                    elif problem != "failed":  # a failure is asked again shortly
+                        db.add(PriceCoverage(symbol=symbol, requested_from=start, requested_to=end, checked_at=_naive_now()))
+                        db.commit()
+                    continue
+                if older:
+                    problem = _fetch_range(db, symbol, start, row.requested_from - timedelta(days=1), budget)
+                    if problem == "pending":
+                        status[symbol] = "pending"
+                        continue
+                    if problem != "failed":
+                        row.requested_from = start
+                        db.commit()
+                if newer and _extend(db, symbol, row, newest.get(symbol), end, budget) == "pending":
+                    status[symbol] = "pending"
+    if BITCOIN in wants:
+        refresh_bitcoin(db)
     return status
+
+
+def refresh_prices(db: Session) -> int:
+    """Keep every symbol in use up to date without waiting for a visit: once
+    a day's closes are out, normally one call for all of them, and one each
+    for their splits and dividends. Run every minute; with nothing due it
+    asks no one. Returns how many symbols were brought up to date."""
+    if stock_data_client._use_mock() or _paused(_rate_limited_until):
+        return 0
+    today = utc_today()
+    in_use = {
+        c.symbol: (c.requested_from, today) for c in db.query(PriceCoverage)
+        .filter(PriceCoverage.requested_to >= today - timedelta(days=7)) if not _around_the_clock(c.symbol)
+    }
+    if not in_use:
+        return 0
+    # Splits first, so a price is never stored in shares the trades aren't in.
+    stocks = sorted(in_use)
+    _refresh_splits_together(db, stocks, _Budget(1))
+    settle_splits(db, splits_for(db, stocks))
+    _refresh_dividends_together(db, stocks, _Budget(1))
+    _backfill_missing_extras(db)
+    before = _newest_days(db, in_use)
+    try:
+        ensure_closes(db, in_use, _Budget(2))
+    except _SplitFound:
+        pass  # stored; the next page load reads it
+    after = _newest_days(db, in_use)
+    return sum(1 for s in after if after[s] != before.get(s))
 
 
 # The provider's sector is its SIC code's division ("Manufacturing" for an
@@ -1061,8 +1404,9 @@ def take_midnight_marks(db: Session) -> int:
         last = db.query(func.max(PriceClose.day)).filter(PriceClose.ticker == symbol).scalar()
         if last is None:
             continue
-        if _fetch_range(db, symbol, last, utc_today(), budget) is not None:
-            continue  # try again next minute
+        with _lock:
+            if _fetch_range(db, symbol, last, utc_today(), budget) is not None:
+                continue  # try again next minute
         price = (
             db.query(PriceClose.close).filter(PriceClose.ticker == symbol)
             .order_by(PriceClose.day.desc()).limit(1).scalar()
@@ -1083,32 +1427,54 @@ def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[s
     Central starting `today`, a stock's at the close before its latest one.
     A stock with no recent close has no day to measure."""
     symbols = list(set(symbols))
-    newest = dict(
-        db.query(PriceClose.ticker, func.max(PriceClose.day))
-        .filter(PriceClose.ticker.in_(symbols), PriceClose.day <= today).group_by(PriceClose.ticker)
-    ) if symbols else {}
+    if not symbols:
+        return {}
+    # Enough days back to hold the close before a recent one, long weekends
+    # included, for every symbol in one query.
+    recent: Dict[str, List[Tuple[date, float]]] = {}
+    for symbol, day, close in (
+        db.query(PriceClose.ticker, PriceClose.day, PriceClose.close)
+        .filter(PriceClose.ticker.in_(symbols), PriceClose.day >= today - timedelta(days=STALE_AFTER_DAYS + 10))
+        .order_by(PriceClose.day)
+    ):
+        recent.setdefault(symbol, []).append((day, close))
     marks = dict(
         db.query(PriceMark.ticker, PriceMark.price)
         .filter(PriceMark.day == today, PriceMark.ticker.in_(symbols))
-    ) if symbols else {}
+    )
+
+    def close_before(symbol: str, day: date) -> Optional[float]:
+        earlier = [close for at, close in recent[symbol] if at < day]
+        return earlier[-1] if earlier else _close_before(db, symbol, day)
+
     result: Dict[str, float] = {}
+    missed: Dict[str, float] = {}
     for symbol in symbols:
-        price = marks.get(symbol)
-        last = newest.get(symbol)
-        if not _around_the_clock(symbol):
-            if last is None or last < today - timedelta(days=STALE_AFTER_DAYS):
+        days = [day for day, _ in recent.get(symbol, [])]
+        if _around_the_clock(symbol):
+            # UTC's day can be a day ahead of Central's in the evening.
+            if not days or days[-1] < today:
+                continue  # no price from today yet, so no change to show
+            price = marks.get(symbol)
+            if price is None:
+                price = close_before(symbol, today)
+                if price is not None:
+                    missed[symbol] = price
+        else:
+            days = [day for day in days if day <= today]
+            if not days or days[-1] < today - timedelta(days=STALE_AFTER_DAYS):
                 continue
-            price = _close_before(db, symbol, _trading_day(symbol, last, today))
-        elif last is None or last < today:
-            continue  # no price from today yet, so no change to show
-        elif price is None:
-            price = _close_before(db, symbol, today)
-            if price is not None:
-                # Missed midnight: keep the stand-in so the day's start doesn't move.
-                db.add(PriceMark(ticker=symbol, day=today, price=price, taken_at=_naive_now()))
+            price = close_before(symbol, _trading_day(symbol, days[-1], today))
         if price is not None:
             result[symbol] = price
-    db.commit()
+    if missed:
+        # Missed midnight: keep the stand-in so the day's start doesn't move.
+        with _lock:
+            marked = {t for (t,) in db.query(PriceMark.ticker).filter(PriceMark.day == today, PriceMark.ticker.in_(list(missed)))}
+            for symbol, price in missed.items():
+                if symbol not in marked:
+                    db.add(PriceMark(ticker=symbol, day=today, price=price, taken_at=_naive_now()))
+            db.commit()
     return result
 
 
@@ -1126,10 +1492,8 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
         for t, p in positions.items() if (s := symbols[t])
     }
     status = ensure_closes(db, wants, budget)
-    latest = dict(
-        db.query(PriceClose.ticker, func.max(PriceClose.day))
-        .filter(PriceClose.ticker.in_(list(wants))).group_by(PriceClose.ticker).all()
-    )
+    latest = _newest_days(db, wants)
+    latest_close = _closes_on(db, latest)
     stocks = [t for t, p in positions.items() if p["asset"] == "stock"]
     company = _company(db, stocks, budget)
     stale_before = today - timedelta(days=STALE_AFTER_DAYS)
@@ -1138,9 +1502,7 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
     for ticker, position in positions.items():
         symbol = symbols[ticker]
         day = latest.get(symbol) if symbol else None
-        price = None
-        if day:
-            price = db.query(PriceClose.close).filter(PriceClose.ticker == symbol, PriceClose.day == day).scalar()
+        price = latest_close.get(symbol) if day else None
         if position["asset"] == "crypto":
             info = {"name": CRYPTO_NAMES.get(ticker, ticker), "sector": "Bitcoin"}
         elif position["asset"] == "other":
@@ -1173,14 +1535,22 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
 # in 2017 are 400 today. Trades are stored exactly as uploaded and adjusted
 # when read, so every share count, average cost and chart point is in
 # today's shares (which is also how the provider's closes are adjusted).
-# Splits come from the provider, one call per ticker, rechecked weekly; until
-# it answers, a built-in list of well-known splits stands in.
+# Splits come from the provider: one call for every ticker a day, else one
+# call per ticker a week. Its free plan goes back two years, so older ones come
+# with the price backfill (Tiingo) and from a built-in list of well-known ones.
+#
+# Stored closes are in the shares of the day they were fetched, so a split
+# since then rescales them (`settle_splits`). An announced split changes
+# nothing until its day.
 #
 # Some sources adjust old trades themselves. A trade whose price already
 # matches that day's split-adjusted close is left alone rather than
 # adjusted twice.
 
 SPLIT_RECHECK = timedelta(days=7)
+# How often one call asks about every ticker's splits, or dividends.
+TOGETHER_RECHECK = timedelta(days=1)
+TOGETHER_MAX = 100
 SPLIT_CALLS_PER_REQUEST = 2
 # (ticker, execution date, split_from, split_to)
 KNOWN_SPLITS = [
@@ -1208,17 +1578,95 @@ def _fetch_splits(ticker: str) -> List[Tuple[date, float, float]]:
     return stock_data_client.polygon.get_splits(ticker)
 
 
-def ensure_splits(db: Session, tickers: List[str], budget: _Budget) -> None:
-    """Ask the provider for each stock's splits once a week, within budget."""
+def _fetch_together(kind: str, tickers: List[str], budget: _Budget) -> Optional[Dict[str, list]]:
+    """Every ticker's splits or dividends in one call, by ticker, or None if
+    that can't be had: the caller goes back to a call per ticker."""
+    if (
+        stock_data_client._use_mock() or not stock_data_client.polygon.is_configured()
+        or _paused(_together_off_until.get(kind)) or not budget.spend()
+    ):
+        return None
+    polygon = stock_data_client.polygon
+    found: Dict[str, list] = {}
+    try:
+        for i in range(0, len(tickers), TOGETHER_MAX):
+            fetch = polygon.get_splits_for if kind == "splits" else polygon.get_dividends_for
+            found.update(fetch(tickers[i:i + TOGETHER_MAX]))
+    except PolygonRateLimited:
+        _rate_limited()
+        return None
+    except Exception as exc:  # noqa: BLE001 - a call per ticker still works
+        logger.warning("%s for %d stocks together unavailable: %s", kind, len(tickers), type(exc).__name__)
+        _together_off_until[kind] = _now() + timedelta(hours=6)
+        return None
+    return found
+
+
+_together_off_until: Dict[str, datetime] = {}
+# When a stock's dividends were last part of the one call, whatever it said.
+_dividends_asked: Dict[str, datetime] = {}
+
+
+def _asked_together(ticker: str) -> bool:
+    at = _dividends_asked.get(ticker)
+    return at is not None and _now() - at < TOGETHER_RECHECK
+
+
+def _save_splits(db: Session, ticker: str, found: List[Tuple[date, float, float]]) -> None:
+    """The provider's answer replaces what's stored for the years it covers;
+    older splits, from the price backfill, stay."""
+    covers = min([day for day, _, _ in found] + [utc_today() - timedelta(days=PLAN_HISTORY_DAYS)])
+    db.query(StockSplit).filter(StockSplit.ticker == ticker, StockSplit.execution_date >= covers).delete()
+    for day, split_from, split_to in {row[0]: row for row in found}.values():
+        db.add(StockSplit(ticker=ticker, execution_date=day, split_from=split_from, split_to=split_to))
+
+
+def _mark_checked(db: Session, model: Any, ticker: str, found: bool) -> None:
+    check = _fresh(db, model, ticker)
+    if check is None:
+        db.add(model(ticker=ticker, checked_at=_naive_now(), found=found))
+    else:
+        check.checked_at, check.found = _naive_now(), found
+
+
+def _checks(db: Session, model: Any, tickers: List[str]) -> Dict[str, Any]:
+    return {c.ticker: c for c in db.query(model).filter(model.ticker.in_(tickers)).populate_existing()}
+
+
+def _refresh_splits_together(db: Session, tickers: List[str], budget: _Budget) -> None:
+    def due_now() -> List[str]:
+        checks = _checks(db, SplitCheck, tickers)
+        return [t for t in tickers if _split_check_due(checks.get(t), TOGETHER_RECHECK)]
+
+    if len(due_now()) < 2:
+        return
+    with _ticker_lock("splits", "*"):
+        due = due_now()  # another page may have asked while this one waited
+        found = _fetch_together("splits", due, budget) if len(due) > 1 else None
+        if found is None:
+            return
+        for ticker in due:
+            with _ticker_lock("splits", ticker):
+                _save_splits(db, ticker, found.get(ticker, []))
+                _mark_checked(db, SplitCheck, ticker, True)
+                db.commit()
+
+
+def ensure_splits(db: Session, tickers: List[str], budget: _Budget, recheck: Optional[timedelta] = None) -> None:
+    """Ask the provider for the stocks' splits where that's due: together in
+    one call if it can, else a call each, within budget."""
+    if recheck is None:
+        _refresh_splits_together(db, tickers, budget)
+    recheck = SPLIT_RECHECK if recheck is None else recheck
     checks = {c.ticker: c for c in db.query(SplitCheck).filter(SplitCheck.ticker.in_(tickers))}
     for ticker in tickers:
-        if not _split_check_due(checks.get(ticker)):
+        if not _split_check_due(checks.get(ticker), recheck):
             continue
         with _ticker_lock("splits", ticker):
             # Two pages loading at once both find a ticker due; the second
             # to get here sees the first one's answer and leaves it.
             check = _fresh(db, SplitCheck, ticker)
-            if not _split_check_due(check):
+            if not _split_check_due(check, recheck):
                 continue
             if not budget.spend():
                 return
@@ -1231,19 +1679,13 @@ def ensure_splits(db: Session, tickers: List[str], budget: _Budget) -> None:
                 logger.warning("[%s] splits unavailable: %s", ticker, type(exc).__name__)
                 found = None
             if found is not None:
-                db.query(StockSplit).filter(StockSplit.ticker == ticker).delete()
-                for day, split_from, split_to in found:
-                    db.add(StockSplit(ticker=ticker, execution_date=day, split_from=split_from, split_to=split_to))
-            if check is None:
-                db.add(SplitCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None))
-            else:
-                check.checked_at = _naive_now()
-                check.found = check.found or found is not None
+                _save_splits(db, ticker, found)
+            _mark_checked(db, SplitCheck, ticker, found is not None or bool(check and check.found))
             db.commit()
 
 
-def _split_check_due(check: Optional[Any]) -> bool:
-    return check is None or _naive_now() - check.checked_at >= SPLIT_RECHECK
+def _split_check_due(check: Optional[Any], recheck: timedelta = SPLIT_RECHECK) -> bool:
+    return check is None or _naive_now() - check.checked_at >= recheck
 
 
 # One lock per (kind, ticker): a refresh deletes and re-inserts the ticker's
@@ -1265,17 +1707,65 @@ def _fresh(db: Session, model: Any, ticker: str) -> Optional[Any]:
 
 
 def splits_for(db: Session, tickers: List[str]) -> Dict[str, List[Tuple[date, float]]]:
-    """Each ticker's splits as (execution date, new shares per old share):
-    the provider's where it has answered, else the built-in list."""
-    answered = {c.ticker for c in db.query(SplitCheck).filter(SplitCheck.ticker.in_(tickers), SplitCheck.found.is_(True))}
+    """Each ticker's splits so far as (execution date, new shares per old
+    share): what the providers have said, and any well-known one they left out."""
     result: Dict[str, List[Tuple[date, float]]] = {}
-    for row in db.query(StockSplit).filter(StockSplit.ticker.in_(list(answered))):
+    for row in db.query(StockSplit).filter(StockSplit.ticker.in_(list(tickers))):
         if row.split_from > 0 and row.split_to > 0:
             result.setdefault(row.ticker, []).append((row.execution_date, row.split_to / row.split_from))
+    wanted = set(tickers)
     for ticker, day, split_from, split_to in KNOWN_SPLITS:
-        if ticker in tickers and ticker not in answered:
+        if ticker in wanted and not any(abs((day - known).days) <= SAME_ACTION_DAYS for known, _ in result.get(ticker, [])):
             result.setdefault(ticker, []).append((day, split_to / split_from))
-    return {t: sorted(v) for t, v in result.items()}
+    today = market_today()
+    return {t: sorted(s for s in v if s[0] <= today) for t, v in result.items() if any(s[0] <= today for s in v)}
+
+
+# Two providers' dates for one split or dividend can be a few days apart.
+SAME_ACTION_DAYS = 5
+# (symbol, split date) whose stored closes are known to be in the new shares.
+_settled: set = set()
+
+
+def settle_splits(db: Session, splits: Dict[str, List[Tuple[date, float]]]) -> List[str]:
+    """Put closes stored before a split into the shares after it. Returns the
+    symbols rescaled.
+
+    The closes say whether that's still to do: unadjusted, they fall by the
+    split's ratio overnight on its day. With none from after it yet, they're
+    as old as the last time the provider was asked."""
+    todo = [
+        (ticker, day, ratio) for ticker, own in splits.items() for day, ratio in own
+        if (ticker, day) not in _settled and abs(math.log(ratio)) > MARKET_JUMP
+    ]
+    if not todo or stock_data_client._use_mock():
+        return []
+    changed = []
+    with _lock:
+        for ticker, day, ratio in todo:
+            before = _close_before(db, ticker, day)
+            after = (
+                db.query(PriceClose.close).filter(PriceClose.ticker == ticker, PriceClose.day >= day)
+                .order_by(PriceClose.day).limit(1).scalar()
+            )
+            if not before or before <= 0 or (after is not None and after <= 0):
+                _settled.add((ticker, day))  # any that come later come adjusted
+                continue
+            if after is None:
+                checked = db.query(PriceCoverage.checked_at).filter(PriceCoverage.symbol == ticker).scalar()
+                opened = datetime(day.year, day.month, day.day, tzinfo=EASTERN).astimezone(timezone.utc).replace(tzinfo=None)
+                behind = checked is None or checked < opened
+            else:
+                behind = abs(math.log(before / after) - math.log(ratio)) < 0.25 * abs(math.log(ratio))
+            if behind:
+                db.query(PriceClose).filter(PriceClose.ticker == ticker, PriceClose.day < day).update(
+                    {PriceClose.close: PriceClose.close / ratio}, synchronize_session=False)
+                db.commit()
+                db.expire_all()
+                logger.info("[%s] stored closes rescaled for the split on %s", ticker, day)
+                changed.append(ticker)
+            _settled.add((ticker, day))
+    return changed
 
 
 # ── dividends from the public record ────────────────────────────────────────
@@ -1285,9 +1775,10 @@ def splits_for(db: Session, tickers: List[str]) -> Dict[str, List[Tuple[date, fl
 # the day before each ex-date, so a payment missing from the file is worked
 # out: shares then (in that day's shares, before later splits) times the
 # declared cash per share, received on the pay date. A payment the file does
-# record, near the same dates, is kept instead. Each stock's history is asked
-# for once and rechecked every few days, a call per request, since the
-# provider's allowance is small and prices come first.
+# record, near the same dates, is kept instead. One call a day asks about every
+# stock; failing that, each is rechecked every few days, a call per request,
+# since the provider's allowance is small and prices come first. Payments older
+# than the provider's plan reaches come with the price backfill.
 
 DIVIDEND_RECHECK = timedelta(days=3)
 # A history neither provider could give is asked for again sooner.
@@ -1333,7 +1824,8 @@ def _fetch_dividends(ticker: str) -> List[Tuple[date, Optional[date], float]]:
     stock_data_client._require_real_data_configured()
     failure: Optional[Exception] = None
     try:
-        found = stock_data_client.polygon.get_dividends(ticker)
+        # The one call for every stock had nothing on it: no need to ask again.
+        found = [] if _asked_together(ticker) else stock_data_client.polygon.get_dividends(ticker)
         if found:
             return found
     except PolygonRateLimited:
@@ -1344,10 +1836,9 @@ def _fetch_dividends(ticker: str) -> List[Tuple[date, Optional[date], float]]:
     if tiingo_client.is_configured():
         try:
             return tiingo_client.get_dividends(ticker)
-        except TiingoRateLimited:
-            if failure:
-                raise failure
-            return []
+        except TiingoRateLimited as exc:
+            # Not "no dividends": that would drop a fund's stored history.
+            raise failure or exc
     if failure:
         raise failure
     return []
@@ -1360,9 +1851,47 @@ def _dividend_check_due(check: Optional[Any]) -> bool:
     return age >= (DIVIDEND_RECHECK if check.found else DIVIDEND_RETRY)
 
 
+def _save_dividends(db: Session, ticker: str, found: List[Tuple[date, Optional[date], float]]) -> None:
+    """As `_save_splits`: the answer replaces the years it covers."""
+    covers = min([ex for ex, _, _ in found] + [utc_today() - timedelta(days=PLAN_HISTORY_DAYS)])
+    db.query(StockDividend).filter(StockDividend.ticker == ticker, StockDividend.ex_date >= covers).delete()
+    for ex, pay, amount in dict.fromkeys(found):
+        db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=amount))
+
+
+def _refresh_dividends_together(db: Session, tickers: List[str], budget: _Budget) -> None:
+    """One call for every stock's dividends. One the answer doesn't have is
+    left to its own check, which can ask Tiingo (a mutual fund, say)."""
+    def due_now() -> List[str]:
+        checks = _checks(db, DividendCheck, tickers)
+        return [
+            t for t in tickers if not _asked_together(t)
+            and ((c := checks.get(t)) is None or _naive_now() - c.checked_at >= TOGETHER_RECHECK)
+        ]
+
+    if len(due_now()) < 2:
+        return
+    with _ticker_lock("dividends", "*"):
+        due = due_now()
+        found = _fetch_together("dividends", due, budget) if len(due) > 1 else None
+        if found is None:
+            return
+        _dividends_asked.update(dict.fromkeys(due, _now()))
+        for ticker in due:
+            rows = found.get(ticker)
+            if not rows and tiingo_client.is_configured():
+                continue
+            with _ticker_lock("dividends", ticker):
+                _save_dividends(db, ticker, rows or [])
+                _mark_checked(db, DividendCheck, ticker, True)
+                db.commit()
+
+
 def ensure_dividends(db: Session, tickers: List[str], budget: _Budget) -> int:
-    """Ask the provider for stocks' dividend histories, within budget.
-    Returns how many have never been asked about yet."""
+    """Ask the provider for stocks' dividend histories, together in one call
+    if it can, else a call each, within budget. Returns how many have never
+    been asked about yet."""
+    _refresh_dividends_together(db, tickers, budget)
     checks = {c.ticker: c for c in db.query(DividendCheck).filter(DividendCheck.ticker.in_(tickers))}
     for ticker in tickers:
         if not _dividend_check_due(checks.get(ticker)):
@@ -1386,9 +1915,7 @@ def ensure_dividends(db: Session, tickers: List[str], budget: _Budget) -> int:
                 logger.warning("[%s] dividends unavailable: %s", ticker, type(exc).__name__)
                 found = None
             if found is not None:
-                db.query(StockDividend).filter(StockDividend.ticker == ticker).delete()
-                for ex, pay, amount in found:
-                    db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=amount))
+                _save_dividends(db, ticker, found)
             if check is None:
                 check = DividendCheck(ticker=ticker, checked_at=_naive_now(), found=found is not None)
                 db.add(check)
@@ -1504,7 +2031,7 @@ def estimate_dividends(
             out.append(SimpleNamespace(
                 id=None, ticker=ticker, asset="stock", side="dividend", trade_date=paid, shares=None, price=None,
                 fees=0.0, account=None, source=None, notes=None, amount=round(amount, 2), realized_reported=None,
-                label=ticker, estimated=True,
+                label=ticker, estimated=True, per_share=amount / shares,
             ))
     return out
 
@@ -1597,10 +2124,29 @@ def find_aliases(transactions: List[Any]) -> Dict[str, str]:
     tickers: Dict[str, List[Any]] = {}
     for tx in transactions:
         (named if tx.asset == "other" else tickers).setdefault(tx.ticker, []).append(tx)
+    if not named:
+        return {}
+    # Only a ticker with two trades of the same size is worth comparing.
+    sizes: Dict[str, List[Tuple[float, str]]] = {}
+    for ticker, theirs in tickers.items():
+        for tx in theirs:
+            sizes.setdefault(tx.side, []).append((tx.shares, ticker))
+    for side in sizes.values():
+        side.sort()
     aliases: Dict[str, str] = {}
     for name, own in named.items():
+        near: Counter = Counter()
+        for tx in own:
+            same_side, give = sizes.get(tx.side, []), max(2e-6, 2e-6 * tx.shares)
+            first = bisect_left(same_side, (tx.shares - give, ""))
+            for shares, ticker in same_side[first:]:
+                if shares > tx.shares + give:
+                    break
+                near[ticker] += 1
         best, best_pairs = None, 0
         for ticker, theirs in tickers.items():
+            if near[ticker] < 2:
+                continue
             # Only pairs with one trade under each label say they're the same
             # security; a ticker's own repeats across feeds say nothing.
             pairs = sum(
@@ -1627,6 +2173,13 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
         )
         for t in rows
     ]
+    for tx in stored:
+        # An option is quoted per share and sold by the hundred: the amount
+        # paid says when a contract's price was given that way.
+        if tx.asset == "other" and tx.side != "dividend" and tx.amount and tx.shares * tx.price > 0 and (
+            97 <= tx.amount / (tx.shares * tx.price) <= 103
+        ):
+            tx.price *= 100
     aliases = find_aliases(stored)
     for tx in stored:
         if tx.ticker in aliases:
@@ -1644,28 +2197,29 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
     if budget is not None and stocks:
         ensure_splits(db, stocks, budget)
     splits = splits_for(db, stocks)
+    settle_splits(db, splits)
     unasked = 0
     if budget is not None and stocks:
         unasked = ensure_dividends(db, stocks, _Budget(DIVIDEND_CALLS_PER_REQUEST))
+        unasked = max(unasked, _awaiting_backfill(db, transactions, stocks))
 
     # Closes near each pre-split trade, to spot trades already adjusted.
     affected = {t.ticker for t in transactions if t.ticker in splits and _split_factor(splits[t.ticker], t.trade_date) != 1.0}
-    closes: Dict[str, List[Tuple[date, float]]] = {}
+    closes: Dict[str, Tuple[List[date], List[float]]] = {}
     if affected and not stock_data_client._use_mock():
+        last_split = max(day for t in affected for day, _ in splits[t])
         for ticker, day, close in (
             db.query(PriceClose.ticker, PriceClose.day, PriceClose.close)
-            .filter(PriceClose.ticker.in_(list(affected))).order_by(PriceClose.day)
+            .filter(PriceClose.ticker.in_(list(affected)), PriceClose.day <= last_split).order_by(PriceClose.day)
         ):
-            closes.setdefault(ticker, []).append((day, close))
+            days, values = closes.setdefault(ticker, ([], []))
+            days.append(day)
+            values.append(close)
 
     def close_near(ticker: str, day: date) -> Optional[float]:
-        best = None
-        for close_day, close in closes.get(ticker, []):
-            if close_day > day:
-                break
-            if (day - close_day).days <= STALE_AFTER_DAYS:
-                best = close
-        return best
+        days, values = closes.get(ticker, ([], []))
+        i = bisect_right(days, day) - 1
+        return values[i] if i >= 0 and (day - days[i]).days <= STALE_AFTER_DAYS else None
 
     # The other feed's name for a trade's account, where one was left out.
     copies: Dict[int, List[Optional[str]]] = {}
@@ -1708,6 +2262,9 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
             accounts=json.dumps([{**part, "shares": part["shares"] * factor} for part in _held_in(h)]),
         ))
 
+    _order_same_day(adjusted_holdings, adjusted_trades)
+    adjusted_trades.sort(key=_made_at)
+
     pair_counts: Dict[Tuple[str, str], int] = {}
     for dup_id, kept in duplicates.items():
         dup = by_id[dup_id]
@@ -1736,6 +2293,11 @@ def load_adjusted(db: Session, username: str, budget: Optional[_Budget] = None) 
 
 
 # ── the breakdown ───────────────────────────────────────────────────────────
+
+
+def _price(value: float) -> float:
+    """A price to four decimals, or six figures for one under a dollar."""
+    return round(value, 4) if abs(value) >= 1 else float(f"{value:.6g}")
 
 
 def _ratio(numerator: Optional[float], denominator: Optional[float]) -> Optional[float]:
@@ -1780,22 +2342,21 @@ def _activity_summary(transactions: List[PortfolioTransaction], field: str, fall
 
 
 def _day_change(shares: float, price: float, prev_close: float, trades: List[Any]) -> Tuple[float, float]:
-    """(change, base) for a position over its latest day. Shares bought that
-    day count from their buy price, not the close before; shares sold that day
-    count to their sell price. The base is what the change is a percent of."""
-    bought_shares = sold_shares = bought = change = 0.0
-    for tx in trades:
-        if tx.side == "buy":
-            bought_shares += tx.shares
-            bought += tx.shares * tx.price
-            change += tx.shares * (price - tx.price)
-        else:
-            sold_shares += tx.shares
-            change += tx.shares * (tx.price - prev_close)
-    # Held through the day: everything now that wasn't bought today.
-    change += max(shares - bought_shares, 0.0) * (price - prev_close)
-    start_shares = max(shares - bought_shares + sold_shares, 0.0)
-    return change, start_shares * prev_close + bought
+    """(change, base) for a position over its latest day: what it's worth at
+    the end and brought in from sales, less what it was worth at the start and
+    cost in purchases. The base is what the change is a percent of."""
+    bought = sum(tx.shares * tx.price for tx in trades if tx.side == "buy")
+    sold = sum(tx.shares * tx.price for tx in trades if tx.side == "sell")
+    traded = sum(tx.shares if tx.side == "buy" else -tx.shares for tx in trades)
+    opening = max(shares - traded, 0.0) * prev_close
+    return shares * price + sold - opening - bought, opening + bought
+
+
+def _days_move(shares: float, price: float, prev_close: float, trades: List[Any], day: date) -> Tuple[float, float]:
+    """`_day_change` on `day`, for shares held now: a stock's day is its
+    newest close's, and trades made since then had no part in it."""
+    later = sum((tx.shares if tx.side == "buy" else -tx.shares) for tx in trades if tx.trade_date > day)
+    return _day_change(max(shares - later, 0.0), price, prev_close, [tx for tx in trades if tx.trade_date == day])
 
 
 # Tax lots: brokers sell the oldest shares first unless told otherwise, so the
@@ -1821,7 +2382,7 @@ def tax_lots(holdings: List[Any], transactions: List[Any]) -> Dict[str, List[Dic
             "shares": h.shares, "date": None,
             "cost": (h.cost_basis / h.shares) if h.cost_basis is not None and h.shares else None,
         }]
-    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+    for tx in sorted(transactions, key=_made_at):
         if as_of and tx.trade_date <= as_of:
             continue
         queue = lots.setdefault(tx.ticker, [])
@@ -1906,22 +2467,29 @@ def _income_calendar(dividends: List[Any], transactions: List[Any], shares_now: 
         if key in received:
             received[key] += d.amount or 0.0
     projected = {_month_key(today, i): 0.0 for i in range(0, 13)}
+    trades: Dict[str, List[Any]] = {}
+    for t in transactions:
+        trades.setdefault(t.ticker, []).append(t)
     year_ago = today - timedelta(days=365)
     for d in dividends:
         held = shares_now.get(d.ticker, 0.0)
         if d.trade_date <= year_ago or held <= EPSILON or not d.amount:
             continue
-        # Shares on the payment's day: today's, less what's been bought since.
-        bought_since = sum(
-            (t.shares if t.side == "buy" else -t.shares)
-            for t in transactions if t.ticker == d.ticker and t.trade_date > d.trade_date
-        )
-        then = held - bought_since
-        if then <= EPSILON:
-            continue
         key = _month_key(d.trade_date, 12)
-        if key in projected:
-            projected[key] += d.amount / then * held
+        if key not in projected:
+            continue
+        per_share = getattr(d, "per_share", None)
+        if per_share is None:
+            # Recorded payments don't say: shares on the payment's day are
+            # today's, less what's been bought since.
+            then = held - sum(
+                (t.shares if t.side == "buy" else -t.shares)
+                for t in trades.get(d.ticker, []) if t.trade_date > d.trade_date
+            )
+            if then <= EPSILON:
+                continue
+            per_share = d.amount / then
+        projected[key] += per_share * held
     return {
         "received": [{"month": k, "amount": round(v, 2)} for k, v in received.items()],
         "projected": [{"month": k, "amount": round(v, 2)} for k, v in projected.items()],
@@ -1951,9 +2519,10 @@ def _stored_closes(db: Session, symbols: Dict[str, str]) -> Dict[str, List[Tuple
 def _sparklines(db: Session, symbols: Dict[str, str]) -> Dict[str, List[float]]:
     """Each position's closes over the last month, from what's stored: the
     tables' small lines cost no provider calls."""
-    return {t: [round(c, 4) for _, c in rows] for t, rows in _stored_closes(db, symbols).items()}
+    return {t: [_price(c) for _, c in rows] for t, rows in _stored_closes(db, symbols).items()}
 
 
+@_again_after_a_split
 def breakdown(db: Session, username: str) -> Dict[str, Any]:
     holdings, transactions, split_info = load_adjusted(db, username, _Budget(SPLIT_CALLS_PER_REQUEST))
     positions, meta = build_positions(holdings, transactions)
@@ -1974,7 +2543,7 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             value = side["shares"] * price if price is not None else None
             change = base = None
             if value is not None and start:
-                change, base = _day_change(side["shares"], price, start, [t for t in side["trades"] if t.trade_date >= since])
+                change, base = _days_move(side["shares"], price, start, side["trades"], since)
             gain = value - side["cost"] if value is not None and side["cost"] is not None else None
             parts.append({
                 "retirement": retirement, "shares": side["shares"], "marketValue": value,
@@ -1983,6 +2552,10 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
                 "gain": gain, "gainPct": _ratio(gain, side["cost"]), "weight": None,
             })
         return parts
+
+    trades_of: Dict[str, List[Any]] = {}
+    for t in transactions:
+        trades_of.setdefault(t.ticker, []).append(t)
 
     rows: List[Dict[str, Any]] = []
     day_bases: Dict[str, float] = {}
@@ -1993,9 +2566,9 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
         since = _trading_day(market_symbol(ticker, position["asset"]), quote["day"] or day_start, day_start)
         day_change = day_change_pct = None
         if value is not None and quote["dayStart"]:
-            day_change, base = _day_change(position["shares"], quote["price"], quote["dayStart"], [
-                t for t in transactions if t.ticker == ticker and t.trade_date >= since
-            ])
+            day_change, base = _days_move(
+                position["shares"], quote["price"], quote["dayStart"], trades_of.get(ticker, []), since,
+            )
             day_change_pct = _ratio(day_change, base)
             day_bases[ticker] = base
             if position["asset"] != "crypto":
@@ -2267,6 +2840,7 @@ def _company_facts(db: Session, ticker: str) -> Optional[Dict[str, Any]]:
     }
 
 
+@_again_after_a_split
 def holding_detail(db: Session, username: str, ticker: str) -> Dict[str, Any]:
     """One security the caller holds or has held: its daily closes back past
     the first trade, the trades on it, the position, and what the stock
@@ -2292,7 +2866,7 @@ def holding_detail(db: Session, username: str, ticker: str) -> Dict[str, Any]:
         if status == "ready":
             backfilling = backfill_closes(db, {symbol: (start, today)}, 1)
     closes = [
-        {"date": day.isoformat(), "close": round(close, 4)}
+        {"date": day.isoformat(), "close": _price(close)}
         for day, close in (
             db.query(PriceClose.day, PriceClose.close)
             .filter(PriceClose.ticker == symbol, PriceClose.day >= start)
@@ -2315,7 +2889,7 @@ def holding_detail(db: Session, username: str, ticker: str) -> Dict[str, Any]:
         return _ratio(closes[-1]["close"] - before[-1]["close"], before[-1]["close"]) if before else None
 
     year = [c["close"] for c in closes if c["date"] >= (today - timedelta(days=365)).isoformat()]
-    trades = sorted((t for t in transactions if t.ticker == ticker), key=lambda t: (t.trade_date, t.id))
+    trades = sorted((t for t in transactions if t.ticker == ticker), key=_made_at)
     facts = _company_facts(db, ticker) if position["asset"] == "stock" else None
     if is_open:
         name = quote["name"]
@@ -2387,16 +2961,73 @@ BACKFILL_COOLDOWN = timedelta(minutes=10)
 # A symbol Tiingo had nothing for is asked again after this long.
 BACKFILL_RETRY = timedelta(hours=24)
 _backfill_paused_until: Optional[datetime] = None
+_actions_retry: Dict[str, datetime] = {}
 
 
 def backfill_configured() -> bool:
     return not stock_data_client._use_mock() and tiingo_client.is_configured()
 
 
-def _fetch_old_closes(symbol: str, start: date) -> List[Tuple[date, float]]:
+def _fetch_old_history(symbol: str, start: date) -> Tuple[list, list, list]:
+    """(closes, splits, dividends) from `start` on."""
     if symbol.startswith("X:"):
-        return tiingo_client.get_crypto_closes(symbol[2:], start)
-    return tiingo_client.get_daily_closes(symbol, start)
+        return tiingo_client.get_crypto_closes(symbol[2:], start), [], []
+    return tiingo_client.get_daily_history(symbol, start)
+
+
+def _keep_old_actions(db: Session, ticker: str, splits: list, dividends: list) -> bool:
+    """Store splits and dividends not on record yet: the main provider's plan
+    only goes back two years. True if a split was new."""
+    def new(model: Any, column: Any, rows: list) -> list:
+        have = [day for (day,) in db.query(column).filter(model.ticker == ticker)]
+        return [row for row in rows if not any(abs((row[0] - day).days) <= SAME_ACTION_DAYS for day in have)]
+
+    with _ticker_lock("splits", ticker):
+        fresh = new(StockSplit, StockSplit.execution_date, splits)
+        for day, split_from, split_to in fresh:
+            db.add(StockSplit(ticker=ticker, execution_date=day, split_from=split_from, split_to=split_to))
+        db.commit()
+    with _ticker_lock("dividends", ticker):
+        for ex, pay, amount in new(StockDividend, StockDividend.ex_date, dividends):
+            db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=amount))
+        db.commit()
+    known = {(t, day) for t, day, _, _ in KNOWN_SPLITS}
+    return any((ticker, day) not in known for day, _, _ in fresh)
+
+
+def _backfill_missing_extras(db: Session) -> None:
+    """One symbol a minute, in the background, until every old backfill has
+    its splits and dividends."""
+    if not backfill_configured() or _paused(_backfill_paused_until):
+        return
+    for symbol, start in db.query(PriceBackfill.symbol, PriceBackfill.requested_from).filter(
+        PriceBackfill.found.is_(True), PriceBackfill.actions.is_(False)
+    ):
+        if not symbol.startswith("X:") and not _paused(_actions_retry.get(symbol)):
+            try:
+                backfill_closes(db, {symbol: (start, utc_today())}, 1, extras=True)
+            except _SplitFound:
+                pass  # stored; the next page load reads it
+            return
+
+
+def _awaiting_backfill(db: Session, transactions: List[Any], stocks: List[str]) -> int:
+    """How many stocks were first traded before the stored closes reach, with
+    the long-history source, and so their old dividends, not asked yet."""
+    if not backfill_configured() or not stocks:
+        return 0
+    asked = {symbol for (symbol,) in db.query(PriceBackfill.symbol).filter(PriceBackfill.symbol.in_(stocks))}
+    first: Dict[str, date] = {}
+    for tx in transactions:
+        if tx.ticker not in asked and tx.asset == "stock":
+            first[tx.ticker] = min(first.get(tx.ticker, tx.trade_date), tx.trade_date)
+    if not first:
+        return 0
+    reach = dict(
+        db.query(PriceClose.ticker, func.min(PriceClose.day))
+        .filter(PriceClose.ticker.in_(list(first))).group_by(PriceClose.ticker).all()
+    )
+    return sum(1 for t, day in first.items() if t not in reach or (reach[t] - day).days > STALE_AFTER_DAYS)
 
 
 def backfill_retry_after() -> Optional[int]:
@@ -2405,13 +3036,15 @@ def backfill_retry_after() -> Optional[int]:
     return None
 
 
-def backfill_closes(db: Session, wants: Dict[str, Tuple[date, date]], calls: int) -> List[str]:
+def backfill_closes(db: Session, wants: Dict[str, Tuple[date, date]], calls: int, extras: bool = False) -> List[str]:
     """Fill each symbol's days before its earliest stored close. Returns the
-    symbols still waiting for a call."""
+    symbols still waiting for a call. With `extras`, ask again for one filled
+    before old splits and dividends were kept from the same answer."""
     global _backfill_paused_until
     if not wants or not backfill_configured():
         return []
     pending: List[str] = []
+    new_split = False
     with _lock:
         earliest = dict(
             db.query(PriceClose.ticker, func.min(PriceClose.day))
@@ -2420,10 +3053,11 @@ def backfill_closes(db: Session, wants: Dict[str, Tuple[date, date]], calls: int
         checks = {c.symbol: c for c in db.query(PriceBackfill).filter(PriceBackfill.symbol.in_(list(wants)))}
         for symbol, (start, _end) in wants.items():
             first = earliest.get(symbol)
-            if first is not None and (first - start).days <= STALE_AFTER_DAYS:
-                continue  # the main provider already covers it
             check = checks.get(symbol)
-            if check and check.requested_from <= start + timedelta(days=STALE_AFTER_DAYS) and (
+            again = extras and check is not None and not check.actions and not _paused(_actions_retry.get(symbol))
+            if first is not None and (first - start).days <= STALE_AFTER_DAYS and not again:
+                continue  # the main provider already covers it
+            if check and not again and check.requested_from <= start + timedelta(days=STALE_AFTER_DAYS) and (
                 check.found or _naive_now() - check.checked_at < BACKFILL_RETRY
             ):
                 continue
@@ -2432,7 +3066,7 @@ def backfill_closes(db: Session, wants: Dict[str, Tuple[date, date]], calls: int
                 continue
             calls -= 1
             try:
-                rows = _fetch_old_closes(symbol, start)
+                rows, old_splits, old_dividends = _fetch_old_history(symbol, start)
             except TiingoRateLimited:
                 _backfill_paused_until = _now() + BACKFILL_COOLDOWN
                 logger.warning("Tiingo allowance spent; pausing portfolio backfill")
@@ -2440,15 +3074,23 @@ def backfill_closes(db: Session, wants: Dict[str, Tuple[date, date]], calls: int
                 continue
             except Exception as exc:  # noqa: BLE001 - the chart keeps its estimates
                 logger.warning("[%s] older closes unavailable: %s", symbol, type(exc).__name__)
-                rows = []
+                rows, old_splits, old_dividends = [], [], []
+                if again:
+                    # What's stored is fine; only the extras are missing.
+                    _actions_retry[symbol] = _now() + timedelta(hours=1)
+                    continue
             _store(db, symbol, [r for r in rows if first is None or r[0] < first])
+            new_split = _keep_old_actions(db, symbol, old_splits, old_dividends) or new_split
             if check is None:
                 check = PriceBackfill(symbol=symbol, requested_from=start, checked_at=_naive_now(), found=bool(rows))
                 db.add(check)
             else:
                 check.requested_from, check.checked_at = min(check.requested_from, start), _naive_now()
-                check.found = bool(rows)
+                check.found = again or bool(rows)
+            check.actions = again or bool(rows)
             db.commit()
+    if new_split:
+        raise _SplitFound()
     return pending
 
 
@@ -2472,6 +3114,7 @@ ESTIMATE_SHARE = 0.02
 BENCHMARK = "SPY"
 
 
+@_again_after_a_split
 def value_history(db: Session, username: str) -> Dict[str, Any]:
     holdings, transactions, info = load_adjusted(db, username)
     today = utc_today()
@@ -2511,8 +3154,9 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     # Recently held symbols first, so the recent end of the chart fills first;
     # the benchmark last, so it never holds up the portfolio's own prices.
     wants = dict(sorted(wants.items(), key=lambda kv: kv[1][1], reverse=True))
-    if BENCHMARK not in wants:
-        wants[BENCHMARK] = (start, today)
+    # Over the whole chart, even where it's also a holding bought later or since sold.
+    wants.pop(BENCHMARK, None)
+    wants[BENCHMARK] = (start, today)
     status = ensure_closes(db, wants, _Budget(CALLS_PER_REQUEST))
     pending = [s for s, state in status.items() if state == "pending"]
     # Older days only once the main provider has said what it has.
@@ -2523,8 +3167,13 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     closes: Dict[str, List[Tuple[date, float]]] = {}
     for symbol, day, close in (
         db.query(PriceClose.ticker, PriceClose.day, PriceClose.close)
-        .filter(PriceClose.ticker.in_(list(wants)), PriceClose.day >= start)
-        .order_by(PriceClose.day)
+        .filter(or_(*(
+            and_(
+                PriceClose.ticker == s, PriceClose.day >= begin - timedelta(days=STALE_AFTER_DAYS + 2),
+                PriceClose.day <= end,
+            ) for s, (begin, end) in wants.items()
+        )))
+        .order_by(PriceClose.ticker, PriceClose.day)
     ):
         closes.setdefault(symbol, []).append((day, close))
     base["missing"] = sorted(t for t, a in assets.items() if (s := market_symbol(t, a)) and s not in pending and not closes.get(s))
@@ -2540,6 +3189,7 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     shares: Dict[str, float] = {}
     cost: Dict[str, Optional[float]] = {}
     last_trade: Dict[str, float] = {}
+    last_traded: Dict[str, date] = {}
     if as_of:
         for h in holdings:
             shares[h.ticker] = h.shares
@@ -2553,6 +3203,7 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     snapshot_cost = {h.ticker: h.cost_basis for h in holdings}
     snapshot_shares = {h.ticker: h.shares for h in holdings}
 
+    symbol_of = {t: market_symbol(t, a) for t, a in assets.items()}
     cursor = {symbol: 0 for symbol in closes}
     current: Dict[str, Tuple[date, float]] = {}
     # Each holding's share of the gain over the standard ranges: its value
@@ -2567,6 +3218,39 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     tick_value: Dict[str, float] = {}
     marks: Dict[str, Tuple[Dict[str, float], Dict[str, float]]] = {}
     points = []
+
+    def apply_trade(tx: Any) -> float:
+        """Put one trade through, as `build_positions` does. Returns the money
+        it moved in (bought) or out (sold)."""
+        fees = tx.fees or 0.0
+        held_now = shares.get(tx.ticker, 0.0)
+        basis = cost.get(tx.ticker, 0.0)
+        if tx.side == "buy":
+            moved = tx.shares * tx.price + fees
+            shares[tx.ticker] = held_now + tx.shares
+            cost[tx.ticker] = None if basis is None else basis + moved
+        else:
+            # A sell takes only the shares on record, and only their money:
+            # an oversold one can't leave a negative count that the next buys
+            # then fill back in, or read as a gain out of nothing.
+            sold = min(tx.shares, max(held_now, 0.0))
+            moved = -(sold * tx.price - fees) if sold > EPSILON else 0.0
+            if basis is not None and held_now > EPSILON:
+                cost[tx.ticker] = basis - basis / held_now * sold
+            shares[tx.ticker] = held_now - sold
+            if shares[tx.ticker] < DUST_SHARES:
+                shares[tx.ticker] = 0.0
+                if cost.get(tx.ticker) is not None:
+                    cost[tx.ticker] = 0.0
+        last_trade[tx.ticker], last_traded[tx.ticker] = tx.price, tx.trade_date
+        return moved
+
+    if not as_of:
+        # Trades from before the longest chart: what they left is held at its start.
+        for tx in transactions:
+            if tx.trade_date < start:
+                apply_trade(tx)
+    held_before = any(shares.values())
 
     def apply_snapshot() -> bool:
         # The snapshot's day is where its shares and cost basis are known:
@@ -2594,28 +3278,9 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
                 # day's trades, not after them.
                 if as_of and not snapshot_applied and tx.trade_date > as_of:
                     snapshot_applied = apply_snapshot()
-                fees = tx.fees or 0.0
-                moved = tx.shares * tx.price + fees if tx.side == "buy" else -(tx.shares * tx.price - fees)
+                moved = apply_trade(tx)
                 flow += moved
                 tick_flow[tx.ticker] = tick_flow.get(tx.ticker, 0.0) + moved
-                held_now = shares.get(tx.ticker, 0.0)
-                basis = cost.get(tx.ticker, 0.0) if tx.ticker in cost else 0.0
-                if tx.side == "buy":
-                    shares[tx.ticker] = held_now + tx.shares
-                    cost[tx.ticker] = None if basis is None else basis + tx.shares * tx.price + (tx.fees or 0.0)
-                else:
-                    # As in build_positions: a sell takes only the shares on
-                    # record, so an oversold one can't leave a negative count
-                    # that the next buys then fill back in.
-                    sold = min(tx.shares, max(held_now, 0.0))
-                    if basis is not None and held_now > EPSILON:
-                        cost[tx.ticker] = basis - basis / held_now * sold
-                    shares[tx.ticker] = held_now - sold
-                    if shares[tx.ticker] < DUST_SHARES:
-                        shares[tx.ticker] = 0.0
-                        if cost.get(tx.ticker) is not None:
-                            cost[tx.ticker] = 0.0
-                last_trade[tx.ticker] = tx.price
             # A dividend is money paid out: a gain, then a withdrawal.
             while d_index < len(dividends) and dividends[d_index].trade_date <= day:
                 paid = dividends[d_index].amount or 0.0
@@ -2640,12 +3305,14 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
             for ticker, count in shares.items():
                 if count < DUST_SHARES:
                     continue
-                symbol = market_symbol(ticker, assets.get(ticker, "stock"))
-                close = current.get(symbol) if symbol else None
+                close = current.get(symbol_of.get(ticker))
                 if close and (day - close[0]).days <= STALE_AFTER_DAYS + 2:
                     worth = count * close[1]
                 else:
-                    worth = count * last_trade.get(ticker, 0.0)
+                    # No close lately: the last one there was or the last
+                    # trade, whichever is newer, as the positions table does.
+                    newer = close and close[0] >= last_traded.get(ticker, start)
+                    worth = count * (close[1] if newer else last_trade.get(ticker, 0.0))
                     estimated += worth
                 value += worth
                 tick_value[ticker] = worth
@@ -2654,7 +3321,7 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
             if value > 0 and not points:
                 # Ranges reaching back past the first point count from it, or
                 # from nothing when every trade is known.
-                baseline = (dict(tick_value), dict(tick_flow)) if as_of else ({}, {})
+                baseline = (dict(tick_value), dict(tick_flow)) if as_of or held_before else ({}, {})
                 marks["ALL"] = baseline
                 for key, begin in range_starts.items():
                     if begin <= day:
@@ -2719,7 +3386,7 @@ def position_brief(db: Session, username: str) -> Dict[str, Any]:
             # The tracker's own latest close, so research shows the same value.
             "price": price, "priceAsOf": closes[-1][0].isoformat() if closes else None,
             "dayChangePct": _ratio(price - prev, prev) if price is not None and prev else None,
-            "spark": [round(c, 4) for _, c in closes],
+            "spark": [_price(c) for _, c in closes],
         }
     return {"positions": brief}
 
@@ -2746,6 +3413,8 @@ def _calendar(key: Any, fetch) -> Dict[str, List[Dict[str, Any]]]:
     except Exception as exc:  # noqa: BLE001 - events are extras
         logger.warning("Calendar %s unavailable: %s", key[0], exc)
         data, keep = {}, timedelta(hours=1)
+    for old in [k for k, (until, _) in list(_calendar_cache.items()) if until <= now]:
+        _calendar_cache.pop(old, None)
     _calendar_cache[key] = (now + keep, data)
     return data
 
@@ -2761,14 +3430,15 @@ def _earnings_by_ticker(start: date, end: date) -> Dict[str, List[Dict[str, Any]
     return out
 
 
-def _dividends_by_ticker(start: date, end: date) -> Dict[str, List[Dict[str, Any]]]:
+def _declared_dividends(db: Session, tickers: Iterable[str], start: date, end: date) -> Dict[str, List[Dict[str, Any]]]:
+    """Dividends going ex in [start, end], from the histories kept for each
+    stock: declared ones are in them before they're paid."""
     out: Dict[str, List[Dict[str, Any]]] = {}
-    for row in stock_data_client.polygon.get_dividend_calendar(start, end):
-        if row.get("ticker") and row.get("ex_dividend_date"):
-            out.setdefault(row["ticker"].upper(), []).append({
-                "date": row["ex_dividend_date"], "payDate": row.get("pay_date"),
-                "amount": row.get("cash_amount"),
-            })
+    for ticker, rows in dividend_history(db, list(tickers)).items():
+        out[ticker] = [
+            {"date": ex.isoformat(), "payDate": pay.isoformat() if pay else None, "amount": cash}
+            for ex, pay, cash in rows if start <= ex <= end
+        ]
     return out
 
 
@@ -2806,7 +3476,7 @@ def upcoming(db: Session, username: str) -> Dict[str, Any]:
         events = _mock_events(sorted(held), today)
     else:
         earnings = _calendar(("earnings", today), lambda: _earnings_by_ticker(today, end))
-        dividends = _calendar(("dividends", today), lambda: _dividends_by_ticker(today - timedelta(days=PAY_LAG_DAYS), end))
+        dividends = _declared_dividends(db, held, today - timedelta(days=PAY_LAG_DAYS), end)
         events = []
         for ticker in held:
             events += [{"ticker": ticker, "kind": "earnings", **e} for e in earnings.get(ticker, [])]
@@ -2834,6 +3504,7 @@ def _watch_rows(db: Session, username: str) -> List[PortfolioWatch]:
     return db.query(PortfolioWatch).filter(PortfolioWatch.username == username).order_by(PortfolioWatch.ticker).all()
 
 
+@_again_after_a_split
 def watchlist(db: Session, username: str) -> Dict[str, Any]:
     """Watched tickers with their latest close, day change and any alert
     the price has crossed."""
@@ -2904,7 +3575,7 @@ def export_csv(db: Session, username: str, kind: str) -> str:
                          "Unrealized gain", "Unrealized %", "Weight", "Sector", "Dividends received"])
         for p in data["positions"]:
             writer.writerow([
-                p["ticker"], p["name"] or "", _csv_number(p["shares"], 6), _csv_number(p["price"]),
+                p["ticker"], p["name"] or "", _csv_number(p["shares"], 6), _csv_price(p["price"]),
                 _csv_number(p["marketValue"]), _csv_number(p["costBasis"]), _csv_number(p["avgCost"]),
                 _csv_number(p["gain"]), _csv_number(p["gainPct"] * 100 if p["gainPct"] is not None else None),
                 _csv_number(p["weight"] * 100 if p["weight"] is not None else None), p["sector"] or "",
@@ -2922,31 +3593,28 @@ def export_csv(db: Session, username: str, kind: str) -> str:
     # no acquired date, so a sale from them has an unknown term.
     for h in holdings:
         lots[h.ticker] = [[h.shares, None]]
-    for tx in sorted(transactions, key=lambda t: (t.trade_date, t.id)):
+    for tx in sorted(transactions, key=_made_at):
         if as_of and tx.trade_date <= as_of:
             continue
         queue = lots.setdefault(tx.ticker, [])
         if tx.side == "buy":
             queue.append([tx.shares, tx.trade_date])
             continue
-        # Term from the oldest lots the sale used, first-in, first-out.
-        left, used, oldest = tx.shares, False, None
+        # Terms of the lots the sale used, first-in, first-out.
+        left, terms = tx.shares, set()
         while left > EPSILON and queue:
             take = min(left, queue[0][0])
-            if not used:
-                used, oldest = True, queue[0][1]
+            bought = queue[0][1]
+            terms.add(
+                "Unknown" if bought is None else "Long" if tx.trade_date >= long_term_from(bought) else "Short"
+            )
             queue[0][0] -= take
             left -= take
             if queue[0][0] < DUST_SHARES:
                 queue.pop(0)
-        if not used:
-            term = ""
-        elif oldest is None:
-            term = "Unknown"
-        else:
-            term = "Long" if tx.trade_date >= long_term_from(oldest) else "Short"
+        term = "Mixed" if len(terms) > 1 else next(iter(terms), "")
         writer.writerow([
-            tx.trade_date.isoformat(), tx.ticker, _csv_number(tx.shares, 6), _csv_number(tx.price),
+            tx.trade_date.isoformat(), tx.ticker, _csv_number(tx.shares, 6), _csv_price(tx.price),
             _csv_number(tx.shares * tx.price), _csv_number(tx.fees or 0.0),
             _csv_number(meta["realized_by_tx"].get(tx.id)), term, tx.account or "",
         ])
@@ -2955,3 +3623,10 @@ def export_csv(db: Session, username: str, kind: str) -> str:
 
 def _csv_number(value: Optional[float], digits: int = 2) -> str:
     return "" if value is None else f"{value:.{digits}f}"
+
+
+def _csv_price(value: Optional[float]) -> str:
+    """Cents, or enough digits to mean something for a price under a dollar."""
+    if value is None or abs(value) >= 1 or value == 0:
+        return _csv_number(value)
+    return f"{value:.12f}".rstrip("0") if abs(value) < 0.01 else _csv_number(value, 4)

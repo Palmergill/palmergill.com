@@ -32,15 +32,20 @@ class FinnhubEstimatesClient:
         return self.api_key is not None and self.api_key != ""
     
     def get_earnings_calendar(self, start, end) -> List[Dict]:
-        """Every company reporting in [start, end], in one call; raises on
-        failure so callers can tell nothing from no reports."""
+        """Every company reporting in [start, end]; raises on failure so
+        callers can tell nothing from no reports. A response of 1,500 rows or
+        more is taken to be cut off and asked again in halves."""
         response = requests.get(
             f"{self.BASE_URL}/calendar/earnings",
             params={"from": start.isoformat(), "to": end.isoformat(), "token": self.api_key},
             timeout=15,
         )
         response.raise_for_status()
-        return response.json().get("earningsCalendar") or []
+        rows = response.json().get("earningsCalendar") or []
+        if len(rows) >= 1500 and start < end:
+            middle = start + (end - start) // 2
+            return self.get_earnings_calendar(start, middle) + self.get_earnings_calendar(middle + timedelta(days=1), end)
+        return rows
 
     def get_earnings_estimates(self, ticker: str) -> Optional[List[Dict]]:
         """

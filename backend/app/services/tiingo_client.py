@@ -62,20 +62,33 @@ class TiingoClient:
         Always runs to the latest day, so every split after `start` is in the
         response and the adjustment is complete.
         """
+        return self.get_daily_history(ticker, start)[0]
+
+    def get_daily_history(self, ticker: str, start: date) -> Tuple[list, list, list]:
+        """(closes, splits, dividends) from `start` on, all from one call:
+        the daily bars carry each split and dividend on its ex-date. Closes
+        as in `get_daily_closes`; splits as (day, 1.0, new shares per old
+        one); dividends as (ex-date, None, cash per share as paid)."""
         rows = self._get(
             f"/tiingo/daily/{ticker.replace('.', '-').lower()}/prices",
             {"startDate": start.isoformat()},
         )
-        closes = []
+        closes, splits, dividends = [], [], []
         cumulative = 1.0
         for row in reversed(rows):
-            close = row.get("close")
-            day = row.get("date")
-            if close is not None and day:
-                closes.append((datetime.fromisoformat(day[:10]).date(), float(close) / cumulative))
+            if not row.get("date"):
+                continue
+            day = datetime.fromisoformat(row["date"][:10]).date()
+            if row.get("close") is not None:
+                closes.append((day, float(row["close"]) / cumulative))
             # A split on this day applies to every day before it.
-            cumulative *= float(row.get("splitFactor") or 1.0)
-        return sorted(closes)
+            factor = float(row.get("splitFactor") or 1.0)
+            if factor > 0 and factor != 1.0:
+                cumulative *= factor
+                splits.append((day, 1.0, factor))
+            if float(row.get("divCash") or 0.0) > 0:
+                dividends.append((day, None, float(row["divCash"])))
+        return sorted(closes), sorted(splits), sorted(dividends)
 
     def get_dividends(self, ticker: str, start: date = date(2000, 1, 1)) -> List[Tuple[date, None, float]]:
         """(ex-date, None, cash per share as paid) for every dividend in the

@@ -64,6 +64,7 @@ async def lifespan(app: FastAPI):
     castle_defense_tiers_task = asyncio.create_task(_periodic_castle_defense_tiers())
     background_tasks = [
         asyncio.create_task(_periodic_price_marks()),
+        asyncio.create_task(_periodic_portfolio_prices()),
         cleanup_task,
         analytics_cleanup_task,
         analytics_writer_task,
@@ -191,6 +192,24 @@ async def _periodic_price_marks(interval: int = 60) -> None:
         taken = await _run_with_timeout("portfolio midnight prices", _cycle)
         if taken:
             logger.info("Recorded %d midnight price mark(s)", taken)
+        await asyncio.sleep(interval)
+
+
+async def _periodic_portfolio_prices(interval: int = 60) -> None:
+    """Fetch the day's closes for every portfolio once they're out, so a visit
+    finds them stored. With nothing due it asks no provider."""
+
+    def _cycle():
+        db = SessionLocal()
+        try:
+            return portfolio_service.refresh_prices(db)
+        finally:
+            db.close()
+
+    while True:
+        updated = await _run_with_timeout("portfolio prices", _cycle, timeout=180)
+        if updated:
+            logger.info("Updated %d portfolio price(s)", updated)
         await asyncio.sleep(interval)
 
 

@@ -210,8 +210,9 @@ def test_brokerage_history_export_auto_detects_as_transactions():
         "trade_date": date(2026, 10, 1), "amount": 1231.0, "notes": "MICROSOFT CORP",
     }
     aapl = [r for r in parsed["rows"] if r["ticker"] == "AAPL"]
-    assert [r["side"] for r in aapl] == ["sell", "dividend"]
-    assert aapl[1]["amount"] == pytest.approx(5.0) and aapl[1]["shares"] == 0.0
+    # The export is newest first; rows come out in the order they happened.
+    assert [r["side"] for r in aapl] == ["dividend", "sell"]
+    assert aapl[0]["amount"] == pytest.approx(5.0) and aapl[0]["shares"] == 0.0
     # Price from the amount when the export leaves it blank.
     assert rows["VTI"]["price"] == pytest.approx(280.0)
     assert parsed["skipped"] == []
@@ -265,6 +266,8 @@ def _reset_prices(monkeypatch):
     finally:
         db.close()
     portfolio._meta.clear()
+    portfolio._settled.clear()
+    portfolio._price_retry.clear()
     monkeypatch.setattr(portfolio, "_rate_limited_until", None)
     monkeypatch.setattr(portfolio, "_bitcoin_next", None)
     monkeypatch.setattr(portfolio, "_fetch_meta", lambda t: {"name": t, "sector": "Technology"})
@@ -664,9 +667,9 @@ def _backfill(monkeypatch):
 
     def tiingo(symbol, start):
         calls.append(symbol)
-        return weekdays(start, today, 10.0)
+        return weekdays(start, today, 10.0), [], []
 
-    monkeypatch.setattr(portfolio, "_fetch_old_closes", tiingo)
+    monkeypatch.setattr(portfolio, "_fetch_old_history", tiingo)
     monkeypatch.setattr(portfolio, "backfill_configured", lambda: True)
     monkeypatch.setattr(portfolio, "_backfill_paused_until", None)
     return calls
@@ -696,7 +699,7 @@ def test_a_spent_tiingo_allowance_pauses_the_backfill(_backfill, monkeypatch):
         _backfill.append(symbol)
         raise TiingoRateLimited("hourly allocation")
 
-    monkeypatch.setattr(portfolio, "_fetch_old_closes", spent)
+    monkeypatch.setattr(portfolio, "_fetch_old_history", spent)
     client = _member_client()
     _buy(client, "AAPL", shares=1, price=10.0, day="2020-03-02")
     body = client.get("/api/stocks/portfolio/history").json()
@@ -924,6 +927,22 @@ def test_each_position_carries_its_last_month_of_closes(monkeypatch):
     assert 15 <= len(spark) <= 23 and set(spark) == {200.0}
 
 
+def _declare(ticker, rows):
+    """Store a stock's dividend history as (ex-date, pay date, cash)."""
+    from app.database import DividendCheck, StockDividend
+
+    db = SessionLocal()
+    try:
+        db.query(StockDividend).filter(StockDividend.ticker == ticker).delete()
+        db.query(DividendCheck).filter(DividendCheck.ticker == ticker).delete()
+        for ex, pay, cash in rows:
+            db.add(StockDividend(ticker=ticker, ex_date=ex, pay_date=pay, cash_amount=cash))
+        db.add(DividendCheck(ticker=ticker, checked_at=portfolio._naive_now(), found=True))
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_upcoming_lists_held_stocks_earnings_and_ex_dividend_dates_soonest_first(monkeypatch):
     from datetime import timedelta
 
@@ -934,10 +953,7 @@ def test_upcoming_lists_held_stocks_earnings_and_ex_dividend_dates_soonest_first
     monkeypatch.setattr(portfolio, "_earnings_by_ticker", lambda start, end: {
         "AAPL": [{"date": later.isoformat(), "hour": "amc"}], "TSLA": [{"date": soon.isoformat(), "hour": "bmo"}],
     })
-    monkeypatch.setattr(portfolio, "_dividends_by_ticker", lambda start, end: {
-        "AAPL": [{"date": soon.isoformat(), "payDate": later.isoformat(), "amount": 0.25},
-                 {"date": past.isoformat(), "payDate": None, "amount": 0.25}],
-    })
+    _declare("AAPL", [(soon, later, 0.25), (past, None, 0.25)])
     _flat_history(monkeypatch, {"AAPL": 200.0})
     client = _member_client()
     _buy(client, shares=10, price=150.0)
@@ -952,26 +968,16 @@ def test_upcoming_keeps_a_dividend_gone_ex_until_it_is_paid(monkeypatch):
     from datetime import timedelta
 
     today = portfolio.utc_today()
-    day = lambda d: (today + timedelta(days=d)).isoformat()  # noqa: E731
-    asked = []
-
-    def calendar(start, end):
-        asked.append(start)
-        return {"AAPL": [
-            {"date": day(-10), "payDate": day(6), "amount": 0.25},
-            {"date": day(-30), "payDate": day(-2), "amount": 0.25},
-        ]}
-
+    day = lambda d: today + timedelta(days=d)  # noqa: E731
+    _declare("AAPL", [(day(-10), day(6), 0.25), (day(-30), day(-2), 0.25)])
     monkeypatch.setattr(portfolio.stock_data_client, "_use_mock", lambda: False)
     monkeypatch.setattr(portfolio, "_calendar_cache", {})
     monkeypatch.setattr(portfolio, "_earnings_by_ticker", lambda start, end: {})
-    monkeypatch.setattr(portfolio, "_dividends_by_ticker", calendar)
     _flat_history(monkeypatch, {"AAPL": 200.0})
     client = _member_client()
     _buy(client, shares=4, price=150.0)
     events = client.get("/api/stocks/portfolio/upcoming").json()["events"]
-    assert [(e["date"], e["payDate"]) for e in events] == [(day(-10), day(6))]
-    assert asked == [today - timedelta(days=portfolio.PAY_LAG_DAYS)]
+    assert [(e["date"], e["payDate"]) for e in events] == [(day(-10).isoformat(), day(6).isoformat())]
 
 
 def test_history_carries_the_t_bill_rate_from_its_first_month(monkeypatch):
@@ -1003,7 +1009,7 @@ def test_t_bill_rates_parse_fred_csv_and_fall_back_to_empty(monkeypatch):
     assert treasury.monthly_rates() == {}
 
 
-def test_a_failed_calendar_leaves_the_other_and_is_not_asked_again_at_once(monkeypatch):
+def test_a_failed_earnings_calendar_leaves_dividends_and_is_not_asked_again_at_once(monkeypatch):
     from datetime import timedelta
 
     calls = []
@@ -1012,17 +1018,17 @@ def test_a_failed_calendar_leaves_the_other_and_is_not_asked_again_at_once(monke
         calls.append(1)
         raise RuntimeError("down")
 
-    soon = (portfolio.utc_today() + timedelta(days=5)).isoformat()
+    soon = portfolio.utc_today() + timedelta(days=5)
+    _declare("AAPL", [(soon, None, 0.25)])
     monkeypatch.setattr(portfolio.stock_data_client, "_use_mock", lambda: False)
     monkeypatch.setattr(portfolio, "_calendar_cache", {})
     monkeypatch.setattr(portfolio, "_earnings_by_ticker", broken)
-    monkeypatch.setattr(portfolio, "_dividends_by_ticker", lambda start, end: {"AAPL": [{"date": soon, "amount": None}]})
     _flat_history(monkeypatch, {"AAPL": 200.0})
     client = _member_client()
     _buy(client, shares=1, price=150.0)
     for _ in range(2):
         events = client.get("/api/stocks/portfolio/upcoming").json()["events"]
-        assert [(e["kind"], e["date"]) for e in events] == [("dividend", soon)] and "total" not in events[0]
+        assert [(e["kind"], e["date"]) for e in events] == [("dividend", soon.isoformat())]
     assert len(calls) == 1
 
 
