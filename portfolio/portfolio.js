@@ -452,7 +452,7 @@
     const dayName = (t) => (pastDay(t)
         ? new Date(`${t.stockDay}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
         : 'Today');
-    const dayNote = (t) => (pastDay(t) ? 'Last trading day' : 'From the last close');
+    const dayNote = (t) => (pastDay(t) ? (t.cryptoToday ? `Stocks ${dayName(t)}, Bitcoin today` : 'Last trading day') : 'From the last close');
     function renderDayLabels(t) {
         document.querySelectorAll('[data-day-label]').forEach((el) => { el.textContent = dayName(t) + el.dataset.dayLabel; });
     }
@@ -963,7 +963,7 @@
             : gainTile(label, fmtSigned(amount, true), [pct == null ? '' : fmtPct(pct, true), sub].filter(Boolean).join(' '), tone(amount)));
         $('holdingsSummary').innerHTML = [
             privacy ? '' : gainTile('Value', fmtMoney(t.marketValue, true), t.pricedPositions < t.positions ? `${countFormat.format(t.pricedPositions)} of ${countFormat.format(t.positions)} priced` : ''),
-            change(dayName(t), t.dayChange, t.dayChangePct, t.dayChange == null ? '' : dayNote(t).toLowerCase()),
+            change(dayName(t), t.dayChange, t.dayChangePct, t.dayChange == null ? '' : dayNote(t).replace(/^./, (c) => c.toLowerCase())),
             change('Unrealized gain', t.gain, t.gainPct, t.gain == null ? 'No cost basis' : privacy ? '' : `on ${fmtMoney(t.costBasis, true)}`),
             gainTile('Open positions', countFormat.format(data.positions.length), closed.length ? `${countFormat.format(closed.length)} closed` : ''),
         ].join('');

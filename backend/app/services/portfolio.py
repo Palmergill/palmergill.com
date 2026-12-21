@@ -1478,6 +1478,46 @@ def day_start_prices(db: Session, symbols: Iterable[str], today: date) -> Dict[s
     return result
 
 
+# ── live stock prices ──────────────────────────────────────────────────────
+#
+# A day's closes come out after the market shuts, so while it's open the
+# price is Tiingo's latest trade on IEX: one call for every stock, asked at
+# most every three minutes. Kept in memory only, never stored as a
+# close, so the real close replaces it as soon as it's out.
+
+LIVE_RECHECK = timedelta(minutes=3)
+MARKET_OPEN, MARKET_SHUT = (9, 30), (16, 0)
+_live: Dict[str, Tuple[float, datetime]] = {}
+_live_next: Optional[datetime] = None
+
+
+def market_open_now() -> bool:
+    now = _now().astimezone(EASTERN)
+    return now.weekday() < 5 and MARKET_OPEN <= (now.hour, now.minute) < MARKET_SHUT
+
+
+def live_prices(symbols: Iterable[str]) -> Dict[str, float]:
+    """Today's latest price for each stock that has traded today, while
+    the market is open; nothing otherwise."""
+    global _live_next
+    stocks = sorted({s for s in symbols if s and not _around_the_clock(s)})
+    if not stocks or stock_data_client._use_mock() or not tiingo_client.is_configured():
+        return {}
+    if not market_open_now():
+        return {}
+    if not (_live_next and _live_next > _now()):
+        _live_next = _now() + LIVE_RECHECK
+        try:
+            _live.update(tiingo_client.get_live_prices(stocks))
+        except Exception as exc:  # noqa: BLE001 - the last close stands in
+            logger.warning("Live stock prices unavailable: %s", type(exc).__name__)
+    today = market_today()
+    return {
+        s: price for s in stocks
+        if (hit := _live.get(s)) and (price := hit[0]) > 0 and hit[1].astimezone(EASTERN).date() == today
+    }
+
+
 def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """Price and name for each open position. Fetches each symbol's closes
     back to its first trade in the same call, so the chart rarely needs
@@ -1498,11 +1538,17 @@ def quotes(db: Session, positions: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[
     company = _company(db, stocks, budget)
     stale_before = today - timedelta(days=STALE_AFTER_DAYS)
     day_starts = day_start_prices(db, [s for s in symbols.values() if s and latest.get(s)], central_today())
+    live = live_prices(s for t, s in symbols.items() if positions[t]["asset"] == "stock")
+    market_day = market_today()
     result = {}
     for ticker, position in positions.items():
         symbol = symbols[ticker]
         day = latest.get(symbol) if symbol else None
         price = latest_close.get(symbol) if day else None
+        if symbol in live and day and day < market_day:
+            # Trading now: today's price, measured from the last close.
+            price, day = live[symbol], market_day
+            day_starts[symbol] = latest_close[symbol]
         if position["asset"] == "crypto":
             info = {"name": CRYPTO_NAMES.get(ticker, ticker), "sector": "Bitcoin"}
         elif position["asset"] == "other":
@@ -2684,6 +2730,8 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
             # The trading day the stocks' change covers: before dayStart until
             # today's closes are in, and through a weekend or holiday.
             "stockDay": max(stock_days).isoformat() if stock_days else None,
+            # Whether something that trades every day (bitcoin) moved today too.
+            "cryptoToday": any(r["asset"] == "crypto" and r["dayChange"] is not None for r in rows),
         },
         "dividends": dividends,
         "taxes": taxes,
@@ -3176,6 +3224,9 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
         .order_by(PriceClose.ticker, PriceClose.day)
     ):
         closes.setdefault(symbol, []).append((day, close))
+    for symbol, price in live_prices(s for s, (_, end) in wants.items() if end >= today).items():
+        if closes.get(symbol) and closes[symbol][-1][0] < today:
+            closes[symbol].append((today, price))
     base["missing"] = sorted(t for t, a in assets.items() if (s := market_symbol(t, a)) and s not in pending and not closes.get(s))
     benchmark = closes.get(BENCHMARK, [])
     if BENCHMARK not in {market_symbol(t, a) for t, a in assets.items()}:
@@ -3266,8 +3317,13 @@ def value_history(db: Session, username: str) -> Dict[str, Any]:
     snapshot_applied = False
     t_index = 0
     day = start
+    crypto = {t for t, a in assets.items() if a == "crypto"}
     while day <= today:
-        if day.weekday() < 5 or day == today:
+        # Weekends too while something that trades through them is held.
+        weekend_moves = any(shares.get(t, 0.0) >= DUST_SHARES for t in crypto) or (
+            t_index < len(trades) and trades[t_index].trade_date == day and trades[t_index].ticker in crypto
+        )
+        if day.weekday() < 5 or day == today or weekend_moves:
             # Money put in (bought) or taken out (sold) since the last point,
             # so the page can tell a gain from a deposit.
             flow = 0.0

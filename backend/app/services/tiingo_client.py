@@ -15,7 +15,7 @@ on a different footing from the recent ones.)
 import logging
 import os
 from datetime import date, datetime
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import requests
 
@@ -104,6 +104,22 @@ class TiingoClient:
             if cash and float(cash) > 0 and row.get("date"):
                 out.append((datetime.fromisoformat(row["date"][:10]).date(), None, float(cash)))
         return sorted(out)
+
+    def get_live_prices(self, tickers: List[str]) -> Dict[str, Tuple[float, datetime]]:
+        """Each stock's latest price on IEX and when it traded, from one call
+        for all of them: {"BRK.B": (412.3, 2026-12-21 15:02 UTC)}."""
+        rows = self._get("/iex/", {"tickers": ",".join(t.replace(".", "-").lower() for t in tickers)})
+        out = {}
+        for row in rows or []:
+            price = row.get("tngoLast") or row.get("last")
+            stamp = row.get("lastSaleTimestamp") or row.get("timestamp")
+            if not price or not stamp or not row.get("ticker"):
+                continue
+            at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if at.tzinfo is None:
+                continue
+            out[row["ticker"].upper().replace("-", ".")] = (float(price), at)
+        return out
 
     def get_crypto_closes(self, pair: str, start: date) -> List[Tuple[date, float]]:
         """(date, close) for a crypto pair like "btcusd", one bar a day."""

@@ -1695,3 +1695,86 @@ def test_trades_are_found_by_the_name_the_page_shows():
     assert found("bitc") == ["BTC"]
     assert found("xom") == ["XOM"]
     assert found("nothing") == []
+
+
+def _market_hours(monkeypatch, hour, minute=0, day=21):
+    """A December 2026 moment in New York (the 21st is a Monday)."""
+    from datetime import datetime as dt
+
+    at = dt(2026, 12, day, hour, minute, tzinfo=portfolio.EASTERN)
+    monkeypatch.setattr(portfolio, "_now", lambda: at.astimezone(portfolio.timezone.utc))
+    monkeypatch.setattr(portfolio, "utc_today", lambda: at.astimezone(portfolio.timezone.utc).date())
+    _central(monkeypatch, 2026, 12, day, hour - 1, minute)
+
+
+def test_while_the_market_is_open_stocks_use_their_live_price(monkeypatch):
+    from datetime import datetime as dt
+
+    _reset_prices(monkeypatch)
+    monkeypatch.setattr(portfolio, "quotes", REAL_QUOTES)
+    monkeypatch.setattr(portfolio.stock_data_client, "_use_mock", lambda: False)
+    monkeypatch.setattr(portfolio, "_live", {})
+    monkeypatch.setattr(portfolio, "_live_next", None)
+    monkeypatch.setattr(portfolio, "ensure_closes", lambda db, wants, budget: {s: "ready" for s in wants})
+    monkeypatch.setattr(portfolio, "_company", lambda db, tickers, budget: {t: {"name": t, "sector": "Technology"} for t in tickers})
+    monkeypatch.setattr(portfolio.tiingo_client, "is_configured", lambda: True)
+    calls = []
+
+    def live(tickers):
+        calls.append(tickers)
+        return {"AAPL": (220.0, dt(2026, 12, 21, 15, 1, tzinfo=portfolio.timezone.utc))}
+
+    monkeypatch.setattr(portfolio.tiingo_client, "get_live_prices", live)
+    _market_hours(monkeypatch, 10, 5)
+    _seed_closes("AAPL", [(date(2026, 12, 17), 200.0), (date(2026, 12, 18), 210.0)])
+    client = _member_client()
+    _buy(client, ticker="AAPL", shares=10, price=150.0, day="2026-12-17")
+
+    body = client.get("/api/stocks/portfolio").json()
+    assert body["positions"][0]["price"] == 220.0
+    assert body["totals"]["dayChange"] == pytest.approx(100.0)  # from Friday's close
+    assert body["totals"]["stockDay"] == "2026-12-21"
+    assert body["totals"]["dayStart"] == "2026-12-21"
+    points = client.get("/api/stocks/portfolio/history").json()["points"]
+    assert points[-1] == {**points[-1], "date": "2026-12-21", "value": 2200.0}
+    assert len(calls) == 1  # asked once for both
+
+    # After the bell: the last close until the day's close is out.
+    _market_hours(monkeypatch, 16, 30)
+    body = client.get("/api/stocks/portfolio").json()
+    assert body["positions"][0]["price"] == 210.0
+    assert body["totals"]["stockDay"] == "2026-12-18"
+
+
+def test_a_live_price_from_before_today_is_not_todays(monkeypatch):
+    from datetime import datetime as dt
+
+    monkeypatch.setattr(portfolio.stock_data_client, "_use_mock", lambda: False)
+    monkeypatch.setattr(portfolio.tiingo_client, "is_configured", lambda: True)
+    monkeypatch.setattr(portfolio, "_live", {})
+    monkeypatch.setattr(portfolio, "_live_next", None)
+    monkeypatch.setattr(portfolio.tiingo_client, "get_live_prices", lambda tickers: {
+        "AAPL": (220.0, dt(2026, 12, 18, 20, 59, tzinfo=portfolio.timezone.utc)),
+    })
+    _market_hours(monkeypatch, 9, 31)
+    assert portfolio.live_prices(["AAPL"]) == {}
+    _market_hours(monkeypatch, 11, 0, day=19)  # Saturday
+    assert portfolio.live_prices(["AAPL"]) == {}
+
+
+def test_the_chart_has_weekends_while_bitcoin_is_held(monkeypatch):
+    from datetime import timedelta
+
+    _flat_history(monkeypatch, {"AAPL": 10.0})
+    client = _member_client()
+    today = portfolio.utc_today()
+    _buy(client, ticker="AAPL", shares=1, price=10.0, day=(today - timedelta(days=40)).isoformat())
+
+    def weekend_points():
+        points = client.get("/api/stocks/portfolio/history").json()["points"]
+        return [p["date"] for p in points if date.fromisoformat(p["date"]).weekday() >= 5 and p["date"] != today.isoformat()]
+
+    assert weekend_points() == []
+    _buy(client, ticker="BTC", shares=0.1, price=90000.0, day=(today - timedelta(days=20)).isoformat())
+    days = weekend_points()
+    assert days and min(days) >= (today - timedelta(days=20)).isoformat()
