@@ -520,3 +520,35 @@ button { font: inherit; color: inherit; }
 .cd-result-board[hidden] { display: none; }
 .cd-result-board .cd-board li { font-size: 0.84rem; padding: 4px 8px; }
 .cd-tower:disabled.is-poor { opacity: 0.4; }
+
+/* ---- full game (siege/) ---- */
+a.cd-chip { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+a.cd-chip:hover { border-color: var(--sage); }
+.cd-group__note { color: var(--muted); font-size: 0.72rem; font-weight: 600; }
+.cd-muted { color: var(--muted); font-weight: 600; }
+.cd-diff { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
+.cd-diff .cd-tower__name, .cd-diff .cd-tower__blurb { grid-column: 1; }
+.cd-diff .cd-tower__state { grid-column: 2; grid-row: 1 / span 2; }
+.cd-wave-kind {
+    display: inline-block;
+    margin-right: 4px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+.cd-wave-kind--rush { background: var(--danger-soft); color: var(--danger); }
+.cd-wave-kind--brutes { background: #e3e8ee; color: #4b5a6b; }
+.cd-wave-kind--king { background: rgba(184, 134, 47, 0.16); color: var(--gold); }
+.cd-picked[hidden] { display: none; }
+.cd-picked__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cd-picked__head canvas { display: block; width: 30px; height: 30px; }
+.cd-picked__head b { font-size: 1rem; }
+.cd-picked__level { margin-left: auto; color: var(--gold); font-size: 0.82rem; font-weight: 800; }
+.cd-picked__stats td { white-space: nowrap; }
+.cd-picked__up { color: var(--sage-dim); font-weight: 700; }
+.cd-picked__actions { display: flex; gap: 8px; margin-top: 12px; }
+.cd-picked__actions .cd-btn { flex: 1 1 auto; padding: 9px 12px; font-size: 0.88rem; }
+.cd-result-tower[data-icon] canvas { width: 30px; height: 30px; }

@@ -27,6 +27,7 @@ navigation chrome.
 - `/blackjack/` - blackjack app
 - `/high-card-flush/` - single-player High Card Flush table
 - `/castle-defense/` - daily tower defense puzzle: a new map and a random allotment of towers and traps each day, scored by zombies killed on a daily leaderboard
+- `/castle-defense/siege/` - Castle Defense's full game: earn gold, buy and upgrade towers and traps, and hold the castle through 30 waves
 - `/admin/` - protected backend log dashboard
 
 ## Active Backend Paths

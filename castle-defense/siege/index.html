@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Castle Defense: Siege — Palmer Gill</title>
+    <meta name="description" content="The full Castle Defense game: earn gold from every zombie, buy and upgrade towers and traps, and hold the castle through 30 waves.">
+    <link rel="canonical" href="https://palmergill.com/castle-defense/siege/">
+    <meta name="theme-color" content="#faf6f0">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://palmergill.com/castle-defense/siege/">
+    <meta property="og:title" content="Castle Defense: Siege — Palmer Gill">
+    <meta property="og:description" content="Buy towers, upgrade them, and hold the castle through 30 waves of zombies.">
+    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Castle Defense: Siege — Palmer Gill">
+    <meta name="twitter:description" content="Buy towers, upgrade them, and hold the castle through 30 waves of zombies.">
+    <meta name="twitter:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/site-nav.css?v=19">
+    <link rel="stylesheet" href="../style.css?v=23">
+</head>
+<body>
+<noscript>
+    <p class="site-noscript">This game runs on JavaScript, so it needs scripts enabled. <a href="/">Browse the other projects</a> in the meantime.</p>
+</noscript>
+    <main class="cd-shell" id="main">
+        <header class="cd-head">
+            <div>
+                <p class="cd-eyebrow" id="modeLabel">Full game</p>
+                <h1>Castle Defense</h1>
+            </div>
+            <div class="cd-head__side">
+                <a class="cd-chip" href="/castle-defense/">📅 Daily puzzle</a>
+                <button class="cd-chip" type="button" id="rulesButton">📜 Rules</button>
+                <button class="cd-chip" type="button" id="newGameButton">⚔️ New game</button>
+            </div>
+        </header>
+
+        <section class="cd-hud" aria-label="Game status">
+            <div class="cd-stat cd-stat--hp">
+                <span class="cd-stat__label">Castle</span>
+                <span class="cd-stat__value"><span id="hpValue">20</span><span class="cd-stat__of">/<span id="hpMax">20</span></span></span>
+                <span class="cd-hpbar" aria-hidden="true"><span id="hpBar"></span></span>
+            </div>
+            <div class="cd-stat">
+                <span class="cd-stat__label">Wave</span>
+                <span class="cd-stat__value"><span id="waveValue">0</span><span class="cd-stat__of" id="waveOf">/30</span></span>
+            </div>
+            <div class="cd-stat cd-stat--score">
+                <span class="cd-stat__label">Gold</span>
+                <span class="cd-stat__value" id="goldValue">0</span>
+            </div>
+            <div class="cd-stat">
+                <span class="cd-stat__label">Kills</span>
+                <span class="cd-stat__value" id="killsValue">0</span>
+            </div>
+        </section>
+
+        <div class="cd-layout">
+            <section class="cd-stage" aria-label="Battlefield">
+                <div class="cd-canvas-wrap" id="canvasWrap">
+                    <canvas id="board" aria-label="Battlefield. Pick a tower or trap, then click a tile to build it. Click something you built to upgrade or sell it."></canvas>
+                    <div class="cd-toast" id="toast" role="status" aria-live="polite"></div>
+                </div>
+                <div class="cd-controls">
+                    <button class="cd-btn cd-btn--primary cd-play" type="button" id="waveButton">
+                        <span id="waveLabel">Send wave 1</span>
+                        <span class="cd-play__hint" id="waveHint"></span>
+                    </button>
+                    <div class="cd-control-group" role="group" aria-label="Game speed">
+                        <button class="cd-chip" type="button" id="pauseButton" aria-pressed="false" aria-label="Pause" title="Pause (P)">⏸</button>
+                        <button class="cd-chip" type="button" data-speed="1" aria-pressed="true">1×</button>
+                        <button class="cd-chip" type="button" data-speed="2" aria-pressed="false">2×</button>
+                        <button class="cd-chip" type="button" data-speed="4" aria-pressed="false">4×</button>
+                    </div>
+                    <button class="cd-chip" type="button" id="autoButton" aria-pressed="false" title="Send the next wave by itself once the road is clear">Auto-send</button>
+                </div>
+            </section>
+
+            <aside class="cd-side" aria-label="Defenses">
+                <section class="cd-panel cd-picked" id="picked" hidden aria-live="polite"></section>
+
+                <section class="cd-panel">
+                    <div class="cd-panel__row">
+                        <h2 class="cd-panel__title">Build</h2>
+                        <span class="cd-gold" id="shopGold"></span>
+                    </div>
+                    <h3 class="cd-group">Towers <small class="cd-group__note">on the grass</small></h3>
+                    <div class="cd-towers cd-towers--shop" id="shopTowers"></div>
+                    <h3 class="cd-group">Traps <small class="cd-group__note">on the road</small></h3>
+                    <div class="cd-towers cd-towers--shop" id="shopTraps"></div>
+                </section>
+
+                <section class="cd-panel">
+                    <h2 class="cd-panel__title" id="nextTitle">Next wave</h2>
+                    <p class="cd-horde" id="nextWave"></p>
+                </section>
+
+                <section class="cd-panel">
+                    <h2 class="cd-panel__title">Your records</h2>
+                    <ol class="cd-tiers" id="records"></ol>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div class="cd-overlay" id="overlay" hidden>
+        <div class="cd-overlay__card" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+            <p class="cd-eyebrow" id="overlayEyebrow"></p>
+            <h2 id="overlayTitle"></h2>
+            <div id="overlayBody"></div>
+            <div class="cd-overlay__actions" id="overlayActions"></div>
+        </div>
+    </div>
+
+    <script src="/shared/site-nav.js?v=23"></script>
+    <script src="/shared/analytics.js?v=1"></script>
+    <script src="../castleDefenseGame.js?v=13"></script>
+    <script src="../castleDefenseDraw.js?v=1"></script>
+    <script src="./siege.js?v=1"></script>
+</body>
+</html>

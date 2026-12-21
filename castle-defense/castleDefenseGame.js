@@ -5,6 +5,11 @@
 // many zombies died first. Every defense levels itself up from kills and
 // assists.
 //
+// The same engine also runs Siege, the full game (state.mode "siege"): a
+// fresh map, gold from every kill, defenses bought, upgraded and sold at
+// any time, and waves sent by the player, 30 of them to win. Everything
+// Siege adds is behind that mode, so a daily run plays exactly as before.
+//
 // Pure state + step(): no DOM, so the page (app.js) only draws and forwards
 // input, and node can drive it for balance runs. Positions are in tile units;
 // a tile's centre is (x + 0.5, y + 0.5).
@@ -122,6 +127,30 @@
         king: { name: "Zombie King", hp: 1200, speed: 0.38, damage: 5, radius: 0.34 }
     };
 
+    // ---------- Siege, the full game ----------
+    // Bought levels run 1–5; each one is worth two of the daily game's
+    // earned levels, so level 5 fights like a daily level 9.
+    const SIEGE = {
+        waves: 30,
+        road: [20, 7],
+        maxLevel: 5,
+        statLevel: [0, 1, 3, 5, 7, 9],
+        sellBack: 0.7,
+        // Zombie HP grows by 1 + a·n + b·n² over wave 1's (n = wave − 1),
+        // and past the last wave by a further `endless` a wave.
+        growth: [0.7, 0.115],
+        endless: 1.1,
+        cost: { archer: 80, cannon: 50, frost: 45, mage: 85, flame: 45, sniper: 120, spikes: 70, tar: 60, mine: 80 },
+        // Upgrade to level 2, 3, 4, 5, as a share of the defense's price.
+        upgrade: [0.7, 1.0, 1.4, 1.9],
+        bounty: { walker: 4, runner: 3, brute: 10, king: 120 },
+        difficulties: {
+            easy: { name: "Easy", hp: 30, gold: 260, toughness: 0.85 },
+            normal: { name: "Normal", hp: 20, gold: 220, toughness: 1 },
+            hard: { name: "Hard", hp: 15, gold: 200, toughness: 1.12 }
+        }
+    };
+
     // ---------- seeded randomness ----------
     function hashString(str) {
         let h = 2166136261;
@@ -174,8 +203,8 @@
 
     // A self-avoiding road that never runs alongside itself, so every bend
     // leaves grass between the lanes for towers.
-    function carveRoad(rng) {
-        const target = 15 + Math.floor(rng() * 7);
+    function carveRoad(rng, shortest = 15, spread = 7) {
+        const target = shortest + Math.floor(rng() * spread);
         const side = Math.floor(rng() * 4);
         const along = 1 + Math.floor(rng() * (SIZE - 2));
         const start = [[0, along], [SIZE - 1, along], [along, 0], [along, SIZE - 1]][side];
@@ -251,11 +280,26 @@
 
     function dailyMap(dateStr) {
         const seed = hashString(`castle-defense:${dateStr}`);
+        const map = buildMap(seed);
+        map.date = dateStr;
+        map.day = dayNumber(dateStr);
+        map.allotment = dailyAllotment(seed);
+        return map;
+    }
+
+    // A Siege map: a longer road, so there's room for a whole army.
+    function siegeMap(id) {
+        const map = buildMap(hashString(`castle-defense:siege:${id}`), SIEGE.road);
+        map.id = String(id);
+        return map;
+    }
+
+    function buildMap(seed, roadLength = null) {
         const rng = mulberry32(seed);
         // Reroll roads that towers can barely reach — ones hugging the edge
         // leave half of every tower's range off the board.
         let road = null;
-        while (!road || roadCoverage(road) < MIN_COVERAGE) road = carveRoad(rng);
+        while (!road || roadCoverage(road) < MIN_COVERAGE) road = roadLength ? carveRoad(rng, roadLength[0], roadLength[1]) : carveRoad(rng);
 
         const pathSet = new Set(road.path.map(([x, y]) => `${x},${y}`));
         const castle = road.path[road.path.length - 1];
@@ -282,8 +326,6 @@
         const lean = leans[Math.floor(rng() * leans.length)];
 
         const map = {
-            date: dateStr,
-            day: dayNumber(dateStr),
             seed,
             path: road.path,
             entry: road.entry,
@@ -296,7 +338,6 @@
         map.length = map.segments[map.segments.length - 1].end;
         map.pathSet = pathSet;
         map.obstacleSet = new Set(obstacles.map((o) => `${o.x},${o.y}`));
-        map.allotment = dailyAllotment(seed);
         return map;
     }
 
@@ -431,6 +472,12 @@
         return s;
     }
 
+    // A placed defense's numbers: its earned level in the daily game, its
+    // bought level in Siege.
+    function statsOf(state, d) {
+        return stats(d.type, state.mode === "siege" ? SIEGE.statLevel[d.level] : d.level);
+    }
+
     function xpForNext(d) {
         return d.level < MAX_LEVEL ? LEVEL_XP[d.level - 1] : null;
     }
@@ -455,7 +502,8 @@
     function placementProblem(state, type, x, y) {
         const def = DEFENSES[type];
         if (!def) return "Unknown defense.";
-        if (state.phase !== "setup") return "The run has started.";
+        const siege = state.mode === "siege";
+        if (siege ? state.phase === "over" : state.phase !== "setup") return siege ? "The castle has fallen." : "The run has started.";
         if (!Number.isInteger(x) || !Number.isInteger(y) || !inGrid(x, y)) return "That's off the map.";
         if (defenseAt(state, x, y)) return "Something is already there.";
         if (x === state.map.castle.x && y === state.map.castle.y) return "That's the castle.";
@@ -463,6 +511,9 @@
             return state.map.pathSet.has(`${x},${y}`) ? "Towers go on the grass — traps go on the road." : "You can't build there.";
         }
         if (def.kind === "trap" && !isRoad(state.map, x, y)) return "Traps go on the road.";
+        if (siege) {
+            return state.gold >= SIEGE.cost[type] ? null : `Not enough gold — ${def.plural} cost ${SIEGE.cost[type]}.`;
+        }
         if (!(state.stock[type] > 0)) {
             return state.map.allotment[type] ? `No ${def.plural} left — that's all of today's.` : `There are no ${def.plural} today.`;
         }
@@ -477,14 +528,21 @@
         const problem = placementProblem(state, type, x, y);
         if (problem) return { ok: false, reason: problem };
         const def = DEFENSES[type];
-        state.stock[type] -= 1;
         const d = { id: state.nextId++, type, kind: def.kind, x, y, level: 1, xp: 0, kills: 0, assists: 0, cooldown: 0, angle: -Math.PI / 2 };
+        if (state.mode === "siege") {
+            state.gold -= SIEGE.cost[type];
+            d.spent = SIEGE.cost[type];
+            d.refundable = !state.waveActive;
+        } else {
+            state.stock[type] -= 1;
+        }
         state.defenses.push(d);
         return { ok: true, defense: d };
     }
 
     // Before the run, anything can be picked back up and placed again.
     function remove(state, id) {
+        if (state.mode === "siege") return sell(state, id);
         if (state.phase !== "setup") return { ok: false, reason: "The run has started." };
         const d = findDefense(state, id);
         if (!d) return { ok: false, reason: "Nothing there." };
@@ -510,7 +568,7 @@
     // ---------- combat ----------
     function spawnZombie(state, spawn) {
         const def = ZOMBIES[spawn.type];
-        const hp = Math.round(def.hp * hpScale(spawn.wave) * spawn.hpMul);
+        const hp = spawn.hp != null ? spawn.hp : Math.round(def.hp * hpScale(spawn.wave) * spawn.hpMul);
         const id = state.nextId++;
         const z = {
             id,
@@ -518,9 +576,10 @@
             wave: spawn.wave,
             hp,
             maxHp: hp,
-            speed: def.speed,
+            speed: def.speed * (spawn.speedMul || 1),
             radius: def.radius,
             damage: def.damage,
+            bounty: spawn.bounty || 0,
             dist: 0,
             // Sideways offset from the road's centre line, so a crowd walks
             // abreast instead of stacking into one blob.
@@ -553,6 +612,8 @@
 
     function addXp(state, d, amount) {
         d.xp += amount;
+        // Siege levels are bought, not earned.
+        if (state.mode === "siege") return;
         while (d.level < MAX_LEVEL && d.xp >= LEVEL_XP[d.level - 1]) {
             d.level += 1;
             state.effects.push({ kind: "levelup", x: d.x + 0.5, y: d.y + 0.5, text: `Level ${d.level}`, ttl: 1.2, life: 1.2 });
@@ -581,7 +642,13 @@
             helper.assists += 1;
             addXp(state, helper, xp * ASSIST_SHARE);
         }
-        state.effects.push({ kind: "points", x: z.x, y: z.y, text: "+1", ttl: 0.7, life: 0.7 });
+        if (state.mode === "siege") {
+            state.gold += z.bounty;
+            state.earned += z.bounty;
+            state.effects.push({ kind: "points", gold: true, x: z.x, y: z.y, text: `+${z.bounty}`, ttl: 0.7, life: 0.7 });
+        } else {
+            state.effects.push({ kind: "points", x: z.x, y: z.y, text: "+1", ttl: 0.7, life: 0.7 });
+        }
         state.effects.push({ kind: "splat", x: z.x, y: z.y, r: z.radius, ttl: 0.5, life: 0.5 });
         if (z.type === "king") state.events.push({ type: "king-down" });
     }
@@ -647,7 +714,7 @@
     }
 
     function fireTower(state, tower, target) {
-        const s = stats(tower.type, tower.level);
+        const s = statsOf(state, tower);
         const cx = tower.x + 0.5;
         const cy = tower.y + 0.5;
         tower.angle = Math.atan2(target.y - cy, target.x - cx);
@@ -731,7 +798,7 @@
     }
 
     function runTrap(state, trap, dt) {
-        const s = stats(trap.type, trap.level);
+        const s = statsOf(state, trap);
         const here = live(state).filter((z) => onTile(z, trap));
         if (trap.type === "mine") {
             trap.cooldown -= dt;
@@ -755,8 +822,9 @@
         state.time += dt;
 
         // The next wave rolls in a short break after the last one finished
-        // arriving, whether or not you've cleared it.
-        if (state.time >= state.nextWaveAt) {
+        // arriving, whether or not you've cleared it. In Siege the player
+        // sends each wave.
+        if (state.mode !== "siege" && state.time >= state.nextWaveAt) {
             state.wave += 1;
             const spawns = waveSpawns(state.map, state.wave);
             spawns.forEach((s) => state.queue.push({ ...s, at: s.at + state.time }));
@@ -792,7 +860,7 @@
             }
             d.cooldown -= dt;
             if (d.cooldown > 0) continue;
-            const s = stats(d.type, d.level);
+            const s = statsOf(state, d);
             const target = pickTarget(state, d.x + 0.5, d.y + 0.5, s.range, DEFENSES[d.type].targets);
             if (!target) {
                 d.cooldown = 0;
@@ -831,7 +899,225 @@
         if (state.hp <= 0) {
             state.phase = "over";
             state.events.push({ type: "end", kills: state.kills, wave: state.wave });
+        } else if (state.mode === "siege") {
+            settleWaves(state);
         }
+    }
+
+    // ---------- Siege ----------
+    // How much tougher than wave 1 a Siege wave's zombies are. Past the
+    // last wave the horde keeps going, and grows faster.
+    function siegeHp(wave) {
+        const n = wave - 1;
+        let f = 1 + SIEGE.growth[0] * n + SIEGE.growth[1] * n * n;
+        if (wave > SIEGE.waves) f *= Math.pow(SIEGE.endless, wave - SIEGE.waves);
+        return f;
+    }
+
+    // Most waves are a mix. In every ten, the 4th is a rush of Runners, the
+    // 7th a wall of Brutes, and the 10th ends with a Zombie King.
+    function siegeWaveKind(wave) {
+        if (wave % 10 === 0) return "king";
+        if (wave >= 4 && wave % 10 === 4) return "rush";
+        if (wave >= 7 && wave % 10 === 7) return "brutes";
+        return "mixed";
+    }
+
+    function siegeSpawn(type, at, wave, tough, bountyMul) {
+        return { type, at, wave, hp: Math.round(ZOMBIES[type].hp * tough), bounty: Math.round(SIEGE.bounty[type] * bountyMul) };
+    }
+
+    // A Siege wave, the same every time for its map, number and difficulty.
+    function siegeWaveSpawns(map, wave, difficulty = "normal") {
+        const rng = mulberry32(hashString(`${map.seed}:siege:${wave}`));
+        const tough = (SIEGE.difficulties[difficulty] || SIEGE.difficulties.normal).toughness * siegeHp(wave);
+        const bountyMul = 1 + 0.05 * (wave - 1);
+        const kind = siegeWaveKind(wave);
+        let count = 6 + Math.floor(wave * 1.4);
+        let gap = Math.max(0.4, 1.0 - wave * 0.018);
+        if (kind === "rush") {
+            count = Math.round(count * 1.2);
+            gap *= 0.7;
+        }
+        if (kind === "brutes") count = Math.round(count * 0.45);
+        const runnerOdds = wave >= 3 ? 0.22 : 0;
+        const bruteOdds = wave >= 5 ? Math.min(0.25, 0.08 + wave * 0.006) : 0;
+        const list = [];
+        let t = 0;
+        for (let i = 0; i < count; i++) {
+            const r = rng();
+            let type = "walker";
+            if (kind === "rush") type = "runner";
+            else if (kind === "brutes") type = r < 0.6 ? "brute" : "walker";
+            else if (r < bruteOdds) type = "brute";
+            else if (r < bruteOdds + runnerOdds) type = "runner";
+            list.push(siegeSpawn(type, t, wave, tough, bountyMul));
+            t += type === "runner" ? gap * 0.55 : type === "brute" ? gap * 1.6 : gap;
+        }
+        if (kind === "king") list.push(siegeSpawn("king", t + 1.5, wave, tough, bountyMul));
+        return list;
+    }
+
+    // Paid when the field is clear of a wave.
+    function siegeWaveBonus(wave) {
+        return 20 + wave * 4;
+    }
+
+    // Paid for sending a wave while the last one is still on the road.
+    function earlyBonus(wave) {
+        return 5 + wave;
+    }
+
+    function createSiege({ id, difficulty = "normal" } = {}) {
+        const diff = SIEGE.difficulties[difficulty] ? difficulty : "normal";
+        const state = createGame(siegeMap(id != null ? id : Math.floor(Math.random() * 1e9)));
+        // The clock runs from the start, so build effects play out before wave 1.
+        state.phase = "running";
+        state.mode = "siege";
+        state.difficulty = diff;
+        state.stock = {};
+        state.hp = SIEGE.difficulties[diff].hp;
+        state.maxHp = state.hp;
+        state.gold = SIEGE.difficulties[diff].gold;
+        state.earned = 0;
+        state.waveActive = false;
+        state.paidWave = 0;
+        state.endless = false;
+        return state;
+    }
+
+    function upgradeCost(d) {
+        return d.level < SIEGE.maxLevel ? Math.round(SIEGE.cost[d.type] * SIEGE.upgrade[d.level - 1]) : null;
+    }
+
+    // Everything spent on a defense comes back if it's sold before it has
+    // seen a wave; after that, SIEGE.sellBack of it.
+    function sellValue(state, d) {
+        return d.refundable ? d.spent : Math.floor(d.spent * SIEGE.sellBack);
+    }
+
+    function siegeProblem(state) {
+        if (state.mode !== "siege") return "That's for the full game.";
+        if (state.phase === "over") return "The castle has fallen.";
+        return null;
+    }
+
+    function upgrade(state, id) {
+        const problem = siegeProblem(state);
+        if (problem) return { ok: false, reason: problem };
+        const d = findDefense(state, id);
+        if (!d) return { ok: false, reason: "Nothing there." };
+        const cost = upgradeCost(d);
+        if (cost == null) return { ok: false, reason: `That ${DEFENSES[d.type].name} is at its top level.` };
+        if (state.gold < cost) return { ok: false, reason: `Not enough gold — the upgrade costs ${cost}.` };
+        state.gold -= cost;
+        d.spent += cost;
+        d.level += 1;
+        if (state.waveActive) d.refundable = false;
+        state.effects.push({ kind: "levelup", x: d.x + 0.5, y: d.y + 0.5, text: `Level ${d.level}`, ttl: 1.2, life: 1.2 });
+        return { ok: true, defense: d, cost };
+    }
+
+    function sell(state, id) {
+        const problem = siegeProblem(state);
+        if (problem) return { ok: false, reason: problem };
+        const d = findDefense(state, id);
+        if (!d) return { ok: false, reason: "Nothing there." };
+        const value = sellValue(state, d);
+        state.gold += value;
+        state.defenses = state.defenses.filter((x) => x !== d);
+        return { ok: true, defense: d, value };
+    }
+
+    function nextWave(state) {
+        const problem = siegeProblem(state);
+        if (problem) return { ok: false, reason: problem };
+        if (state.phase === "won") return { ok: false, reason: "You've won. Play on to keep going." };
+        if (!state.defenses.length && state.wave === 0) return { ok: false, reason: "Build something first." };
+        if (state.queue.length) return { ok: false, reason: "This wave is still arriving." };
+        const early = state.waveActive ? earlyBonus(state.wave + 1) : 0;
+        state.gold += early;
+        state.earned += early;
+        state.wave += 1;
+        siegeWaveSpawns(state.map, state.wave, state.difficulty).forEach((sp) => state.queue.push({ ...sp, at: sp.at + state.time }));
+        state.waveActive = true;
+        state.defenses.forEach((d) => { d.refundable = false; });
+        state.events.push({ type: "wave", wave: state.wave, early });
+        return { ok: true, early };
+    }
+
+    // Once the road is clear, pay each finished wave's bonus, and after the
+    // last wave, the game is won.
+    function settleWaves(state) {
+        if (!state.waveActive || state.queue.length || state.zombies.length) return;
+        state.waveActive = false;
+        let bonus = 0;
+        while (state.paidWave < state.wave) {
+            state.paidWave += 1;
+            bonus += siegeWaveBonus(state.paidWave);
+        }
+        state.gold += bonus;
+        state.earned += bonus;
+        state.events.push({ type: "wave-clear", wave: state.wave, bonus });
+        if (state.wave >= SIEGE.waves && !state.endless) {
+            state.phase = "won";
+            state.events.push({ type: "victory", wave: state.wave, kills: state.kills });
+        }
+    }
+
+    function playOn(state) {
+        if (state.mode !== "siege" || state.phase !== "won") return { ok: false, reason: "Nothing to play on from." };
+        state.phase = "running";
+        state.endless = true;
+        return { ok: true };
+    }
+
+    // A Siege game between waves, to save and pick up later. Mid-wave
+    // there's nothing to save: a reload goes back to the last break.
+    function siegeSnapshot(state) {
+        if (state.mode !== "siege" || state.waveActive || state.queue.length || state.phase === "over") return null;
+        return {
+            v: 1,
+            id: state.map.id,
+            difficulty: state.difficulty,
+            gold: state.gold,
+            hp: state.hp,
+            wave: state.wave,
+            kills: state.kills,
+            leaked: state.leaked,
+            earned: state.earned,
+            paidWave: state.paidWave,
+            endless: state.endless,
+            won: state.phase === "won",
+            defenses: state.defenses.map((d) => ({ type: d.type, x: d.x, y: d.y, level: d.level, spent: d.spent, kills: d.kills, assists: d.assists, refundable: !!d.refundable }))
+        };
+    }
+
+    function restoreSiege(snap) {
+        if (!snap || snap.v !== 1 || snap.id == null) return null;
+        const state = createSiege({ id: snap.id, difficulty: snap.difficulty });
+        state.gold = Infinity;
+        for (const s of Array.isArray(snap.defenses) ? snap.defenses : []) {
+            const res = place(state, s.type, s.x, s.y);
+            if (!res.ok) return null;
+            const d = res.defense;
+            d.level = Math.min(SIEGE.maxLevel, Math.max(1, Math.floor(s.level) || 1));
+            d.spent = Number(s.spent) || SIEGE.cost[s.type];
+            d.kills = Number(s.kills) || 0;
+            d.assists = Number(s.assists) || 0;
+            d.refundable = !!s.refundable;
+        }
+        const n = (v, min = 0) => Math.max(min, Math.floor(Number(v)) || 0);
+        state.gold = n(snap.gold);
+        state.hp = Math.min(state.maxHp, n(snap.hp, 1));
+        state.wave = n(snap.wave);
+        state.kills = n(snap.kills);
+        state.leaked = n(snap.leaked);
+        state.earned = n(snap.earned);
+        state.paidWave = Math.min(state.wave, n(snap.paidWave));
+        state.endless = !!snap.endless;
+        if (snap.won && !state.endless) state.phase = "won";
+        return state;
     }
 
     // The official result of a layout on a date. The server replays this to
@@ -862,6 +1148,7 @@
     return {
         SIZE,
         RULES,
+        SIEGE,
         MAX_EACH,
         START_HP,
         WAVE_BREAK,
@@ -876,7 +1163,22 @@
         TRAP_TYPES,
         ZOMBIES,
         canPlace,
+        continueEndless: playOn,
         createGame,
+        createSiege,
+        earlyBonus,
+        nextWave,
+        restoreSiege,
+        sell,
+        sellValue,
+        siegeMap,
+        siegeSnapshot,
+        siegeWaveBonus,
+        siegeWaveKind,
+        siegeWaveSpawns,
+        statsOf,
+        upgrade,
+        upgradeCost,
         dailyMap,
         dayNumber,
         defenseAt,

@@ -12,6 +12,7 @@ const PAGES = [
     ['/blackjack/', /Blackjack/],
     ['/high-card-flush/', /High Card Flush/],
     ['/castle-defense/', /Castle Defense/],
+    ['/castle-defense/siege/', /Castle Defense/],
     ['/bitcoin-chat/', /Bitcoin Dashboard/],
     ['/portfolio/research/', /Research/],
     ['/fantasy/market/', /Implied Value/],
