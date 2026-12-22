@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - project index
+- `/` - project index: a landscape at the visitor's own hour whose landmarks open the projects. Drag the sun to change the time; `?sky=dawn|day|dusk|night` and `?snow=0|1` force a look
 - `/about/` - professional background and selected project context
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in

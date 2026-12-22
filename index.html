@@ -11,13 +11,13 @@
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill — Projects">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
-    <meta property="og:image:width" content="960">
-    <meta property="og:image:height" content="960">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill — Projects">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,6 +72,7 @@
             overflow: hidden;
             background: #cfe0e6;
             color: var(--hero-ink);
+            transition: color 0.3s ease;
         }
         .hero.dark { --hero-ink: #fbf5ea; }
         #sky {
@@ -86,8 +87,79 @@
             position: relative;
             width: 100%;
             padding-top: clamp(40px, 11vh, 120px);
-            padding-bottom: 46vh;
+            padding-bottom: 40vh;
         }
+
+        /* over the canvas: one link per landmark, and the sun's drag handle */
+        .landmark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            color: var(--ink);
+            text-decoration: none;
+        }
+        .landmark span {
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 3px 11px;
+            border-radius: 999px;
+            background: rgba(255, 252, 246, 0.88);
+            font-size: 0.76rem;
+            font-weight: 700;
+            line-height: 1.5;
+            white-space: nowrap;
+            transition: background 0.2s ease, color 0.2s ease, transform 0.25s cubic-bezier(0.2, 1, 0.3, 1);
+        }
+        .landmark:hover span, .landmark:focus-visible span { background: var(--ink); color: var(--bg); transform: translateX(-50%) scale(1.1); }
+        .landmark:focus-visible { outline: none; }
+        .landmark:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+
+        #sun {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            border-radius: 50%;
+            cursor: grab;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #sun:hover, #sun:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
+        #sun:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+        .hero.dragging, .hero.dragging #sun { cursor: grabbing; }
+        #sun .hint {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.74rem;
+            font-weight: 700;
+            white-space: nowrap;
+            transition: opacity 0.3s ease;
+        }
+        #sun.low .hint { top: auto; bottom: 100%; }
+        .hero.sun-used #sun .hint { opacity: 0; }
+        #sky-now {
+            position: absolute;
+            top: 14px;
+            right: 20px;
+            z-index: 3;
+            min-height: 36px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 999px;
+            background: rgba(255, 252, 246, 0.88);
+            color: var(--ink);
+            font: 600 0.8rem var(--sans);
+            cursor: pointer;
+        }
+        #sky-now[hidden] { display: none; }
+        #sky-now b { margin-right: 6px; font-variant-numeric: tabular-nums; }
+        #sky-now:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
         h1.name {
             margin: 0 0 0 -0.03em;
@@ -141,7 +213,7 @@
         @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
         .live-stats { margin-top: 26px; }
-        .hero .live-stats:not(.is-ready) { display: none; }
+        .hero .live-stats:not(.is-ready) { visibility: hidden; }
         .hero .live-stats .live, .hero .live-stats .stat span { color: inherit; }
         .hero .live-stats .live::before { background: currentColor; }
 
@@ -298,6 +370,9 @@
         .subs a:hover, .subs a:focus-visible { border-color: var(--ac); color: var(--ac); outline: none; }
         .subs a:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 
+        .tile .fact { margin-top: 10px; font-weight: 600; color: var(--ink); }
+        .tile .fact b { color: var(--ac); font-variant-numeric: tabular-nums; }
+
         .tile[data-m="stock"] { --ac: var(--sky); }
         .tile[data-m="btc"] { --ac: var(--clay); }
         .tile[data-m="fantasy"] { --ac: var(--plum); }
@@ -334,6 +409,10 @@
         .social a svg { display: block; width: 16px; height: 16px; fill: currentColor; }
         .social a:hover, .social a:focus-visible { border-color: var(--sage); color: var(--sage); transform: translateY(-2px); outline: none; }
 
+        @media (max-width: 999px) {
+            /* outranks .wrap's own padding on phones */
+            .hero .hero-inner { padding-bottom: max(40vh, 390px); }
+        }
         @media (max-width: 980px) {
             .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
@@ -341,7 +420,8 @@
             .wrap { padding: 0 20px; }
             .tiles { grid-template-columns: 1fr; }
             .motif { aspect-ratio: 16 / 9; }
-            .hero-inner { padding-top: 36px; }
+            .hero-inner { padding-top: 50px; }
+            #sky-now { top: 8px; min-height: 32px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -374,6 +454,16 @@
                 <span class="stat"><b data-stat="page_views">0</b><span>page views</span></span>
             </div>
         </div>
+        <nav aria-label="Projects on the map">
+            <a class="landmark" data-l="stock" href="/portfolio/"><span>Portfolio</span></a>
+            <a class="landmark" data-l="casino" href="/casino/"><span>Casino</span></a>
+            <a class="landmark" data-l="stadium" href="/fantasy/market/"><span>Fantasy</span></a>
+            <a class="landmark" data-l="btc" href="/bitcoin-chat/"><span>Bitcoin</span></a>
+            <a class="landmark" data-l="castle" href="/castle-defense/"><span>Castle Defense</span></a>
+            <a class="landmark" data-l="gifts" href="/gifts/"><span>Gifts</span></a>
+        </nav>
+        <div id="sun" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720"><span class="hint" aria-hidden="true">Drag the sun</span></div>
+        <button id="sky-now" type="button" hidden><b></b>Back to now</button>
     </header>
 
     <div class="wrap">
@@ -384,43 +474,23 @@
                     <span>06</span>
                 </div>
                 <div class="tiles">
-                    <article class="tile" data-m="stock" style="--n:0">
+                    <article class="tile" data-m="castle" style="--n:0">
                         <canvas class="motif" aria-hidden="true"></canvas>
                         <div class="pad">
-                            <div class="ey"><span>Personal finance</span><b>01</b></div>
-                            <h3><a class="tile-link" href="/portfolio/">Portfolio</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Performance against the S&amp;P 500, dividends, tax lots and stock research.</p>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="btc" style="--n:1">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>BTC tooling</span><b>02</b></div>
-                            <h3><a class="tile-link" href="/bitcoin-chat/">Bitcoin Dashboard</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Live price, fees, mempool and blocks, with supply charted against US M2.</p>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="fantasy" style="--n:2">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>NFL fantasy</span><b>03</b></div>
-                            <h3><a class="tile-link" href="/fantasy/market/">Fantasy Football</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>What betting markets think a player is worth, a draft board and a league hub.</p>
+                            <div class="ey"><span id="castle-day">Browser game</span><b>01</b></div>
+                            <h3><a class="tile-link" href="/castle-defense/">Castle Defense</a><span class="arrow" aria-hidden="true">→</span></h3>
+                            <p>A daily tower defense puzzle with one map for everyone, and Siege, a full game of 30 waves.</p>
                             <div class="subs">
-                                <a href="/fantasy/market/">Implied Value</a>
-                                <a href="/fantasy/rankings/">My Rankings</a>
-                                <a href="/fantasy/">League Hub</a>
-                                <a href="/fantasy/draft-order/">Draft Order</a>
+                                <a href="/castle-defense/">Daily puzzle</a>
+                                <a href="/castle-defense/siege/">Siege</a>
                             </div>
                         </div>
                     </article>
 
-                    <article class="tile" data-m="casino" style="--n:0">
+                    <article class="tile" data-m="casino" style="--n:1">
                         <canvas class="motif" aria-hidden="true"></canvas>
                         <div class="pad">
-                            <div class="ey"><span>Table games</span><b>04</b></div>
+                            <div class="ey"><span>Table games</span><b>02</b></div>
                             <h3><a class="tile-link" href="/casino/">Casino</a><span class="arrow" aria-hidden="true">→</span></h3>
                             <p>Hold'em, craps, blackjack and High Card Flush on Vegas rules.</p>
                             <div class="subs">
@@ -433,21 +503,49 @@
                         </div>
                     </article>
 
-                    <article class="tile" data-m="gifts" style="--n:1">
+                    <article class="tile" data-m="fantasy" style="--n:2">
                         <canvas class="motif" aria-hidden="true"></canvas>
                         <div class="pad">
-                            <div class="ey"><span>Gift ideas</span><b>05</b></div>
-                            <h3><a class="tile-link" href="/gifts/">Gift Board</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Gift ideas filed by person, and a wishlist friends can browse.</p>
+                            <div class="ey"><span>NFL fantasy</span><b>03</b></div>
+                            <h3><a class="tile-link" href="/fantasy/market/">Fantasy Football</a><span class="arrow" aria-hidden="true">→</span></h3>
+                            <p>What betting markets think a player is worth, a draft board and a league hub.</p>
+                            <p class="fact" id="riser" hidden></p>
+                            <div class="subs">
+                                <a href="/fantasy/market/">Implied Value</a>
+                                <a href="/fantasy/rankings/">My Rankings</a>
+                                <a href="/fantasy/">League Hub</a>
+                                <a href="/fantasy/draft-order/">Draft Order</a>
+                            </div>
                         </div>
                     </article>
 
-                    <article class="tile" data-m="castle" style="--n:2">
+                    <article class="tile" data-m="btc" style="--n:0">
                         <canvas class="motif" aria-hidden="true"></canvas>
                         <div class="pad">
-                            <div class="ey"><span>Browser game</span><b>06</b></div>
-                            <h3><a class="tile-link" href="/castle-defense/">Castle Defense</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>A daily tower defense puzzle with one map for everyone.</p>
+                            <div class="ey"><span>BTC tooling</span><b>04</b></div>
+                            <h3><a class="tile-link" href="/bitcoin-chat/">Bitcoin Dashboard</a><span class="arrow" aria-hidden="true">→</span></h3>
+                            <p>Price, fees, mempool and blocks, with supply charted against US M2. Sample data until you sign in.</p>
+                        </div>
+                    </article>
+
+                    <article class="tile" data-m="stock" style="--n:1">
+                        <canvas class="motif" aria-hidden="true"></canvas>
+                        <div class="pad">
+                            <div class="ey"><span>Personal finance</span><b>05</b></div>
+                            <h3><a class="tile-link" href="/portfolio/">Portfolio</a><span class="arrow" aria-hidden="true">→</span></h3>
+                            <p>Performance against the S&amp;P 500, dividends and tax lots. Sign in to track yours; research is open to everyone.</p>
+                            <div class="subs">
+                                <a href="/portfolio/research/">Stock Research</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="tile" data-m="gifts" style="--n:2">
+                        <canvas class="motif" aria-hidden="true"></canvas>
+                        <div class="pad">
+                            <div class="ey"><span>Gift ideas</span><b>06</b></div>
+                            <h3><a class="tile-link" href="/gifts/">Gift Board</a><span class="arrow" aria-hidden="true">→</span></h3>
+                            <p>Gift ideas filed by person, and a wishlist friends can browse. Sign in to start a board.</p>
                         </div>
                     </article>
                 </div>
@@ -492,9 +590,11 @@
 
             /* ---------- hero: landscape ---------- */
             const hero = document.querySelector('.hero');
+            const heroText = document.querySelector('.hero-inner');
             const sky = document.getElementById('sky');
             const sc = sky.getContext('2d');
-            let SW = 0, SH = 0, S = 1, horizon = 0.57, dayTop = 0.2, heroVisible = true, stars = [], clouds = [];
+            const params = new URLSearchParams(location.search);
+            let SW = 0, SH = 0, S = 1, narrow = false, horizon = 0.57, heroVisible = true, stars = [], clouds = [], flakes = [];
             const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
             const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
             const rgba = (v, a = 1) => `rgba(${Math.round(v[0])},${Math.round(v[1])},${Math.round(v[2])},${a})`;
@@ -503,17 +603,21 @@
             const BG = hx('#faf6f0');
             // dawn, day, dusk, night
             const SKIES = [
-                { top: '#9fb0cc', mid: '#e9c9c0', bot: '#f8dcbc', far: '#c7b0b8', near: '#46524e', sun: '#fff3df', elev: 0.2, glow: 0.75, moon: 0, star: 0, cloud: '#fff4ea', ca: 0.7 },
-                { top: '#8fb7d6', mid: '#cfe0e6', bot: '#f6efdf', far: '#b3c6c1', near: '#476545', sun: '#fffbea', elev: 1, glow: 0.5, moon: 0, star: 0, cloud: '#ffffff', ca: 0.8 },
-                { top: '#4f5b8c', mid: '#c9788a', bot: '#f6b07c', far: '#a97b86', near: '#262a38', sun: '#ffdcae', elev: 0.2, glow: 0.95, moon: 0, star: 0.15, cloud: '#ffc9a6', ca: 0.6 },
-                { top: '#0f1428', mid: '#1f2848', bot: '#3c4870', far: '#2a3352', near: '#0b0f1a', sun: '#ffdcae', elev: -1.6, glow: 0, moon: 1, star: 1, cloud: '#8f9bc4', ca: 0.14 },
+                { top: '#9fb0cc', mid: '#e9c9c0', bot: '#f8dcbc', far: '#c7b0b8', near: '#46524e', sun: '#fff3df', glow: 0.75, night: 0.35, star: 0, cloud: '#fff4ea', ca: 0.7 },
+                { top: '#8fb7d6', mid: '#cfe0e6', bot: '#f6efdf', far: '#b3c6c1', near: '#476545', sun: '#fffbea', glow: 0.5, night: 0, star: 0, cloud: '#ffffff', ca: 0.8 },
+                { top: '#4f5b8c', mid: '#c9788a', bot: '#f6b07c', far: '#a97b86', near: '#262a38', sun: '#ffdcae', glow: 0.95, night: 0.55, star: 0.15, cloud: '#ffc9a6', ca: 0.6 },
+                { top: '#0f1428', mid: '#1f2848', bot: '#3c4870', far: '#2a3352', near: '#0b0f1a', sun: '#ffdcae', glow: 0, night: 1, star: 1, cloud: '#8f9bc4', ca: 0.14 },
             ].map((k) => ({ ...k, top: hx(k.top), mid: hx(k.mid), bot: hx(k.bot), far: hx(k.far), near: hx(k.near), sun: hx(k.sun), cloud: hx(k.cloud) }));
-            // local hour -> position in the cycle (0 dawn, 1 day, 2 dusk, 3 night)
+            // hour -> position in the cycle (0 dawn, 1 day, 2 dusk, 3 night)
             const HOURS = [[0, 3], [4.75, 3], [6.5, 4], [8.5, 5], [16.5, 5], [19, 6], [21, 7], [24, 7]];
-            const forced = ['dawn', 'day', 'dusk', 'night'].indexOf(new URLSearchParams(location.search).get('sky'));
-            function skyPhase() {
-                if (forced >= 0) return forced;
-                const d = new Date(), h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+            // the visitor's own clock, until they drag the sun (or ?sky= picks an hour)
+            let pickedHour = { dawn: 6.5, day: 12, dusk: 19, night: 23.5 }[params.get('sky')] ?? null;
+            function hourNow() {
+                if (pickedHour !== null) return pickedHour;
+                const d = new Date();
+                return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+            }
+            function skyPhase(h) {
                 for (let i = 1; i < HOURS.length; i++) {
                     if (h <= HOURS[i][0]) {
                         const [h0, p0] = HOURS[i - 1], [hb, pb] = HOURS[i];
@@ -522,39 +626,312 @@
                 }
                 return 3;
             }
+
+            /* The sun and moon ride opposite ends of one wheel whose hub sits on
+               the horizon, so dragging one below the hills brings the other up. */
+            const RISE = 5.75, SET = 19.5, NIGHT = 24 - (SET - RISE);
+            const wheel = { cx: 0, cy: 0, rx: 1, ry: 1, r: 27 };
+            const angleOf = (h) => (h >= RISE && h <= SET
+                ? -Math.PI / 2 + ((h - RISE) / (SET - RISE)) * Math.PI
+                : Math.PI / 2 + (((h - SET + 24) % 24) / NIGHT) * Math.PI);
+            function hourOf(angle) {
+                const a = ((angle + Math.PI / 2) % TAU + TAU) % TAU;
+                return a <= Math.PI ? RISE + (a / Math.PI) * (SET - RISE) : (SET + ((a - Math.PI) / Math.PI) * NIGHT) % 24;
+            }
+            const onWheel = (a) => [wheel.cx + Math.sin(a) * wheel.rx, wheel.cy - Math.cos(a) * wheel.ry];
+
             const LAYERS = 5;
             const ridge = (i, wx) => SH * (horizon + ((0.91 - horizon) / 4) * i)
                 + (48 - i * 5) * S * (Math.sin((wx / S) * 0.004 * (1 + i * 0.25) + i * 2.1) * 0.6
                     + Math.sin((wx / S) * 0.011 * (1 + i * 0.2) + i * 5.3) * 0.3
                     + Math.sin((wx / S) * 0.023 + i) * 0.1);
 
+            const text = { top: 0, bottom: 0, right: 0 };
             function sizeScene() {
                 const r = hero.getBoundingClientRect();
                 SW = r.width; SH = r.height;
                 sky.width = Math.round(SW * DPR);
                 sky.height = Math.round(SH * DPR);
                 sc.setTransform(DPR, 0, 0, DPR, 0, 0);
-                const narrow = SW < 760;
+                narrow = SW < 1000;
                 S = clamp(Math.min(SW / 680, SH / 430), 0.8, 2);
-                horizon = narrow ? 0.7 : 0.57;
-                dayTop = narrow ? 0.56 : 0.2;
+                const pad = getComputedStyle(heroText);
+                text.top = parseFloat(pad.paddingTop);
+                text.bottom = heroText.offsetTop + heroText.offsetHeight - parseFloat(pad.paddingBottom);
+                const lede = document.querySelector('.lede');
+                text.right = lede.getBoundingClientRect().right - r.left;
+                // on a narrow screen the hills start far enough down to leave the sun a sky
+                horizon = narrow ? clamp((text.bottom + 130) / SH, 0.6, 0.74) : 0.57;
+
+                // the wheel keeps clear of the words: beside them, or below on a narrow screen
+                wheel.r = 27 * S * (narrow ? 0.85 : 1);
+                wheel.cy = SH * (horizon - 0.02);
+                if (narrow) {
+                    wheel.cx = SW / 2;
+                    wheel.rx = SW * 0.38;
+                    wheel.ry = Math.max(44, wheel.cy - text.bottom - wheel.r * 1.2);
+                } else {
+                    wheel.rx = Math.min(SW * 0.19, (SW - text.right) / 2 - wheel.r * 1.3);
+                    wheel.cx = Math.max(SW * 0.77, text.right + wheel.rx + wheel.r * 1.3);
+                    wheel.cx = Math.min(wheel.cx, SW - wheel.rx - wheel.r * 1.2);
+                    wheel.ry = SH * (horizon - 0.18);
+                }
+
                 stars = Array.from({ length: Math.round(clamp((SW * SH) / 4200, 60, 260)) }, (_, i) => ({
                     x: h1(i + 1) * SW, y: h1(i + 50) * SH * (horizon + 0.03), r: 0.5 + h1(i + 99) * 1.2, p: h1(i + 7) * TAU,
                 }));
                 clouds = Array.from({ length: narrow ? 3 : 5 }, (_, i) => ({
                     x: h1(i + 3) * (SW + 400), y: SH * lerp(narrow ? 0.44 : 0.08, horizon - 0.12, h1(i + 11)), s: (0.7 + h1(i + 21) * 0.9) * S, v: 4 + h1(i + 31) * 6,
                 }));
+                flakes = Array.from({ length: snowing ? Math.round(clamp(SW / 11, 40, 130)) : 0 }, (_, i) => ({
+                    x: h1(i + 5) * SW, y: h1(i + 60) * SH, r: 0.8 + h1(i + 91) * 1.7, v: 16 + h1(i + 17) * 26, p: h1(i + 41) * TAU,
+                }));
+                placeLandmarks();
             }
 
+            // winter on the visitor's calendar; ?snow=1 and ?snow=0 force it
+            const month = new Date().getMonth();
+            const snowing = params.has('snow') ? params.get('snow') !== '0' : month === 11 || month < 2;
+
+            /* ---------- hero: words stay readable at every hour ---------- */
+            const lumOf = (v) => {
+                const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+            const INKS = [
+                { dark: false, ink: hx('#23201c'), veil: hx('#fffaf0') },
+                { dark: true, ink: hx('#fbf5ea'), veil: hx('#14172c') },
+            ];
+            let inkKey = '', ink = { ...INKS[0], alpha: 0 };
+            // Light ink from dusk to first light, dark by day, and behind the words
+            // whatever veil it takes to clear 4.5:1 with some to spare.
+            function pickInk(phase, night, top, mid, bot, cloudC, ca) {
+                const key = `${phase.toFixed(2)}|${SW}|${SH}`;
+                if (key === inkKey) return;
+                inkKey = key;
+                const samples = [];
+                for (let k = 0; k <= 4; k++) {
+                    const p = clamp(lerp(text.top, text.bottom, k / 4) / (SH * (horizon + 0.22)));
+                    const at = p < 0.6 ? mix(top, mid, p / 0.6) : mix(mid, bot, (p - 0.6) / 0.4);
+                    samples.push(at, mix(at, cloudC, ca * 0.5));
+                }
+                const worst = (o, alpha) => Math.min(...samples.map((v) => contrast(mix(v, o.veil, alpha), o.ink)));
+                const best = INKS[night > 0.45 ? 1 : 0];
+                let alpha = 0;
+                while (alpha < 0.7 && worst(best, alpha) < 6) alpha += 0.03;
+                ink = { ...best, alpha };
+                hero.classList.toggle('dark', ink.dark);
+            }
+            function drawVeil(c) {
+                if (!ink.alpha) return;
+                const edge = narrow ? text.bottom : text.right, end = edge + (narrow ? 130 : 420);
+                const g = narrow ? c.createLinearGradient(0, 0, 0, end) : c.createLinearGradient(0, 0, end, 0);
+                for (let k = 0; k <= 6; k++) g.addColorStop(lerp(edge / end, 1, k / 6), rgba(ink.veil, (ink.alpha * (1 - smooth(k / 6))).toFixed(3)));
+                c.fillStyle = g; c.fillRect(0, 0, SW, SH);
+            }
+
+            /* ---------- hero: landmarks, one per project ---------- */
+            // x is a share of the width, l the hill it stands on: [wide, narrow]
+            const SPOTS = {
+                castle: { x: [0.87, 0.8], l: [1, 1], w: 72, h: 62 },
+                stadium: { x: [0.6, 0.49], l: [2, 1], w: 84, h: 50 },
+                stock: { x: [0.12, 0.17], l: [3, 1], w: 62, h: 54 },
+                casino: { x: [0.37, 0.19], l: [2, 4], w: 72, h: 58 },
+                btc: { x: [0.75, 0.52], l: [2, 4], w: 44, h: 60 },
+                gifts: { x: [0.93, 0.83], l: [3, 4], w: 54, h: 42 },
+            };
+            const landmarks = [...document.querySelectorAll('.landmark')].map((el) => {
+                const m = { el, id: el.dataset.l, ...SPOTS[el.dataset.l], on: false, lit: 0, x0: 0, y0: 0, layer: 1, s: 1, moved: null };
+                const set = (on) => () => { m.on = on; if (reduced) { m.lit = on ? 1 : 0; drawScene(0); } };
+                el.addEventListener('pointerenter', set(true));
+                el.addEventListener('pointerleave', set(false));
+                el.addEventListener('focus', set(true));
+                el.addEventListener('blur', set(false));
+                return m;
+            });
+            function placeLandmarks() {
+                const k = narrow ? 1 : 0;
+                for (const m of landmarks) {
+                    m.layer = m.l[k];
+                    m.x0 = m.x[k] * SW;
+                    m.s = narrow ? clamp(SW / 400, 0.85, 1.5) : S * 0.82;
+                    const half = m.w * 0.4 * m.s;
+                    // stand on the lowest ground under the walls; the hill hides the rest
+                    m.y0 = Math.max(ridge(m.layer, m.x0 - half), ridge(m.layer, m.x0), ridge(m.layer, m.x0 + half)) + 3 * m.s;
+                    m.el.style.width = `${m.w * m.s}px`;
+                    m.el.style.height = `${m.h * m.s}px`;
+                    m.moved = null;
+                }
+            }
+            const nearLandmark = (layer, x, y, pad) => landmarks.some((m) =>
+                layer >= m.layer && Math.abs(x - m.x0) < (m.w / 2) * m.s + pad && y > m.y0 - m.h * m.s && y - pad * 2 < m.y0 + 34);
+
+            function box(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+            function shape(c, fill, ...p) {
+                c.beginPath();
+                for (let i = 0; i < p.length; i += 2) (i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[i], p[i + 1]));
+                c.closePath(); c.fillStyle = fill; c.fill();
+            }
+            function halo(c, x, y, r, rgb, a) {
+                const g = c.createRadialGradient(x, y, 0, x, y, r);
+                g.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+                c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            // Each draws around (0, 0), the middle of its base, y up being negative.
+            // col() paints a color in the current light; glow is how lit it is, 0-1.
+            const BUILDINGS = {
+                castle(c, t, col, glow, lamp) {
+                    if (glow > 0.05) halo(c, 0, -20, 58, '255,196,110', 0.3 * glow);
+                    const wall = col('#b8b0a1'), shade = col('#988f80'), roof = col('#a5503f');
+                    box(c, -13, -46, 26, 50, shade);
+                    for (let i = 0; i < 3; i++) box(c, -13 + i * 10, -50, 6, 5, shade);
+                    box(c, -28, -22, 56, 28, wall);
+                    for (let i = 0; i < 6; i++) box(c, -26 + i * 9.4, -26, 5.4, 5, wall);
+                    for (const x of [-34, 20]) {
+                        box(c, x, -34, 14, 40, wall);
+                        shape(c, roof, x - 3, -34, x + 7, -50, x + 17, -34);
+                    }
+                    c.fillStyle = col('#4a3a2a');
+                    c.beginPath(); c.arc(0, -9, 7, Math.PI, 0); c.lineTo(7, 6); c.lineTo(-7, 6); c.fill();
+                    for (const [x, y] of [[-29, -26], [25, -26], [-6, -39], [3, -39]]) box(c, x, y, 4, 7, lamp);
+                    c.strokeStyle = col('#4b4237'); c.lineWidth = 1.2;
+                    c.beginPath(); c.moveTo(0, -46); c.lineTo(0, -64); c.stroke();
+                    const f = Math.sin(t * 4) * 1.6;
+                    c.fillStyle = col('#c4553f');
+                    c.beginPath(); c.moveTo(0, -64); c.quadraticCurveTo(7, -64 + f, 14, -60 + f); c.lineTo(0, -56); c.fill();
+                },
+                casino(c, t, col, glow, lamp) {
+                    if (glow > 0.05) halo(c, 0, -26, 66, '255,120,140', 0.34 * glow);
+                    const wall = col('#8a3f4c'), gold = col('#dbb25c');
+                    box(c, -34, -26, 68, 32, wall);
+                    box(c, -17, -42, 34, 48, col('#743341'));
+                    box(c, -36, -28, 72, 3, gold);
+                    box(c, -19, -44, 38, 3, gold);
+                    for (let i = 0; i < 3; i++) { box(c, -30 + i * 5, -20, 3, 6, lamp); box(c, 17 + i * 5, -20, 3, 6, lamp); }
+                    // bulbs chase each other round the sign
+                    rr(c, -14, -37, 28, 13, 2); c.fillStyle = col('#3a1a22'); c.fill();
+                    c.fillStyle = glow > 0.3 ? '#ffe2a0' : gold;
+                    c.font = '800 6.4px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+                    c.fillText('CASINO', 0, -30.2);
+                    for (let i = 0; i < 14; i++) {
+                        const on = (i + Math.floor(t * 5)) % 3 === 0;
+                        const x = i < 7 ? -12 + i * 4 : 12 - (i - 7) * 4;
+                        dot(c, x, i < 7 ? -39 : -22, 1.1);
+                        c.fillStyle = on && glow > 0.1 ? '#fff3c4' : `rgba(255,214,120,${0.35 + 0.3 * glow})`; c.fill();
+                    }
+                    box(c, -7, -14, 14, 20, col('#3a1a22'));
+                    box(c, -5, -12, 10, 18, lamp);
+                    // a diamond turning on the roof
+                    const w = 6 * Math.abs(Math.cos(t * 1.2)) + 1;
+                    shape(c, glow > 0.3 ? '#ff8f9c' : col('#d9536a'), 0, -62, w, -53, 0, -44, -w, -53);
+                },
+                stadium(c, t, col, glow) {
+                    if (glow > 0.05) {
+                        for (const x of [-36, 36]) {
+                            const g = c.createLinearGradient(x, -44, x * 0.1, -8);
+                            g.addColorStop(0, `rgba(255,248,214,${0.6 * glow})`); g.addColorStop(1, 'rgba(255,248,214,0)');
+                            shape(c, g, x, -46, x * 0.72, -8, -x * 0.5, -8);
+                        }
+                    }
+                    for (const x of [-36, 36]) {
+                        box(c, x - 1, -42, 2, 46, col('#6d7580'));
+                        rr(c, x - 7, -49, 14, 8, 1.5); c.fillStyle = col('#525a66'); c.fill();
+                        for (let i = 0; i < 6; i++) { dot(c, x - 4.5 + (i % 3) * 4.5, -47 + (i > 2 ? 4 : 0), 1.4); c.fillStyle = glow > 0.1 ? '#fffbe6' : col('#d8dde2'); c.fill(); }
+                    }
+                    c.fillStyle = col('#7d6d8d');
+                    c.beginPath(); c.moveTo(-40, -20); c.lineTo(-33, 6); c.lineTo(33, 6); c.lineTo(40, -20); c.fill();
+                    c.fillStyle = col('#97869f');
+                    c.beginPath(); c.ellipse(0, -20, 40, 10, 0, 0, TAU); c.fill();
+                    c.fillStyle = glow > 0.3 ? '#7fbf62' : col('#6f9f57');
+                    c.beginPath(); c.ellipse(0, -18.5, 28, 6, 0, 0, TAU); c.fill();
+                    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8;
+                    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 9, -23 + Math.abs(i) * 0.7); c.lineTo(i * 9.6, -14 - Math.abs(i) * 0.8); c.stroke(); }
+                    for (let i = -3; i <= 3; i++) box(c, i * 9 - 2.5, -8, 5, 9, col('#5d4f6b'));
+                },
+                btc(c, t, col, glow) {
+                    if (glow > 0.05) halo(c, 0, -44, 44, '255,176,84', 0.45 * glow);
+                    box(c, -2, -34, 4, 42, col('#7a5a3c'));
+                    shape(c, col('#9c744c'), -16, -22, 13, -22, 19, -17, 13, -12, -16, -12);
+                    c.save();
+                    c.translate(0, -44);
+                    c.scale(0.86 + 0.14 * Math.cos(t * 0.9), 1);
+                    dot(c, 0, 0, 14); c.fillStyle = glow > 0.3 ? '#f0a045' : col('#dd8f3c'); c.fill();
+                    c.strokeStyle = col('#a8642a'); c.lineWidth = 2; c.stroke();
+                    c.fillStyle = '#fff8ec';
+                    c.font = '800 16px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+                    c.fillText('B', 0.5, 1);
+                    for (const x of [-2.6, 1.4]) { c.fillRect(x, -8.6, 1.7, 3.4); c.fillRect(x, 5.4, 1.7, 3.4); }
+                    c.restore();
+                },
+                stock(c, t, col, glow) {
+                    if (glow > 0.05) halo(c, 0, -34, 50, '150,205,255', 0.32 * glow);
+                    for (const x of [-20, 17]) box(c, x, -20, 3, 28, col('#6d5a48'));
+                    rr(c, -30, -52, 60, 34, 3); c.fillStyle = col('#4a5a6c'); c.fill();
+                    rr(c, -27, -49, 54, 28, 2); c.fillStyle = glow > 0.3 ? '#eaf4ff' : col('#f3eee4'); c.fill();
+                    const y = (x) => -26 - (x + 24) * 0.3 - 3 * Math.sin(x * 0.28 + t * 0.7) - 1.6 * Math.sin(x * 0.7 + t);
+                    c.beginPath();
+                    for (let x = -24; x <= 22; x += 2) c.lineTo(x, y(x));
+                    c.strokeStyle = col('#3f7a5a'); c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke();
+                    dot(c, 22, y(22), 2.4); c.fillStyle = col('#3f7a5a'); c.fill();
+                },
+                gifts(c, t, col, glow) {
+                    if (glow > 0.05) halo(c, 0, -14, 46, '255,150,170', 0.34 * glow);
+                    box(c, 8, -16, 18, 22, col('#5f8a8a')); box(c, 15, -16, 4, 22, col('#f0e2c0'));
+                    box(c, 6.5, -19, 21, 5, col('#6d9b9b'));
+                    const hop = Math.max(0, Math.sin(t * 1.4)) ** 8 * 3;
+                    c.save(); c.translate(-7, -hop);
+                    box(c, -17, -24, 34, 32, col('#c0566d')); box(c, -3, -24, 6, 32, col('#f4dfae'));
+                    box(c, -19, -29, 38, 7, col('#d1677d')); box(c, -3, -29, 6, 7, col('#f4dfae'));
+                    c.strokeStyle = col('#f4dfae'); c.lineWidth = 2.6;
+                    c.beginPath(); c.ellipse(-6, -33, 6, 3.6, 0.5, 0, TAU); c.stroke();
+                    c.beginPath(); c.ellipse(6, -33, 6, 3.6, -0.5, 0, TAU); c.stroke();
+                    c.restore();
+                },
+            };
+
+            // a small horde shuffles along the castle's ridge; its archers see to it
+            function drawHorde(c, time, off, col) {
+                const castle = landmarks.find((m) => m.id === 'castle');
+                if (!castle) return;
+                const s = castle.s, from = narrow ? -20 : SW * 0.45, run = castle.x0 - (castle.w / 2) * s - from;
+                for (let j = 0; j < 7; j++) {
+                    const p = ((time * 9 * s) / run + j / 7 + h1(j + 4) * 0.08) % 1, dies = 0.74 + h1(j + 13) * 0.18;
+                    if (p > dies + 0.03) continue;
+                    const wx = from + p * run, x = wx - off, y = ridge(castle.layer, wx) + 1.5 * s;
+                    if (p > dies) {
+                        const q = (p - dies) / 0.03;
+                        dot(c, x, y - 5 * s, (3 + q * 6) * s); c.fillStyle = `rgba(225,235,205,${0.5 * (1 - q)})`; c.fill();
+                        continue;
+                    }
+                    if (p > dies - 0.025) {
+                        const q = (p - dies + 0.025) / 0.025, x1 = castle.x0 - off - 27 * s, y1 = castle.y0 - 46 * s;
+                        const ax = lerp(x1, x, q), ay = lerp(y1, y - 6 * s, q) - Math.sin(q * Math.PI) * 14 * s;
+                        c.strokeStyle = col('#5a4630'); c.lineWidth = 1.3 * s;
+                        c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 6 * s, ay - (1 - q * 2) * 2 * s); c.stroke();
+                    }
+                    const step = Math.sin(time * 5 + j * 2) * 1.6 * s, a = clamp(p * 10);
+                    c.globalAlpha = a;
+                    c.strokeStyle = col('#3f4a55'); c.lineWidth = 1.8 * s;
+                    c.beginPath(); c.moveTo(x - step, y); c.lineTo(x, y - 4 * s); c.lineTo(x + step, y); c.stroke();
+                    box(c, x - 2 * s, y - 9 * s, 4 * s, 5.5 * s, col('#5b6470'));
+                    c.strokeStyle = col('#7fa05c');
+                    c.beginPath(); c.moveTo(x, y - 7.6 * s); c.lineTo(x + 5.4 * s, y - 8 * s + step * 0.3); c.stroke();
+                    dot(c, x + 0.6 * s, y - 11 * s, 2.7 * s); c.fillStyle = col('#8fb068'); c.fill();
+                    c.globalAlpha = 1;
+                }
+            }
+
+            const lean = { x: 0, to: 0 };
             function drawScene(time) {
-                const c = sc, W = SW, H = SH;
-                const phase = skyPhase(), i0 = Math.floor(phase) % 4, f = phase - Math.floor(phase);
+                const c = sc, W = SW, H = SH, hour = hourNow();
+                const phase = skyPhase(hour), i0 = Math.floor(phase) % 4, f = phase - Math.floor(phase);
                 const a = SKIES[i0], b = SKIES[(i0 + 1) % 4];
                 const top = mix(a.top, b.top, f), mid = mix(a.mid, b.mid, f), bot = mix(a.bot, b.bot, f);
                 const far = mix(a.far, b.far, f), near = mix(a.near, b.near, f), sun = mix(a.sun, b.sun, f);
-                const glow = lerp(a.glow, b.glow, f), moon = lerp(a.moon, b.moon, f), star = lerp(a.star, b.star, f);
+                const glow = lerp(a.glow, b.glow, f), night = lerp(a.night, b.night, f), star = lerp(a.star, b.star, f);
                 const cloudC = mix(a.cloud, b.cloud, f), ca = lerp(a.ca, b.ca, f);
-                hero.classList.toggle('dark', (top[0] * 0.299 + top[1] * 0.587 + top[2] * 0.114) < 128);
+                pickInk(phase, night, top, mid, bot, cloudC, ca);
 
                 let g = c.createLinearGradient(0, 0, 0, H * (horizon + 0.22));
                 g.addColorStop(0, rgba(top)); g.addColorStop(0.6, rgba(mid)); g.addColorStop(1, rgba(bot));
@@ -566,21 +943,34 @@
                         dot(c, s.x, s.y, s.r); c.fill();
                     }
                 }
+                if (star > 0.5 && !reduced) {
+                    const k = Math.floor(time / 8), q = ((time / 8 - k) * 8) / 0.9;
+                    if (q < 1) {
+                        const x = W * (0.5 + h1(k + 2) * 0.45) - q * 170 * S, y = H * (0.05 + h1(k + 8) * 0.12) + q * 62 * S, fade = Math.sin(q * Math.PI);
+                        g = c.createLinearGradient(x, y, x + 62 * S, y - 23 * S);
+                        g.addColorStop(0, `rgba(255,252,240,${(0.9 * fade).toFixed(3)})`); g.addColorStop(1, 'rgba(255,252,240,0)');
+                        c.strokeStyle = g; c.lineWidth = 1.6 * S;
+                        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 62 * S, y - 23 * S); c.stroke();
+                    }
+                }
 
-                const sx = W * 0.72, sy = H * (horizon - lerp(a.elev, b.elev, f) * (horizon - dayTop));
+                const angle = angleOf(hour), [sx, sy] = onWheel(angle), [mx, my] = onWheel(angle + Math.PI), R = wheel.r;
                 if (glow > 0.01) {
                     g = c.createRadialGradient(sx, sy, 0, sx, sy, 230 * S);
                     g.addColorStop(0, rgba(sun, (0.7 * glow).toFixed(3))); g.addColorStop(1, rgba(sun, 0));
                     c.fillStyle = g; c.fillRect(0, 0, W, H);
                 }
-                c.fillStyle = rgba(sun); dot(c, sx, sy, 27 * S); c.fill();
-                if (moon > 0.01) {
-                    const mx = W * 0.78, my = H * dayTop;
+                c.fillStyle = rgba(sun); dot(c, sx, sy, R); c.fill();
+                if (Math.cos(angle) < 0.05) {
+                    const m = clamp((0.05 - Math.cos(angle)) * 5);
                     g = c.createRadialGradient(mx, my, 0, mx, my, 120 * S);
-                    g.addColorStop(0, `rgba(230,232,250,${(0.28 * moon).toFixed(3)})`); g.addColorStop(1, 'rgba(230,232,250,0)');
+                    g.addColorStop(0, `rgba(230,232,250,${(0.28 * m).toFixed(3)})`); g.addColorStop(1, 'rgba(230,232,250,0)');
                     c.fillStyle = g; c.fillRect(0, 0, W, H);
-                    c.fillStyle = `rgba(244,240,228,${moon.toFixed(3)})`; dot(c, mx, my, 19 * S); c.fill();
-                    c.fillStyle = rgba(top, moon.toFixed(3)); dot(c, mx + 8 * S, my - 5 * S, 16 * S); c.fill();
+                    // a crescent: the outer edge, then the inner one back
+                    c.fillStyle = `rgba(244,240,228,${m.toFixed(3)})`;
+                    c.save(); c.translate(mx, my); c.rotate(-0.55); c.scale(R * 0.8, R * 0.8);
+                    c.beginPath(); c.arc(0, 0, 1, 1.1, -1.1); c.arc(0.62, 0, 0.91, -1.76, 1.76, true);
+                    c.fill(); c.restore();
                 }
 
                 c.fillStyle = rgba(cloudC, (ca * 0.5).toFixed(3));
@@ -594,22 +984,46 @@
                     }
                     c.fill();
                 }
+                drawVeil(c);
 
+                const snowC = mix(hx('#ffffff'), near, 0.1 + night * 0.55);
                 for (let i = 0; i < LAYERS; i++) {
-                    const off = time * (1.5 + i * 3) * S, col = mix(far, near, i / (LAYERS - 1)), haze = mix(col, bot, 0.42 - i * 0.07);
+                    // nearer hills lean further with the cursor
+                    const off = lean.x * (4 + i * 7) * S, col = mix(far, near, i / (LAYERS - 1)), haze = mix(col, bot, 0.42 - i * 0.07);
+                    const paintIn = (hex) => rgba(mix(hx(hex), col, 0.12 + night * 0.62));
+                    if (landmarks.some((m) => m.id === 'castle' && m.layer === i)) drawHorde(c, time, off, paintIn);
+                    for (const m of landmarks) {
+                        if (m.layer !== i) continue;
+                        const lit = Math.max(night > 0.3 ? clamp((night - 0.3) * 2.2) : 0, m.lit);
+                        const px = m.x0 - off, bright = (hex) => rgba(mix(hx(hex), col, (0.12 + night * 0.62) * (1 - 0.6 * m.lit)));
+                        c.save();
+                        c.translate(px, m.y0); c.scale(m.s * (1 + 0.1 * m.lit), m.s * (1 + 0.1 * m.lit));
+                        BUILDINGS[m.id](c, time, bright, lit, lit > 0.1 ? rgba(mix(col, [255, 214, 130], 0.35 + 0.65 * lit)) : bright('#6b6257'));
+                        c.restore();
+                        const spot = `translate(${(px - (m.w * m.s) / 2).toFixed(1)}px, ${(m.y0 - m.h * m.s).toFixed(1)}px)`;
+                        if (spot !== m.moved) { m.moved = spot; m.el.style.transform = spot; }
+                    }
+
                     c.beginPath(); c.moveTo(0, H);
                     for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, ridge(i, x + off));
                     c.lineTo(W, H); c.closePath();
                     const y0 = H * (horizon - 0.07 + ((0.91 - horizon) / 4) * i);
                     g = c.createLinearGradient(0, y0, 0, y0 + 150 * S);
-                    g.addColorStop(0, rgba(col)); g.addColorStop(1, rgba(haze));
+                    if (snowing) g.addColorStop(0, rgba(mix(col, snowC, 0.6)));
+                    g.addColorStop(snowing ? 0.55 : 0, rgba(col)); g.addColorStop(1, rgba(haze));
                     c.fillStyle = g; c.fill();
+                    if (snowing) {
+                        c.beginPath();
+                        for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, ridge(i, x + off) + S);
+                        c.strokeStyle = rgba(snowC, 0.75); c.lineWidth = (1.5 + i * 0.5) * S; c.stroke();
+                    }
                     if (i < 2) continue;
                     const sp = (46 + (4 - i) * 14) * S, ts = (0.55 + (i - 2) * 0.35) * S;
-                    c.fillStyle = rgba(col);
                     for (let k = Math.floor(off / sp) - 1; k < (off + W) / sp + 1; k++) {
                         if (h1(k * 3.3 + i * 17) < 0.5) continue;
                         const wx = k * sp + h1(k + i * 9) * sp * 0.7, x = wx - off, y = ridge(i, wx) + 3, r = (8 + h1(k * 1.7 + i) * 6) * ts;
+                        if (nearLandmark(i, wx, y, r * 1.6)) continue;
+                        c.fillStyle = rgba(col);
                         c.fillRect(x - 1.2 * ts, y - r * 1.1, 2.4 * ts, r * 1.2);
                         c.beginPath();
                         c.arc(x - r * 0.7, y - r * 1.2, r * 0.8, 0, TAU);
@@ -618,16 +1032,74 @@
                         c.moveTo(x + r, y - r * 1.75);
                         c.arc(x, y - r * 1.75, r, 0, TAU);
                         c.fill();
+                        if (snowing) {
+                            c.fillStyle = rgba(snowC, 0.8);
+                            c.beginPath(); c.arc(x, y - r * 1.75, r, Math.PI * 1.08, Math.PI * 1.92); c.quadraticCurveTo(x, y - r * 2.1, x - r * 0.97, y - r * 2); c.fill();
+                        }
                     }
                 }
 
                 // the page itself is the nearest hill
-                const off = time * 17 * S;
+                const off = lean.x * 40 * S;
                 c.beginPath(); c.moveTo(0, H);
                 for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, H - 26 * S + 14 * S * Math.sin(((x + off) / S) * 0.0045 + 1.3) + 5 * S * Math.sin(((x + off) / S) * 0.013));
                 c.lineTo(W, H); c.closePath();
                 c.fillStyle = rgba(BG); c.fill();
+
+                for (const s of flakes) {
+                    dot(c, (s.x + Math.sin(time * 0.6 + s.p) * 16 + time * 5) % W, (s.y + time * s.v) % H, s.r);
+                    c.fillStyle = `rgba(255,255,255,${(0.75 - night * 0.3).toFixed(2)})`; c.fill();
+                }
+                placeHandle(hour, angle, sx, sy, mx, my);
             }
+
+            /* ---------- hero: drag the sun ---------- */
+            const handle = document.getElementById('sun');
+            const nowButton = document.getElementById('sky-now');
+            const clockText = (h) => new Date(2026, 0, 1, Math.floor(h), Math.floor((h % 1) * 60)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            let handleKey = '';
+            function placeHandle(hour, angle, sx, sy, mx, my) {
+                const up = Math.cos(angle) >= 0, x = up ? sx : mx, y = up ? sy : my, size = Math.max(56, wheel.r * 2.4);
+                const minutes = Math.floor(hour * 60), key = `${x.toFixed(1)}|${y.toFixed(1)}|${minutes}|${pickedHour === null}`;
+                if (key === handleKey) return;
+                handleKey = key;
+                handle.style.width = handle.style.height = `${size}px`;
+                handle.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
+                handle.classList.toggle('low', Math.abs(Math.cos(angle)) < 0.6);
+                handle.querySelector('.hint').textContent = up ? 'Drag the sun' : 'Drag the moon';
+                handle.setAttribute('aria-valuenow', minutes);
+                handle.setAttribute('aria-valuetext', clockText(hour));
+                nowButton.hidden = pickedHour === null;
+                nowButton.querySelector('b').textContent = clockText(hour);
+            }
+            function pickHour(h) {
+                pickedHour = h === null ? null : ((h % 24) + 24) % 24;
+                hero.classList.add('sun-used');
+                if (reduced) drawScene(0);
+            }
+            let drag = null;
+            handle.addEventListener('pointerdown', (e) => {
+                if (e.button) return;
+                // moving the sun or the moon: the moon is half a turn round
+                drag = Math.cos(angleOf(hourNow())) >= 0 ? 0 : Math.PI;
+                handle.setPointerCapture(e.pointerId);
+                hero.classList.add('dragging');
+            });
+            handle.addEventListener('pointermove', (e) => {
+                if (drag === null) return;
+                const r = hero.getBoundingClientRect();
+                pickHour(hourOf(Math.atan2((e.clientX - r.left - wheel.cx) / wheel.rx, (wheel.cy - (e.clientY - r.top)) / wheel.ry) - drag));
+            });
+            for (const type of ['pointerup', 'pointercancel']) handle.addEventListener(type, () => { drag = null; hero.classList.remove('dragging'); });
+            handle.addEventListener('keydown', (e) => {
+                const by = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }[e.key];
+                if (!by) return;
+                e.preventDefault();
+                pickHour(hourNow() + by);
+            });
+            nowButton.addEventListener('click', () => { pickHour(null); handle.focus({ preventScroll: true }); });
+            hero.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lean.to = clamp((e.clientX / SW) * 2 - 1, -1, 1); });
+            hero.addEventListener('pointerleave', () => { lean.to = 0; });
 
             /* ---------- project motifs ---------- */
             function rr(c, x, y, w, h, r) {
@@ -924,6 +1396,71 @@
                 return tile;
             });
 
+            /* ---------- cards with something real on them ---------- */
+            const tileOf = (id) => tiles.find((x) => x.el.dataset.m === id);
+            const load = (src) => new Promise((resolve, reject) => {
+                const el = document.createElement('script');
+                el.src = src; el.onload = resolve; el.onerror = reject;
+                document.head.append(el);
+            });
+
+            // Castle Defense plays today's real map, on the game's own engine.
+            // The generic drawing stays if the scripts don't arrive.
+            tileOf('castle').arrive = async () => {
+                const tile = tileOf('castle');
+                try {
+                    await load('/castle-defense/castleDefenseGame.js?v=13');
+                    await load('/castle-defense/castleDefenseDraw.js?v=1');
+                    const G = window.CastleDefenseGame, map = G.dailyMap(G.localDateString());
+                    const board = document.createElement('canvas'), view = window.CastleDefenseDraw.create(board);
+                    // three towers by the road: enough to fight, not a hint at a good run
+                    const defend = () => {
+                        const game = G.createGame(map), types = Object.keys(map.allotment).filter((k) => G.DEFENSES[k].kind === 'tower' && map.allotment[k]);
+                        for (let i = 0; i < 3; i++) {
+                            const type = types[i % types.length], [px, py] = map.path[Math.floor(map.path.length * (0.25 + i * 0.22))];
+                            const spot = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([x, y]) => [px + x, py + y]).find(([x, y]) => G.canPlace(game, type, x, y));
+                            if (spot) G.place(game, type, spot[0], spot[1]);
+                        }
+                        G.startRun(game);
+                        return game;
+                    };
+                    let game = defend(), last = tile.t, size = 0;
+                    view.setMap(map);
+                    tile.draw = (c, w, h, t, col) => {
+                        const side = Math.round(h * 0.88);
+                        if (side !== size) { size = side; view.resize(side); }
+                        for (let ahead = Math.min(t - last, 0.25); ahead > 0; ahead -= G.STEP) G.step(game, G.STEP);
+                        last = t;
+                        G.drainEvents(game);
+                        if (game.phase !== 'running') game = defend();
+                        view.scene(game, game.time);
+                        const x = w - side - (h - side) / 2, y = (h - side) / 2, mid = x / 2;
+                        c.save();
+                        rr(c, x, y, side, side, 12); c.clip();
+                        c.drawImage(board, x, y, side, side);
+                        c.restore();
+                        c.fillStyle = col(1); c.textAlign = 'center';
+                        c.font = '600 12px "Plus Jakarta Sans", sans-serif'; c.fillText('Day', mid, h / 2 - 18);
+                        c.font = `700 ${Math.min(34, x * 0.42)}px "Plus Jakarta Sans", sans-serif`; c.fillText(map.day, mid, h / 2 + 14);
+                    };
+                    document.getElementById('castle-day').textContent = `Today's map · day ${map.day}`;
+                    if (reduced) paint(tile);
+                } catch { /* keeps the generic drawing */ }
+            };
+
+            tileOf('fantasy').arrive = async () => {
+                try {
+                    const res = await fetch('/api/fantasy/season-fantasy-movers?days=7&limit=1');
+                    if (!res.ok) return;
+                    const { gainers, baseline_as_of: since } = await res.json();
+                    if (!gainers?.length || !since) return;
+                    const line = document.getElementById('riser'), gain = document.createElement('b');
+                    gain.textContent = `+${gainers[0].delta.toFixed(1)}`;
+                    line.append(`Biggest riser since ${new Date(since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${gainers[0].player.name} `, gain);
+                    line.hidden = false;
+                } catch { /* stays hidden */ }
+            };
+
             function paint(tile) {
                 if (!tile.w) return;
                 const c = tile.c;
@@ -952,6 +1489,7 @@
                     if (entry.target === hero) { heroVisible = entry.isIntersecting; continue; }
                     const tile = tiles.find((x) => x.el === entry.target);
                     tile.visible = entry.isIntersecting;
+                    if (entry.isIntersecting) { tile.arrive?.(); tile.arrive = null; }
                     if (entry.isIntersecting && !tile.el.classList.contains('in')) {
                         tile.el.classList.add('in');
                         setTimeout(() => tile.el.classList.add('settled'), 1100);
@@ -962,6 +1500,7 @@
             tiles.forEach((tile) => seen.observe(tile.el));
 
             /* ---------- one loop for everything ---------- */
+            let time = 0;
             sizeScene();
             drawScene(0);
             let resizeTimer;
@@ -973,15 +1512,21 @@
                     if (Math.abs(r.width - SW) > 1 || Math.abs(r.height - SH) > 120) { sizeScene(); drawScene(time); }
                 }, 150);
             });
+            // the web font changes how much room the words take
+            document.fonts?.ready.then(() => { sizeScene(); drawScene(time); });
 
-            let last = performance.now(), time = 0;
+            let last = performance.now();
             if (reduced) return;
 
             function frame(now) {
                 const ms = Math.min(now - last, 50);
                 last = now;
                 time += ms / 1000;
-                if (heroVisible) drawScene(time);
+                if (heroVisible) {
+                    lean.x += (lean.to - lean.x) * 0.05;
+                    for (const m of landmarks) m.lit += ((m.on ? 1 : 0) - m.lit) * 0.16;
+                    drawScene(time);
+                }
                 for (const tile of tiles) {
                     if (!tile.visible) continue;
                     tile.rate += ((tile.hover ? 2.4 : 1) - tile.rate) * 0.08;

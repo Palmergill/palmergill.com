@@ -131,7 +131,9 @@
             }));
         } catch (error) {
             if (passkeys.isCancelled(error)) return;
-            setStatus(error.message);
+            // Nobody asked for this request, so only a passkey the server turned
+            // down is worth a message; a browser that can't do it stays quiet.
+            if (error.status === 401) setStatus(error.message);
             focusUsername();
             // A passkey the server turned down: offer the list again so
             // another can be picked. Anything else (the options request
@@ -149,7 +151,7 @@
         } catch (error) {
             // The button took over; it restarts autofill when it finishes.
             if (request.signal.aborted) return;
-            if (!passkeys.isCancelled(error)) setStatus(error.message || "Unable to sign in with a passkey.");
+            if (error.status) setStatus(error.message || "Unable to sign in with a passkey.");
         }
         startPasskeyAutofill();
     }
@@ -165,7 +167,8 @@
             } catch (error) {
                 if (!passkeys.isCancelled(error)) {
                     window.pgAnalytics?.track?.("login_failed", { status: error.status, method: "passkey" });
-                    setStatus(error.message || "Unable to sign in with a passkey.");
+                    // Without a status it's the browser's own wording, not ours.
+                    setStatus((error.status && error.message) || "Unable to sign in with a passkey.");
                 }
                 // The click aborted the autofill request; put it back so the
                 // username field offers passkeys again.

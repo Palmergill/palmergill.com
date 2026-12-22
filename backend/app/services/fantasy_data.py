@@ -1409,7 +1409,12 @@ def _latest_season_prop_run(db: Session, season: int):
 
 
 def _season_prop_run_at_or_before(db: Session, season: int, cutoff):
-    """Newest complete market board at or before an exact UTC cutoff."""
+    """Newest market board at or before an exact UTC cutoff.
+
+    ``partial`` counts, for the reason given in ``_latest_season_prop_run``:
+    with one provider down for weeks, asking for ``success`` pinned the "7 day"
+    comparison to the last day every provider answered.
+    """
     with_players = (
         db.query(FantasySeasonPropSnapshot.run_id)
         .filter(FantasySeasonPropSnapshot.player_id.isnot(None))
@@ -1420,7 +1425,7 @@ def _season_prop_run_at_or_before(db: Session, season: int, cutoff):
         .filter(
             FantasyCollectionRun.job == "season_props",
             FantasyCollectionRun.season == season,
-            FantasyCollectionRun.status == "success",
+            FantasyCollectionRun.status.in_(("success", "partial")),
             FantasyCollectionRun.finished_at.isnot(None),
             FantasyCollectionRun.finished_at <= cutoff,
             FantasyCollectionRun.id.in_(with_players),
