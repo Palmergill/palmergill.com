@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - landing page: a one-minute looping film of coding at a desk and petting the dog (clicking her skips to that part), with objects on the shelves that open the projects; lamplight follows the visitor's clock, or `?sky=day|dusk|night`. The film is ray traced by `scripts/desk-art/room`
+- `/` - landing page: a one-minute looping film of coding at a desk and petting the dog (clicking her skips to that part), with objects on the shelves that open the projects. The room and film are ray traced by `scripts/desk-art/room` (`cards.js`, then `film.js`, `smooth.js`, `encode.swift`)
 - `/about/` - professional background, contact, live site stats and a card for every project
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in

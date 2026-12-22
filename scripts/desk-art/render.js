@@ -2,7 +2,7 @@
 const { chromium } = require('@playwright/test');
 const fs = require('fs'), path = require('path');
 const objects = require('./objects.js'), scene = fs.readFileSync(path.join(__dirname, 'scene.glsl'), 'utf8');
-const out = process.env.OUT || path.join(__dirname, '../../assets/desk'), SPP = Number(process.env.SPP || 700), SS = Number(process.env.SS || 2);
+const out = process.env.OUT || path.join(__dirname, 'objects'), SPP = Number(process.env.SPP || 700), SS = Number(process.env.SS || 2);
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });

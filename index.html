@@ -11,13 +11,13 @@
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=6">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=7">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=6">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=7">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,7 +57,7 @@
             height: max(440px, calc(100svh - var(--site-nav-height)));
             overflow: hidden;
             container-type: size;
-            background: #4f665c;
+            background: #20282b;
         }
         .room {
             --s: max(min(100cqw / 4.72, 100cqh / 2.82), 100cqw / 7, 100cqh / 4.866);
@@ -74,17 +74,17 @@
         .plate {
             --x: -3.5; --y: -0.866; --w: 7;
             aspect-ratio: 7 / 4.866;
-            background: url("/assets/desk/room-wide.webp") 0 0 / 100% 100%;
+            background: url("/assets/desk/evening-wide.webp?v=1") 0 0 / 100% 100%;
         }
         .film {
-            --x: -0.7204; --y: -0.8459; --w: 2.2857;
+            --x: -0.74; --y: -0.85; --w: 2.44;
             height: auto;
-            aspect-ratio: 896 / 928;
-            -webkit-mask: url("/assets/desk/film-mask.webp") 0 0 / 100% 100%;
-            mask: url("/assets/desk/film-mask.webp") 0 0 / 100% 100%;
+            aspect-ratio: 1366 / 1328;
+            -webkit-mask: url("/assets/desk/evening-mask.webp?v=1") 0 0 / 100% 100%;
+            mask: url("/assets/desk/evening-mask.webp?v=1") 0 0 / 100% 100%;
         }
-        .name { --x: -0.52; --y: 1.565; --w: 1.04; line-height: 0; }
-        .name img { width: 100%; height: auto; filter: drop-shadow(0.02em 0.1em 0.1em rgba(10, 20, 16, 0.4)); }
+        /* the brass letters and the things on the shelves are in the picture; these lie over them */
+        .name { --x: -0.52; --y: 1.565; --w: 1.04; font-size: calc(0.186 * var(--s)); font-weight: 700; line-height: 1.24; white-space: nowrap; color: transparent; user-select: none; }
 
         .thing {
             aspect-ratio: var(--r);
@@ -92,25 +92,31 @@
             text-decoration: none;
             outline: none;
         }
-        .thing i { display: block; height: 100%; transform-origin: 50% 100%; transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-        .thing img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; max-width: none; }
+        .thing i { /* a spotlight when pointed at */
+            position: absolute;
+            inset: -45%;
+            background: radial-gradient(closest-side, rgba(255, 205, 130, 0.62), rgba(255, 190, 110, 0.28) 55%, transparent);
+            mix-blend-mode: color-dodge;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
         .thing span {
             position: absolute;
-            z-index: 1; /* readable over the lamplight */
             left: 50%;
             top: calc(100% + var(--drop, 0.055) * var(--s));
             translate: -50% 0;
             padding: 2px 9px;
             border-radius: 99px;
-            background: rgba(20, 32, 27, 0.62);
+            background: rgba(12, 15, 18, 0.6);
             font-size: clamp(11px, calc(0.05 * var(--s)), 15px);
             font-weight: 650;
             line-height: 1.45;
             white-space: nowrap;
             transition: background 0.2s;
         }
-        .thing:hover i, .thing:focus-visible i { transform: translateY(-4%) rotate(-2.5deg) scale(1.07); }
-        .thing:hover span, .thing:focus-visible span { background: #17251f; }
+        .thing:hover i, .thing:focus-visible i { opacity: 1; }
+        .thing:hover span, .thing:focus-visible span { background: #0c0f12; }
         .thing:focus-visible span { box-shadow: 0 0 0 3px #ffd98a; }
         [data-t="castle"] { --x: -2.12; --drop: 0.028; --y: 1.295; --w: 0.34; --r: 143 / 153; }
         [data-t="btc"] { --x: -1.55; --y: 1.322; --w: 0.27; --r: 1; }
@@ -120,8 +126,8 @@
         [data-t="gifts"] { --x: 1.57; --y: 0.765; --w: 0.29; --r: 1; }
 
         #dog {
-            --x: 0.44; --y: -0.75; --w: 1.03;
-            aspect-ratio: 1.03 / 0.65;
+            --x: 0.50; --y: -0.70; --w: 1.08;
+            aspect-ratio: 1.08 / 0.64;
             border: 0;
             border-radius: 40% 50% 35% 40%;
             background: none;
@@ -140,17 +146,20 @@
             pointer-events: none;
         }
 
-        /* lamplight, by the visitor's clock */
-        .dim {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            opacity: var(--night, 0);
-            mix-blend-mode: multiply;
-            background:
-                radial-gradient(circle at calc(50cqw + (0.82 - var(--cx)) * var(--s)) calc(100cqh - 1.94 * var(--s)), #fff 0, #f3d3a4 calc(0.35 * var(--s)), rgba(150, 118, 96, 0.75) calc(1.1 * var(--s)), transparent calc(2.3 * var(--s))),
-                radial-gradient(ellipse calc(1.1 * var(--s)) calc(0.75 * var(--s)) at calc(50cqw - var(--cx) * var(--s)) calc(100cqh - 2.05 * var(--s)), #dfe6ff 0, #c9d3f5 45%, transparent),
-                #3b4566;
+        /* what the camera adds: darker corners, and grain that also keeps the dark wall from banding */
+        .lens, .lens::before { position: absolute; inset: 0; pointer-events: none; }
+        .lens { overflow: hidden; background: radial-gradient(ellipse 75% 80% at 52% 50%, transparent 45%, rgba(6, 8, 14, 0.5)); }
+        .lens::before {
+            content: "";
+            inset: -160px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+            opacity: 0.075;
+            animation: grain 0.9s steps(1) infinite;
+        }
+        .paused .lens::before { animation: none; }
+        @keyframes grain {
+            0% { transform: translate(0, 0); } 12% { transform: translate(-70px, 40px); } 25% { transform: translate(50px, -90px); } 37% { transform: translate(-30px, -60px); }
+            50% { transform: translate(90px, 70px); } 62% { transform: translate(-110px, -20px); } 75% { transform: translate(20px, 100px); } 87% { transform: translate(120px, -40px); }
         }
         .pause {
             position: absolute;
@@ -173,9 +182,9 @@
         /* phones and tall windows: the shelves move up over the desk */
         @container (max-aspect-ratio: 1) {
             .room { --s: max(min(100cqw / 1.94, 100cqh / 3.68), 100cqw / 4.44, 100cqh / 4.866); --cx: 0.52; }
-            .plate { --x: -1.7; --w: 4.44; aspect-ratio: 4.44 / 4.866; background-image: url("/assets/desk/room-tall.webp"); }
+            .plate { --x: -1.7; --w: 4.44; aspect-ratio: 4.44 / 4.866; background-image: url("/assets/desk/evening-tall.webp?v=1"); }
             .thing span { padding: 1px min(9px, 1.7cqw); font-size: clamp(10px, calc(0.058 * var(--s)), 15px); }
-            .name { --x: 0.05; --y: 2.52; --w: 0.94; }
+            .name { --x: 0.05; --y: 2.52; --w: 0.94; font-size: calc(0.168 * var(--s)); }
             [data-t="castle"] { --x: -0.12; --y: 2.108; --w: 0.33; }
             [data-t="stadium"] { --x: 0.345; --y: 2.135; --w: 0.37; }
             [data-t="casino"] { --x: 0.86; --y: 2.135; --w: 0.31; }
@@ -183,24 +192,24 @@
             [data-t="btc"] { --x: 0.40; --y: 1.58; --w: 0.26; }
             [data-t="gifts"] { --x: 0.88; --y: 1.58; --w: 0.27; }
         }
-        @media (prefers-reduced-motion: reduce) { .thing i { transition: none; } }
+        @media (prefers-reduced-motion: reduce) { .thing i { transition: none; } .lens::before { animation: none; } }
     </style>
 </head>
 <body>
     <main class="hero">
         <div class="room">
             <div class="plate"></div>
-            <video class="film" src="/assets/desk/coding.mp4?v=1" poster="/assets/desk/film-poster.webp" width="1344" height="1392" muted loop playsinline preload="none" aria-label="Palmer, seen from behind, writing code at a desk, then reaching down to pet the dog"></video>
-            <h1 class="name"><img src="/assets/desk/name.webp" width="1500" height="332" alt="Palmer Gill"></h1>
+            <video class="film" src="/assets/desk/evening.mp4?v=1" poster="/assets/desk/evening-poster.webp?v=1" width="1366" height="1328" muted loop playsinline preload="none" aria-label="Palmer, seen from behind, writing code at a lamplit desk, then reaching down to pet the dog"></video>
+            <h1 class="name">Palmer Gill</h1>
             <nav aria-label="Projects on the shelves">
-                <a class="thing" data-t="castle" href="/castle-defense/"><i><img src="/assets/desk/castle.webp" width="540" height="551" style="width:117.6%;height:auto" alt=""></i><span>Castle Defense</span></a>
-                <a class="thing" data-t="stadium" href="/fantasy/market/"><i><img src="/assets/desk/stadium.webp" width="680" height="461" style="width:121.7%;height:auto" alt=""></i><span>Fantasy</span></a>
-                <a class="thing" data-t="casino" href="/casino/"><i><img src="/assets/desk/casino.webp" width="640" height="533" style="width:137.9%;height:auto" alt=""></i><span>Casino</span></a>
-                <a class="thing" data-t="stock" href="/portfolio/"><i><img src="/assets/desk/stock.webp" width="760" height="602" style="width:117.6%;height:auto" alt=""></i><span>Portfolio</span></a>
-                <a class="thing" data-t="btc" href="/bitcoin-chat/"><i><img src="/assets/desk/btc.webp" width="420" height="420" style="width:120.5%;height:auto" alt=""></i><span>Bitcoin</span></a>
-                <a class="thing" data-t="gifts" href="/gifts/"><i><img src="/assets/desk/gifts.webp" width="600" height="600" style="width:147.4%;height:auto" alt=""></i><span>Gifts</span></a>
+                <a class="thing" data-t="castle" href="/castle-defense/"><i></i><span>Castle Defense</span></a>
+                <a class="thing" data-t="stadium" href="/fantasy/market/"><i></i><span>Fantasy</span></a>
+                <a class="thing" data-t="casino" href="/casino/"><i></i><span>Casino</span></a>
+                <a class="thing" data-t="stock" href="/portfolio/"><i></i><span>Portfolio</span></a>
+                <a class="thing" data-t="btc" href="/bitcoin-chat/"><i></i><span>Bitcoin</span></a>
+                <a class="thing" data-t="gifts" href="/gifts/"><i></i><span>Gifts</span></a>
             </nav>
-            <div class="dim"></div>
+            <div class="lens"></div>
             <button id="dog" type="button" aria-label="Pet the dog"></button>
         </div>
         <button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="stop" d="M2 1h3.5v12H2zM8.500 1H12v12H8.500z"/><path class="play" d="M3 1l9.500 6L3 13z"/></svg></button>
@@ -212,16 +221,7 @@
         (() => {
             const hero = document.querySelector('.hero'), film = document.querySelector('.film'), dog = document.getElementById('dog'), pause = document.querySelector('.pause');
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const REACH = 22.3, HAND_ON = 24, HAND_OFF = 34.4; // seconds into the film
-
-            // lamplight follows the visitor's clock (?sky=day|dusk|night picks a time)
-            const picked = { day: 12, dusk: 19, night: 23 }[new URLSearchParams(location.search).get('sky')];
-            const light = () => {
-                const now = new Date(), h = picked ?? now.getHours() + now.getMinutes() / 60, clamp = (v) => Math.max(0, Math.min(1, v));
-                hero.style.setProperty('--night', (h < 12 ? clamp((7.5 - h) / 2) : clamp((h - 17) / 4)).toFixed(2));
-            };
-            light();
-            setInterval(light, 60000);
+            const LOOK = 21.4, HAND_ON = 24, HAND_OFF = 36; // seconds into the film
 
             const play = () => film.play().catch(() => {});
             const sync = () => { hero.classList.toggle('paused', film.paused); pause.setAttribute('aria-label', film.paused ? 'Play the animation' : 'Pause the animation'); };
@@ -245,7 +245,7 @@
             dog.addEventListener('click', () => {
                 const t = film.currentTime;
                 if (t >= HAND_ON && t < HAND_OFF) hearts();
-                else if (t < REACH || t >= HAND_OFF) { film.currentTime = REACH; owed = true; } else owed = true;
+                else if (t < LOOK || t >= HAND_OFF) { film.currentTime = LOOK; owed = true; } else owed = true;
                 if (film.paused) play();
             });
             film.addEventListener('timeupdate', () => { if (owed && film.currentTime >= HAND_ON && film.currentTime < HAND_OFF) { owed = false; hearts(); } });
