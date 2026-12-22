@@ -84,7 +84,7 @@
         .js h1.name { animation: rise 0.9s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
         @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
-        /* over the canvas: one link per landmark, and the sun's drag handle */
+        /* over the canvas: one link per landmark */
         .landmark {
             position: absolute;
             top: 0;
@@ -111,123 +111,10 @@
         .landmark:focus-visible { outline: none; }
         .landmark:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
 
-        #sun {
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 1;
-            border-radius: 50%;
-            cursor: grab;
-            touch-action: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-        #sun:hover, #sun:focus-visible { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
-        #sun:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-        .hero.dragging, .hero.dragging #sun { cursor: grabbing; }
-        #sun .hint {
-            position: absolute;
-            top: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            margin: 5px 0;
-            padding: 2px 10px;
-            border-radius: 999px;
-            background: rgba(255, 252, 246, 0.88);
-            color: var(--ink);
-            font-size: 0.74rem;
-            font-weight: 700;
-            white-space: nowrap;
-            transition: opacity 0.3s ease;
-        }
-        #sun.low .hint { top: auto; bottom: 100%; }
-        .hero.sun-used #sun .hint { opacity: 0; }
-        #sky-now {
-            position: absolute;
-            top: 14px;
-            right: 20px;
-            z-index: 3;
-            min-height: 36px;
-            padding: 0 14px;
-            border: 0;
-            border-radius: 999px;
-            background: rgba(255, 252, 246, 0.88);
-            color: var(--ink);
-            font: 600 0.8rem var(--sans);
-            white-space: nowrap;
-            cursor: pointer;
-        }
-        #sky-now[hidden] { display: none; }
-        #sky-now b { margin-right: 6px; font-variant-numeric: tabular-nums; }
-        #sky-now:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-
-        /* the game on the castle's ridge: a way in, the score, and how it ended */
-        #defend, #horde-end button, #horde-end a {
-            border: 0;
-            border-radius: 999px;
-            font: 700 0.86rem var(--sans);
-            text-decoration: none;
-            white-space: nowrap;
-            cursor: pointer;
-            transition: background 0.2s ease, color 0.2s ease;
-        }
-        #defend {
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 2;
-            min-height: 36px;
-            padding: 0 15px;
-            background: #f6cf6b;
-            color: var(--ink);
-        }
-        #defend:hover, #horde-end button:hover { background: #ffdf8c; }
-        #defend:focus-visible, #horde-end :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-        .playing #defend, .over #defend { display: none; }
-        /* a stray tap mid-game must not leave the page or move the sun */
-        .playing { cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; }
-        .playing .landmark, .playing #sun { pointer-events: none; }
-        .playing #sun .hint, .over #sun .hint { opacity: 0; }
-        #horde-score {
-            position: relative;
-            margin-top: 6px;
-            text-align: center;
-            font-size: clamp(2.2rem, 5vw, 3.4rem);
-            font-weight: 700;
-            line-height: 1.1;
-            font-variant-numeric: tabular-nums;
-            pointer-events: none;
-        }
-        .hero:not(.playing) #horde-score { display: none; }
-        #horde-end {
-            position: absolute;
-            top: 30%;
-            left: 50%;
-            z-index: 4;
-            display: grid;
-            justify-items: center;
-            gap: 14px;
-            width: max-content;
-            max-width: calc(100% - 32px);
-            padding: 20px 26px;
-            transform: translateX(-50%);
-            border-radius: 20px;
-            background: rgba(255, 252, 246, 0.95);
-            color: var(--ink);
-            text-align: center;
-        }
-        .hero:not(.over) #horde-end { display: none; }
-        #horde-says { font-size: 1.1rem; font-weight: 700; }
-        #horde-end div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-        #horde-end button, #horde-end a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; }
-        #horde-end button { background: #f6cf6b; color: var(--ink); }
-        #horde-end a { background: var(--ink); color: var(--bg); }
-
         @media (max-width: 620px) {
             /* two rows of landmarks need this much */
             .hero { min-height: max(560px, calc(100svh - var(--site-nav-height))); }
             h1.name { padding-top: 48px; }
-            #sky-now { top: 8px; right: 50%; min-height: 32px; transform: translateX(50%); }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -245,7 +132,6 @@
     <main class="hero">
         <canvas id="sky" aria-hidden="true"></canvas>
         <h1 class="name">Palmer Gill</h1>
-        <p id="horde-score" aria-hidden="true">0</p>
         <nav aria-label="Projects on the map">
             <a class="landmark" data-l="stock" href="/portfolio/"><span>Portfolio</span></a>
             <a class="landmark" data-l="casino" href="/casino/"><span>Casino</span></a>
@@ -254,16 +140,6 @@
             <a class="landmark" data-l="castle" href="/castle-defense/"><span>Castle Defense</span></a>
             <a class="landmark" data-l="gifts" href="/gifts/"><span>Gifts</span></a>
         </nav>
-        <div id="sun" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720"><span class="hint" aria-hidden="true">Drag the sun</span></div>
-        <button id="sky-now" type="button" hidden><b></b>Back to now</button>
-        <button id="defend" type="button">Defend the castle</button>
-        <div id="horde-end">
-            <p id="horde-says" role="status"></p>
-            <div>
-                <button id="again" type="button">Play again</button>
-                <a href="/castle-defense/">Castle Defense</a>
-            </div>
-        </div>
     </main>
 
     <script src="/shared/site-nav.js?v=24"></script>
@@ -303,8 +179,8 @@
             ].map((k) => ({ ...k, top: hx(k.top), mid: hx(k.mid), bot: hx(k.bot), far: hx(k.far), near: hx(k.near), sun: hx(k.sun), cloud: hx(k.cloud) }));
             // hour -> position in the cycle (0 dawn, 1 day, 2 dusk, 3 night)
             const HOURS = [[0, 3], [4.75, 3], [6.5, 4], [8.5, 5], [16.5, 5], [19, 6], [21, 7], [24, 7]];
-            // the visitor's own clock, until they drag the sun (or ?sky= picks an hour)
-            let pickedHour = { dawn: 6.5, day: 12, dusk: 19, night: 23.5 }[params.get('sky')] ?? null;
+            // the visitor's own clock, unless ?sky= picks an hour
+            const pickedHour = { dawn: 6.5, day: 12, dusk: 19, night: 23.5 }[params.get('sky')] ?? null;
             function hourNow() {
                 if (pickedHour !== null) return pickedHour;
                 const d = new Date();
@@ -321,16 +197,12 @@
             }
 
             /* The sun and moon ride opposite ends of one wheel whose hub sits on
-               the horizon, so dragging one below the hills brings the other up. */
+               the horizon, so as one sinks below the hills the other comes up. */
             const RISE = 5.75, SET = 19.5, NIGHT = 24 - (SET - RISE);
             const wheel = { cx: 0, cy: 0, rx: 1, ry: 1, r: 27 };
             const angleOf = (h) => (h >= RISE && h <= SET
                 ? -Math.PI / 2 + ((h - RISE) / (SET - RISE)) * Math.PI
                 : Math.PI / 2 + (((h - SET + 24) % 24) / NIGHT) * Math.PI);
-            function hourOf(angle) {
-                const a = ((angle + Math.PI / 2) % TAU + TAU) % TAU;
-                return a <= Math.PI ? RISE + (a / Math.PI) * (SET - RISE) : (SET + ((a - Math.PI) / Math.PI) * NIGHT) % 24;
-            }
             const onWheel = (a) => [wheel.cx + Math.sin(a) * wheel.rx, wheel.cy - Math.cos(a) * wheel.ry];
 
             const LAYERS = 5;
@@ -444,10 +316,6 @@
                     m.el.style.height = `${m.h * m.s}px`;
                     m.moved = null;
                 }
-                // the way into the game floats over the middle of the horde's ridge
-                const castle = landmarks.find((m) => m.id === 'castle'), x = SW * (narrow ? 0.49 : 0.52);
-                const y = ridge(castle.layer, x) - (narrow ? 66 * castle.s : 44 * S) - 36;
-                defend.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
             }
             const nearLandmark = (layer, x, y, pad) => landmarks.some((m) =>
                 layer >= m.layer && Math.abs(x - m.x0) < (m.w / 2) * m.s + pad && y > m.y0 - m.h * m.s && y - pad * 2 < m.y0 + 34);
@@ -575,40 +443,23 @@
                 },
             };
 
-            const KINDS = {
-                walker: { size: 1, pace: 1, hp: 1, skin: '#8fb068', coat: '#5b6470' },
-                runner: { size: 0.82, pace: 1.75, hp: 1, skin: '#c9b35c', coat: '#8a4a3c' },
-                brute: { size: 1.5, pace: 0.72, hp: 3, skin: '#6f9a86', coat: '#4d3f63' },
-            };
-            function drawZombie(c, x, y, s, t, kind, col) {
-                const k = KINDS[kind], step = Math.sin(t * 5 * k.pace) * 1.6 * s;
+            // a small horde shuffles along the castle's ridge; its archers see to them
+            function drawZombie(c, x, y, s, t, col) {
+                const step = Math.sin(t * 5) * 1.6 * s;
                 c.strokeStyle = col('#3f4a55'); c.lineWidth = 1.8 * s;
                 c.beginPath(); c.moveTo(x - step, y); c.lineTo(x, y - 4 * s); c.lineTo(x + step, y); c.stroke();
-                box(c, x - 2 * s, y - 9 * s, 4 * s, 5.5 * s, col(k.coat));
-                c.strokeStyle = col(k.skin);
+                box(c, x - 2 * s, y - 9 * s, 4 * s, 5.5 * s, col('#5b6470'));
+                c.strokeStyle = col('#8fb068');
                 c.beginPath(); c.moveTo(x, y - 7.6 * s); c.lineTo(x + 5.4 * s, y - 8 * s + step * 0.3); c.stroke();
-                dot(c, x + 0.6 * s, y - 11 * s, 2.7 * s); c.fillStyle = col(k.skin); c.fill();
+                dot(c, x + 0.6 * s, y - 11 * s, 2.7 * s); c.fillStyle = col('#8fb068'); c.fill();
             }
-            // where the horde walks: in from the left, along the castle's ridge, to its gate
-            function trail() {
-                const castle = landmarks.find((m) => m.id === 'castle');
-                return { castle, s: castle.s, from: -20, run: castle.x0 - castle.w * 0.36 * castle.s + 20, off: lean.x * (4 + castle.layer * 7) * S };
-            }
-
-            // between games a small horde shuffles along; the castle's archers see to it
-            function strollers(time) {
-                const { castle, s, from, run } = trail(), first = narrow ? 0 : 0.34, out = [];
+            function drawHorde(c, time, off, col) {
+                const castle = landmarks.find((m) => m.id === 'castle'), s = castle.s;
+                const gate = castle.x0 - castle.w * 0.36 * s, from = narrow ? -20 : lerp(-20, gate, 0.34), run = gate - from;
                 for (let j = 0; j < 7; j++) {
-                    const q = ((time * 9 * s) / (run * (1 - first)) + j / 7 + h1(j + 4) * 0.08) % 1, dies = 0.74 + h1(j + 13) * 0.18;
-                    if (q <= dies + 0.03) out.push({ q, dies, j, p: first + q * (1 - first), x: from + (first + q * (1 - first)) * run, y: 0 });
-                }
-                for (const z of out) z.y = ridge(castle.layer, z.x) + 1.5 * s;
-                return out;
-            }
-            function drawStrollers(c, time, col) {
-                const { castle, s, off } = trail();
-                for (const { q, dies, j, x: wx, y } of strollers(time)) {
-                    const x = wx - off;
+                    const q = ((time * 9 * s) / run + j / 7 + h1(j + 4) * 0.08) % 1, dies = 0.74 + h1(j + 13) * 0.18;
+                    if (q > dies + 0.03) continue;
+                    const wx = from + q * run, x = wx - off, y = ridge(castle.layer, wx) + 1.5 * s;
                     if (q > dies) {
                         const f = (q - dies) / 0.03;
                         dot(c, x, y - 5 * s, (3 + f * 6) * s); c.fillStyle = `rgba(225,235,205,${0.5 * (1 - f)})`; c.fill();
@@ -621,7 +472,7 @@
                         c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 6 * s, ay - (1 - f * 2) * 2 * s); c.stroke();
                     }
                     c.globalAlpha = clamp(q * 10);
-                    drawZombie(c, x, y, s, time + j * 0.4, 'walker', col);
+                    drawZombie(c, x, y, s, time + j * 0.4, col);
                     c.globalAlpha = 1;
                 }
             }
@@ -695,8 +546,7 @@
                     // nearer hills lean further with the cursor
                     const off = lean.x * (4 + i * 7) * S, col = mix(far, near, i / (LAYERS - 1)), haze = mix(col, bot, 0.42 - i * 0.07);
                     const paintIn = (hex) => rgba(mix(hx(hex), col, 0.12 + night * 0.62));
-                    const ridgeline = landmarks.some((m) => m.id === 'castle' && m.layer === i);
-                    if (ridgeline && !horde.on) drawStrollers(c, time, paintIn);
+                    if (landmarks.some((m) => m.id === 'castle' && m.layer === i)) drawHorde(c, time, off, paintIn);
                     for (const m of landmarks) {
                         if (m.layer !== i) continue;
                         const lit = Math.max(night > 0.3 ? clamp((night - 0.3) * 2.2) : 0, m.lit);
@@ -708,8 +558,6 @@
                         const spot = `translate(${(px - (m.w * m.s) / 2).toFixed(1)}px, ${(m.y0 - m.h * m.s).toFixed(1)}px)`;
                         if (spot !== m.moved) { m.moved = spot; m.el.style.transform = spot; }
                     }
-                    // in a game they come in front of the buildings, where they can be hit
-                    if (ridgeline && horde.on) drawGame(c, (hex) => rgba(mix(hx(hex), col, 0.08 + night * 0.2)));
 
                     c.beginPath(); c.moveTo(0, H);
                     for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, ridge(i, x + off));
@@ -750,219 +598,10 @@
                     dot(c, (s.x + Math.sin(time * 0.6 + s.p) * 16 + time * 5) % W, (s.y + time * s.v) % H, s.r);
                     c.fillStyle = `rgba(255,255,255,${(0.75 - night * 0.3).toFixed(2)})`; c.fill();
                 }
-                drawFireworks(c, time);
-                drawBolts(c);
-                placeHandle(hour, angle, sx, sy, mx, my);
             }
 
-            /* ---------- hero: drag the sun ---------- */
-            const handle = document.getElementById('sun');
-            const nowButton = document.getElementById('sky-now');
-            const clockText = (h) => new Date(2026, 0, 1, Math.floor(h), Math.floor((h % 1) * 60)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            let handleKey = '';
-            function placeHandle(hour, angle, sx, sy, mx, my) {
-                const up = Math.cos(angle) >= 0, x = up ? sx : mx, y = up ? sy : my, size = Math.max(56, wheel.r * 2.4);
-                const minutes = Math.floor(hour * 60), key = `${x.toFixed(1)}|${y.toFixed(1)}|${minutes}|${pickedHour === null}`;
-                if (key === handleKey) return;
-                handleKey = key;
-                handle.style.width = handle.style.height = `${size}px`;
-                handle.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
-                handle.classList.toggle('low', Math.abs(Math.cos(angle)) < 0.6);
-                handle.querySelector('.hint').textContent = up ? 'Drag the sun' : 'Drag the moon';
-                handle.setAttribute('aria-valuenow', minutes);
-                handle.setAttribute('aria-valuetext', clockText(hour));
-                nowButton.hidden = pickedHour === null;
-                nowButton.querySelector('b').textContent = clockText(hour);
-            }
-            function pickHour(h) {
-                pickedHour = h === null ? null : ((h % 24) + 24) % 24;
-                hero.classList.add('sun-used');
-                if (reduced) drawScene(0);
-            }
-            let drag = null;
-            handle.addEventListener('pointerdown', (e) => {
-                if (e.button) return;
-                // moving the sun or the moon: the moon is half a turn round
-                drag = Math.cos(angleOf(hourNow())) >= 0 ? 0 : Math.PI;
-                handle.setPointerCapture(e.pointerId);
-                hero.classList.add('dragging');
-            });
-            handle.addEventListener('pointermove', (e) => {
-                if (drag === null) return;
-                const r = hero.getBoundingClientRect();
-                pickHour(hourOf(Math.atan2((e.clientX - r.left - wheel.cx) / wheel.rx, (wheel.cy - (e.clientY - r.top)) / wheel.ry) - drag));
-            });
-            for (const type of ['pointerup', 'pointercancel']) handle.addEventListener(type, () => { drag = null; hero.classList.remove('dragging'); });
-            handle.addEventListener('keydown', (e) => {
-                const by = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }[e.key];
-                if (!by) return;
-                e.preventDefault();
-                pickHour(hourNow() + by);
-            });
-            nowButton.addEventListener('click', () => { pickHour(null); handle.focus({ preventScroll: true }); });
             hero.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lean.to = clamp((e.clientX / SW) * 2 - 1, -1, 1); });
             hero.addEventListener('pointerleave', () => { lean.to = 0; });
-
-            /* ---------- hero: defend the castle ---------- */
-            const defend = document.getElementById('defend');
-            const score = document.getElementById('horde-score');
-            const says = document.getElementById('horde-says');
-            const again = document.getElementById('again');
-            const BEST_KEY = 'pg-horde-best';
-            // on: the game has the ridge. over: it's lost, and they've got the castle
-            const horde = { on: false, over: false, t: 0, next: 0, ready: 0, kills: 0, list: [], bolts: [], ended: 0 };
-            let best = 0, fireworks = [];
-            try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked: no best */ }
-
-            function startGame() {
-                // the ones already out keep walking, unless they're nearly there
-                const list = horde.on ? [] : strollers(time).filter((z) => z.p < 0.6 && z.q < z.dies).map((z) => ({ p: z.p, kind: 'walker', hp: 1, seed: z.j }));
-                Object.assign(horde, { on: true, over: false, t: 0, next: 0.6, ready: 0, kills: 0, list, bolts: [] });
-                score.textContent = '0';
-                hero.classList.remove('over');
-                hero.classList.add('playing');
-                hero.style.cursor = '';
-                fireworks = [];
-                if (reduced) run();
-            }
-            function endGame() {
-                horde.over = true; horde.ended = performance.now();
-                hero.classList.replace('playing', 'over');
-                const record = horde.kills > best;
-                if (record) {
-                    best = horde.kills;
-                    try { localStorage.setItem(BEST_KEY, best); } catch { /* not kept */ }
-                }
-                says.textContent = `You stopped ${horde.kills}` + (record ? '. A new best!' : ` · best ${best}`);
-                again.focus({ preventScroll: true });
-                window.pgAnalytics?.track?.('home_horde', { kills: horde.kills });
-            }
-            function leaveGame() {
-                horde.on = horde.over = false;
-                hero.classList.remove('playing', 'over');
-                if (reduced) drawScene(0);
-            }
-
-            function stepGame(dt) {
-                if (!horde.on) return;
-                horde.t += dt;
-                horde.bolts = horde.bolts.filter((b) => horde.t - b.at < 0.45);
-                if (horde.over) return;
-                const n = horde.kills, pace = (1 + n * 0.018) / 9.5;
-                horde.next -= dt;
-                if (horde.next <= 0) {
-                    const roll = Math.random(), kind = n >= 15 && roll < 0.16 ? 'brute' : n >= 6 && roll < 0.4 ? 'runner' : 'walker';
-                    horde.list.push({ p: 0, kind, hp: KINDS[kind].hp, seed: Math.random() * 9 });
-                    horde.next = Math.max(0.3, 1.35 * 0.978 ** n) * (0.7 + Math.random() * 0.6);
-                }
-                for (const z of horde.list) z.p += dt * pace * KINDS[z.kind].pace;
-                if (horde.list.some((z) => z.p >= 1)) endGame();
-            }
-            // feet, and size: they loom larger in a game, so a thumb can hit them
-            function whereIs(z) {
-                const { castle, s, from, run, off } = trail(), wx = from + z.p * run;
-                return { x: wx - off, y: ridge(castle.layer, wx) + 1.5 * s, s: s * (narrow ? 1.7 : 1.5) * KINDS[z.kind].size };
-            }
-            function zap(z) {
-                const { x, y, s } = whereIs(z);
-                z.hp -= 1;
-                horde.bolts.push({ x, y: y - 7 * s, s, at: horde.t, dead: z.hp <= 0 });
-                if (z.hp > 0) { z.p = Math.max(0, z.p - 0.025); return; }
-                horde.list.splice(horde.list.indexOf(z), 1);
-                horde.kills += 1;
-                score.textContent = horde.kills;
-                if (horde.kills % 10 === 0 && !reduced) {
-                    fireworks = Array.from({ length: Math.min(2 + horde.kills / 10, 8) }, (_, i) => ({
-                        x: SW * (0.12 + Math.random() * 0.76), y: SH * (0.14 + Math.random() * (horizon - 0.24)), at: time + i * 0.18,
-                        color: ['255,214,110', '255,128,138', '140,210,255', '176,232,140', '220,170,255'][Math.floor(Math.random() * 5)], size: 0.8 + Math.random() * 0.6,
-                    }));
-                }
-            }
-            // the nearest zombie a finger's width from the tap
-            function hit(list, spot, x, y, reach) {
-                let found = null, near = reach;
-                for (const z of list) {
-                    const at = spot(z), d = Math.hypot(at.x - x, at.y - 7 * at.s - y) - 5 * at.s;
-                    if (d < near) { near = d; found = z; }
-                }
-                return found;
-            }
-            const strollerAt = (x, y) => {
-                const { s, off } = trail();
-                return hit(strollers(time).filter((z) => z.q < z.dies), (z) => ({ x: z.x - off, y: z.y, s }), x, y, 14);
-            };
-            const within = (e) => { const r = hero.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-            hero.addEventListener('pointerdown', (e) => {
-                if (e.button || e.target.closest('a, button, #sun, #horde-end')) return;
-                const [x, y] = within(e);
-                if (horde.over) { if (performance.now() - horde.ended > 700) leaveGame(); return; }
-                if (horde.on) { const z = hit(horde.list, whereIs, x, y, 24); if (z) zap(z); return; }
-                const z = strollerAt(x, y);
-                if (!z) return;
-                startGame();
-                const same = horde.list.find((o) => o.seed === z.j);
-                if (same) zap(same);
-            });
-            hero.addEventListener('pointermove', (e) => {
-                if (e.pointerType === 'mouse' && !horde.on) hero.style.cursor = strollerAt(...within(e)) ? 'crosshair' : '';
-            });
-            defend.addEventListener('click', startGame);
-            // the last frantic tap shouldn't start the next game
-            again.addEventListener('click', () => { if (performance.now() - horde.ended > 700) startGame(); });
-            document.addEventListener('keydown', (e) => {
-                if (!horde.on) return;
-                if (e.key === 'Escape') { leaveGame(); defend.focus({ preventScroll: true }); return; }
-                if (horde.over || e.repeat || (e.key !== ' ' && e.key !== 'Enter') || e.target.closest?.('a, button')) return;
-                e.preventDefault();
-                // no aiming to do, so it takes a moment to recharge
-                const z = horde.list.reduce((a, b) => (b.p > 0.04 && (!a || b.p > a.p) ? b : a), null);
-                if (z && horde.t >= horde.ready) { zap(z); horde.ready = horde.t + 0.3; }
-            });
-            const partying = () => fireworks.length > 0;
-
-            function drawGame(c, col) {
-                for (const z of [...horde.list].sort((a, b) => a.p - b.p)) {
-                    const { x, y, s } = whereIs(z);
-                    // they've won: everyone jumps for joy
-                    const hop = horde.over ? Math.abs(Math.sin(horde.t * 7 + z.seed)) * 5 * s : 0;
-                    drawZombie(c, x, y - hop, s, horde.t + z.seed, z.kind, col);
-                    if (KINDS[z.kind].hp > 1) for (let i = 0; i < z.hp; i++) { dot(c, x + (i - (z.hp - 1) / 2) * 4 * s, y - 17 * s, 1.2 * s); c.fillStyle = '#ffd76e'; c.fill(); }
-                }
-            }
-            function drawBolts(c) {
-                if (!horde.on) return;
-                const { castle, s, off } = trail(), x0 = castle.x0 - off, y0 = castle.y0 - 62 * s;
-                for (const b of horde.bolts) {
-                    const p = (horde.t - b.at) / 0.45;
-                    if (p < 0.4) {
-                        c.strokeStyle = `rgba(255,244,190,${1 - p * 2.4})`; c.lineWidth = 3 * S * (1 - p); c.lineJoin = 'round';
-                        c.beginPath(); c.moveTo(x0, y0);
-                        for (let i = 1; i < 7; i++) c.lineTo(lerp(x0, b.x, i / 7), lerp(y0, b.y, i / 7) - Math.sin((i / 7) * Math.PI) * 26 * S + (h1(i + b.at * 50) - 0.5) * 22 * S);
-                        c.lineTo(b.x, b.y); c.stroke();
-                    }
-                    halo(c, b.x, b.y, 22 * b.s * (0.5 + p), '255,236,150', 0.6 * (1 - p));
-                    if (!b.dead) continue;
-                    for (let i = 0; i < 9; i++) {
-                        const a = (i / 9) * TAU + b.at, d = (4 + p * 15) * b.s;
-                        dot(c, b.x + Math.cos(a) * d, b.y + Math.sin(a) * d + p * p * 8 * b.s, 2 * b.s * (1 - p)); c.fillStyle = `rgba(190,226,140,${1 - p})`; c.fill();
-                    }
-                }
-            }
-            function drawFireworks(c, time) {
-                if (!fireworks.length) return;
-                fireworks = fireworks.filter((f) => time - f.at < 1.5);
-                for (const f of fireworks) {
-                    const p = (time - f.at) / 1.5;
-                    if (p < 0) continue;
-                    const reach = (1 - (1 - p) ** 3) * 92 * S * f.size;
-                    if (p < 0.5) halo(c, f.x, f.y, 110 * S * f.size, f.color, 0.4 * (1 - p * 2));
-                    for (let i = 0; i < 30; i++) {
-                        const a = (i / 30) * TAU, d = reach * (i % 2 ? 1 : 0.62);
-                        dot(c, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d + p * p * 46 * S, (2.8 - p * 2) * S * 0.8);
-                        c.fillStyle = `rgba(${f.color},${(1 - p * p).toFixed(3)})`; c.fill();
-                    }
-                }
-            }
 
             function rr(c, x, y, w, h, r) {
                 c.beginPath();
@@ -995,18 +634,14 @@
             function frame(now) {
                 const ms = Math.min(now - last, 50);
                 last = now;
-                // reduced motion holds the scenery still; only a game they start moves
-                if (reduced && !horde.on) return;
-                if (!reduced) time += ms / 1000;
-                stepGame(ms / 1000);
+                time += ms / 1000;
                 lean.x += (lean.to - lean.x) * 0.05;
-                // a right call lights every landmark while the fireworks last
-                for (const m of landmarks) m.lit += ((m.on || partying() ? 1 : 0) - m.lit) * 0.16;
+                for (const m of landmarks) m.lit += ((m.on ? 1 : 0) - m.lit) * 0.16;
                 drawScene(time);
                 requestAnimationFrame(frame);
             }
-            const run = () => requestAnimationFrame((now) => { last = now; frame(now); });
-            if (!reduced) run();
+            // reduced motion holds the scenery still
+            if (!reduced) requestAnimationFrame((now) => { last = now; frame(now); });
         })();
     </script>
 </body>
