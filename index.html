@@ -11,13 +11,13 @@
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=3">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=4">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=3">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=4">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,73 +48,123 @@
         }
 
         a { color: inherit; }
-        canvas { display: block; }
 
-        /* ---- hero: a landscape under the sky of the visitor's own hour ---- */
+        /* ---- a desk with the projects on it, and a husky at the far edge ---- */
         .hero {
-            --hero-ink: var(--ink);
+            --edge: 190px;
+            --night: 0;
             position: relative;
-            min-height: max(540px, calc(100vh - var(--site-nav-height)));
-            min-height: max(540px, calc(100svh - var(--site-nav-height)));
+            min-height: max(560px, calc(100vh - var(--site-nav-height)));
+            min-height: max(560px, calc(100svh - var(--site-nav-height)));
             overflow: hidden;
-            background: #cfe0e6;
-            color: var(--hero-ink);
-            transition: color 0.3s ease;
+            background: linear-gradient(#93a98f, #b3c2a8 var(--edge));
+            -webkit-user-select: none;
+            user-select: none;
         }
-        .hero.dark { --hero-ink: #fbf5ea; }
-        #sky {
+        .desk {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
+            inset: var(--edge) 0 0;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='700'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .13 0 0 0 0 .06 0 0 0 0 .02 1.7 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='1400' height='700' filter='url(%23w)'/%3E%3C/svg%3E") 0 0 / 1400px 700px, linear-gradient(#8a5836, #75472a);
+            box-shadow: inset 0 5px 0 #a87149, inset 0 7px 6px rgba(40, 18, 5, 0.35), 0 -8px 22px rgba(40, 30, 10, 0.2);
         }
-
         h1.name {
-            position: relative;
+            position: absolute;
+            top: 0;
+            left: 0;
             width: 100%;
-            padding: clamp(24px, 5vh, 52px) 16px 0;
             text-align: center;
-            font-size: clamp(3rem, 7.4vw, 5.8rem);
             line-height: 1;
             letter-spacing: -0.045em;
-            font-weight: 700;
+            font-weight: 800;
+            color: #fdf1dc;
+            text-shadow: 0 2px 0 rgba(50, 22, 6, 0.55);
             pointer-events: none;
         }
-        .js h1.name { animation: rise 0.9s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
-        @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
-        /* over the canvas: one link per landmark */
-        .landmark {
+        #dog {
+            position: absolute;
+            left: 50%;
+            z-index: 1;
+            border: 0;
+            background: none;
+            cursor: pointer;
+            transform: translateX(-50%);
+            -webkit-tap-highlight-color: transparent;
+        }
+        #dog svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        #dog:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 40px; }
+        #dog .head { transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1); }
+        #dog .ear { transform-box: fill-box; transition: transform 0.25s ease; }
+        #dog .ear.l { transform-origin: 70% 100%; }
+        #dog .ear.r { transform-origin: 30% 100%; }
+        #dog .shut, #dog .tongue { opacity: 0; }
+        #dog.blink .open, #dog.asleep .open, #dog.happy .open { opacity: 0; }
+        #dog.blink .shut, #dog.asleep .shut { opacity: 1; }
+        #dog .smile { opacity: 0; }
+        #dog.happy .smile, #dog.happy .tongue { opacity: 1; }
+        #dog.asleep .ear.l { transform: rotate(-16deg); }
+        #dog.asleep .ear.r { transform: rotate(16deg); }
+        #dog.twitch .ear.r { transform: rotate(13deg); }
+        #dog.happy .head { animation: wiggle 0.36s ease-in-out 3; transform-origin: 0 40px; }
+        @keyframes wiggle { 25% { transform: rotate(-4deg) translateY(-3px); } 75% { transform: rotate(4deg) translateY(-3px); } }
+        #dog .z { opacity: 0; font: 800 26px var(--sans); fill: #fff; }
+        #dog.asleep .z { animation: doze 3.6s ease-out infinite; }
+        #dog.asleep .z + .z { animation-delay: 1.2s; }
+        @keyframes doze { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translate(26px, -46px) scale(1.2); } }
+        .heart { position: absolute; z-index: 60; width: 22px; pointer-events: none; animation: float 1.3s ease-out forwards; }
+        @keyframes float { from { opacity: 1; transform: translate(-50%, 0) scale(0.5); } to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -90px) scale(1.2); } }
+
+        .thing {
             position: absolute;
             top: 0;
             left: 0;
             z-index: 2;
             color: var(--ink);
             text-decoration: none;
+            cursor: grab;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+            will-change: transform;
         }
-        .landmark span {
+        .thing:focus-visible { outline: none; }
+        .thing i { display: block; width: 100%; height: 100%; }
+        .thing svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(2px 5px 4px rgba(35, 14, 2, 0.5));
+            transition: transform 0.25s cubic-bezier(0.2, 1, 0.3, 1), filter 0.25s ease;
+        }
+        .thing:hover svg, .thing:focus-visible svg { transform: scale(1.06); }
+        .thing.held { cursor: grabbing; }
+        .thing.held svg { transform: scale(1.12); filter: drop-shadow(8px 22px 12px rgba(35, 14, 2, 0.42)); }
+        .thing span {
             position: absolute;
-            top: calc(100% + 5px);
+            top: calc(100% + 6px);
             left: 50%;
-            transform: translateX(-50%);
             padding: 3px 11px;
+            transform: translateX(-50%);
             border-radius: 999px;
-            background: rgba(255, 252, 246, 0.88);
-            font-size: 0.76rem;
+            background: #fffaf0;
+            font-size: 0.78rem;
             font-weight: 700;
             line-height: 1.5;
             white-space: nowrap;
-            transition: background 0.2s ease, color 0.2s ease, transform 0.25s cubic-bezier(0.2, 1, 0.3, 1);
+            transition: background 0.2s ease, color 0.2s ease;
         }
-        .landmark:hover span, .landmark:focus-visible span { background: var(--ink); color: var(--bg); transform: translateX(-50%) scale(1.1); }
-        .landmark:focus-visible { outline: none; }
-        .landmark:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+        .thing:hover span, .thing:focus-visible span { background: var(--ink); color: var(--bg); }
+        .thing:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
 
-        @media (max-width: 620px) {
-            /* two rows of landmarks need this much */
-            .hero { min-height: max(560px, calc(100svh - var(--site-nav-height))); }
-            h1.name { padding-top: 48px; }
+        /* after dark the room dims to a pool of lamplight */
+        .dim {
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            pointer-events: none;
+            opacity: var(--night);
+            background: radial-gradient(ellipse 62% 70% at 50% 48%, rgba(255, 190, 100, 0.12), rgba(14, 14, 44, 0.66));
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -126,522 +176,230 @@
             }
         }
     </style>
-    <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
     <main class="hero">
-        <canvas id="sky" aria-hidden="true"></canvas>
+        <div class="desk"></div>
         <h1 class="name">Palmer Gill</h1>
-        <nav aria-label="Projects on the map">
-            <a class="landmark" data-l="stock" href="/portfolio/"><span>Portfolio</span></a>
-            <a class="landmark" data-l="casino" href="/casino/"><span>Casino</span></a>
-            <a class="landmark" data-l="stadium" href="/fantasy/market/"><span>Fantasy</span></a>
-            <a class="landmark" data-l="btc" href="/bitcoin-chat/"><span>Bitcoin</span></a>
-            <a class="landmark" data-l="castle" href="/castle-defense/"><span>Castle Defense</span></a>
-            <a class="landmark" data-l="gifts" href="/gifts/"><span>Gifts</span></a>
+        <button id="dog" type="button" aria-label="Pet the husky">
+            <svg viewBox="-125 -150 250 215" aria-hidden="true">
+                <g class="head">
+                    <g stroke-linejoin="round" stroke-width="12">
+                        <g class="ear l"><path d="M-74 -52 L-66 -134 L-20 -88Z" fill="#4c5560" stroke="#4c5560"/><path d="M-62 -70 L-59 -116 L-34 -88Z" fill="#e3b3a8" stroke="#e3b3a8" stroke-width="5"/></g>
+                        <g class="ear r"><path d="M74 -52 L66 -134 L20 -88Z" fill="#4c5560" stroke="#4c5560"/><path d="M62 -70 L59 -116 L34 -88Z" fill="#e3b3a8" stroke="#e3b3a8" stroke-width="5"/></g>
+                    </g>
+                    <path d="M-80 -56 C-62 -106 62 -106 80 -56 L90 -26 L82 -24 L90 -4 L78 -4 L80 14 L64 14 C48 44 24 52 0 52 C-24 52 -48 44 -64 14 L-80 14 L-78 -4 L-90 -4 L-82 -24 L-90 -26Z" fill="#4c5560" stroke="#4c5560" stroke-width="5" stroke-linejoin="round"/>
+                    <path d="M0 -34 C-6 -62 -26 -72 -44 -62 C-56 -54 -58 -44 -54 -34 C-70 -28 -80 -14 -84 -4 L-72 -2 L-74 14 L-60 14 C-46 42 -24 50 0 50 C24 50 46 42 60 14 L74 14 L72 -2 L84 -4 C80 -14 70 -28 54 -34 C58 -44 56 -54 44 -62 C26 -72 6 -62 0 -34Z" fill="#fbfaf6"/>
+                    <path d="M0 -92 C-6 -70 -5 -50 0 -30 C5 -50 6 -70 0 -92Z" fill="#fbfaf6"/>
+                    <g class="open">
+                        <g fill="#23282e"><ellipse cx="-34" cy="-24" rx="14" ry="13"/><ellipse cx="34" cy="-24" rx="14" ry="13"/></g>
+                        <g id="eyes"><g fill="#8fd0f2"><circle cx="-34" cy="-24" r="9.5"/><circle cx="34" cy="-24" r="9.5"/></g><g fill="#12161a"><circle cx="-34" cy="-24" r="4.6"/><circle cx="34" cy="-24" r="4.6"/></g><g fill="#fff"><circle cx="-31" cy="-28" r="2.6"/><circle cx="37" cy="-28" r="2.6"/></g></g>
+                    </g>
+                    <g fill="none" stroke="#23282e" stroke-width="5" stroke-linecap="round">
+                        <path class="shut" d="M-46 -24Q-34 -14 -22 -24M22 -24Q34 -14 46 -24"/>
+                        <path class="smile" d="M-46 -20Q-34 -34 -22 -20M22 -20Q34 -34 46 -20"/>
+                    </g>
+                    <path class="tongue" d="M-10 27H10V42A10 10 0 0 1 -10 42Z" fill="#ee7f8b"/>
+                    <path d="M0 14V24M-20 22Q-10 34 0 24Q10 34 20 22" fill="none" stroke="#3a3f45" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M-14 -2Q0 -9 14 -2Q15 10 0 16Q-15 10 -14 -2Z" fill="#23282e"/><ellipse cx="-4" cy="0" rx="4" ry="2" fill="#fff" opacity=".45"/>
+                </g>
+                <g stroke="#cfcdc6" stroke-width="3" stroke-linecap="round">
+                    <path d="M-118 46C-118 24 -66 24 -66 46C-66 66 -118 66 -118 46ZM118 46C118 24 66 24 66 46C66 66 118 66 118 46Z" fill="#fbfaf6" stroke="none"/>
+                    <path d="M-100 48V58M-84 48V58M100 48V58M84 48V58"/>
+                </g>
+                <text class="z" x="74" y="-92">z</text><text class="z" x="74" y="-92">z</text>
+            </svg>
+        </button>
+        <nav aria-label="Projects on the desk">
+            <a class="thing" data-t="stock" data-w="176" data-h="136" href="/portfolio/" draggable="false"><i><svg viewBox="-88 -68 176 136" aria-hidden="true"><rect x="-84" y="-62" width="168" height="126" rx="2" fill="#e4dccb"/><rect x="-86" y="-66" width="168" height="126" rx="2" fill="#f8f3e6"/><text x="-2" y="-45" text-anchor="middle" font-size="17" font-weight="800" letter-spacing="1.5" fill="#26221d">THE MARKETS</text><path d="M-78 -38H74M-78 -35H74" stroke="#26221d" stroke-width="1.2"/><rect x="-78" y="-28" width="92" height="60" fill="#e6efe4"/><path d="M-72 22 L-58 10 L-46 15 L-32 -4 L-20 3 L-6 -14 L8 -21" fill="none" stroke="#2f7a55" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><g stroke="#aaa08d" stroke-width="2.6"><path d="M22 -26h52"/><path d="M22 -18h52"/><path d="M22 -10h52"/><path d="M22 -2h52"/><path d="M22 6h52"/><path d="M22 14h52"/><path d="M22 22h52"/><path d="M22 30h52"/><path d="M22 38h52"/><path d="M22 46h52"/><path d="M-78 40h92"/><path d="M-78 48h92"/></g><path d="M-86 -3H82" stroke="#000" stroke-opacity=".07" stroke-width="3"/></svg></i><span>Portfolio</span></a>
+            <a class="thing" data-t="casino" data-w="160" data-h="130" href="/casino/" draggable="false"><i><svg viewBox="-80 -65 160 130" aria-hidden="true"><g transform="translate(-34 -8) rotate(-17)"><rect x="-32" y="-45" width="64" height="90" rx="7" fill="#fffdf7" stroke="#d9d0be"/><text x="-25" y="-25" font-size="19" font-weight="800" fill="#23201c">A</text><path d="M0 -20 C8 -8 24 0 20 11 C16 19 6 17 3 11 L8 24 L-8 24 L-3 11 C-6 17 -16 19 -20 11 C-24 0 -8 -8 0 -20Z" fill="#23201c"/></g><g transform="translate(8 -12) rotate(9)"><rect x="-32" y="-45" width="64" height="90" rx="7" fill="#fffdf7" stroke="#d9d0be"/><text x="-25" y="-25" font-size="19" font-weight="800" fill="#c23a3f">K</text><path d="M0 24 C-30 4 -22 -17 -9 -15 C-3 -14 0 -8 0 -5 C0 -8 3 -14 9 -15 C22 -17 30 4 0 24Z" fill="#c23a3f"/></g><g transform="translate(54 34)"><circle r="21" fill="#2f6b4c"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#2f6b4c" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g><g transform="translate(24 42)"><circle r="21" fill="#b83a3a"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#b83a3a" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g><g transform="translate(48 14)"><circle r="21" fill="#2c4a7c"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#2c4a7c" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g></svg></i><span>Casino</span></a>
+            <a class="thing" data-t="stadium" data-w="170" data-h="112" href="/fantasy/market/" draggable="false"><i><svg viewBox="-85 -56 170 112" aria-hidden="true"><g transform="rotate(-18)"><path d="M-82 0 C-52 -54 52 -54 82 0 C52 54 -52 54 -82 0Z" fill="#8f4a26"/><path d="M-70 -13 C-40 -46 40 -46 70 -13 C35 -32 -35 -32 -70 -13Z" fill="#b56b3f" opacity=".7"/><path d="M-56 -27 Q-46 0 -56 27M56 -27 Q46 0 56 27" fill="none" stroke="#fff" stroke-width="8"/><path d="M-27 0H27M-20 -8V8M-10 -8V8M0 -8V8M10 -8V8M20 -8V8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g></svg></i><span>Fantasy</span></a>
+            <a class="thing" data-t="btc" data-w="104" data-h="104" href="/bitcoin-chat/" draggable="false"><i><svg viewBox="-52 -52 104 104" aria-hidden="true"><circle cy="3" r="50" fill="#a8690f"/><circle r="50" fill="#f3b13c"/><circle r="41" fill="#e2951f" stroke="#ffd98a" stroke-width="2"/><path d="M-36 -26 A44 44 0 0 1 10 -44" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/><g transform="rotate(12)" fill="none" stroke="#fff6dd" stroke-width="7.5" stroke-linejoin="round"><path d="M-10 -21V21M-17 -21H4C19 -21 19 -1 4 -1H-10M4 -1C23 -1 23 21 4 21H-17"/><path d="M-5 -21V-30M5 -21V-30M-5 21V30M5 21V30" stroke-width="6"/></g></svg></i><span>Bitcoin</span></a>
+            <a class="thing" data-t="castle" data-w="140" data-h="128" href="/castle-defense/" draggable="false"><i><svg viewBox="-70 -64 140 128" aria-hidden="true"><path d="M-62 -30 L-43 -62 L-24 -30Z M24 -30 L43 -62 L62 -30Z" fill="#c4503f"/><path d="M-60 -30H-26V62H-60Z M26 -30H60V62H26Z" fill="#dcb77f"/><path d="M-30 -20H-18V-10H-6V-20H6V-10H18V-20H30V62H-30Z" fill="#cba268"/><path d="M-15 62V32A15 15 0 0 1 15 32V62Z" fill="#6b4022"/><path d="M-48 -14H-38V4H-48Z M38 -14H48V4H38Z" fill="#6b4022"/><path d="M0 -16V-60" stroke="#6b4022" stroke-width="4"/><path d="M0 -62 L26 -53 L0 -43Z" fill="#3f6fa3"/><path d="M-56 18H-30M30 28H56M-26 12H26" stroke="#a87c43" stroke-width="2" opacity=".7"/></svg></i><span>Castle Defense</span></a>
+            <a class="thing" data-t="gifts" data-w="124" data-h="124" href="/gifts/" draggable="false"><i><svg viewBox="-62 -62 124 124" aria-hidden="true"><rect x="-56" y="-56" width="112" height="112" rx="5" fill="#c74f67"/><g fill="#fff" opacity=".22"><circle cx="-38" cy="-38" r="4"/><circle cx="-22" cy="-22" r="4"/><circle cx="38" cy="-38" r="4"/><circle cx="24" cy="-24" r="4"/><circle cx="-38" cy="38" r="4"/><circle cx="-24" cy="22" r="4"/><circle cx="38" cy="38" r="4"/><circle cx="22" cy="24" r="4"/></g><path d="M-10 -56H10V56H-10Z M-56 -10H56V10H-56Z" fill="#f4e2b0"/><path d="M0 0C-12 -40 -50 -34 -42 -12C-38 0 -14 4 0 0C14 4 38 0 42 -12C50 -34 12 -40 0 0Z M0 0L-26 32L-14 32L-10 40Z M0 0L26 32L14 32L10 40Z" fill="#fbedc4" stroke="#d2b872" stroke-width="2.5" stroke-linejoin="round"/><circle r="9" fill="#ecd290"/></svg></i><span>Gifts</span></a>
         </nav>
+        <div class="dim"></div>
     </main>
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script>
         (() => {
-            const TAU = Math.PI * 2;
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const DPR = Math.min(window.devicePixelRatio || 1, 2);
-            const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
-            const smooth = (p) => { p = clamp(p); return p * p * (3 - 2 * p); };
-            const hash = (a, b = 0, c = 0) => {
-                let n = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1440662683)) | 0;
-                n = Math.imul(n ^ (n >>> 13), 1274126177);
-                return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+            const hero = document.querySelector('.hero'), dog = document.getElementById('dog'), eyes = document.getElementById('eyes'), title = document.querySelector('.name');
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
+
+            // lamplight follows the visitor's clock (?sky=day|dusk|night picks a time)
+            const picked = { day: 12, dusk: 19, night: 23 }[new URLSearchParams(location.search).get('sky')];
+            const light = () => {
+                const d = new Date(), h = picked ?? d.getHours() + d.getMinutes() / 60;
+                hero.style.setProperty('--night', (h < 12 ? clamp((7.5 - h) / 2, 0, 1) : clamp((h - 17) / 4, 0, 1)).toFixed(2));
             };
+            light();
+            setInterval(light, 60000);
 
-            /* ---------- hero: landscape ---------- */
-            const hero = document.querySelector('.hero');
-            const heroName = document.querySelector('.name');
-            const sky = document.getElementById('sky');
-            const sc = sky.getContext('2d');
-            const params = new URLSearchParams(location.search);
-            let SW = 0, SH = 0, S = 1, narrow = false, horizon = 0.57, stars = [], clouds = [], flakes = [];
-            const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-            const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-            const rgba = (v, a = 1) => `rgba(${Math.round(v[0])},${Math.round(v[1])},${Math.round(v[2])},${a})`;
-            const lerp = (a, b, f) => a + (b - a) * f;
-            const h1 = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
-            const BG = hx('#faf6f0');
-            // dawn, day, dusk, night
-            const SKIES = [
-                { top: '#9fb0cc', mid: '#e9c9c0', bot: '#f8dcbc', far: '#c7b0b8', near: '#46524e', sun: '#fff3df', glow: 0.75, night: 0.35, star: 0, cloud: '#fff4ea', ca: 0.7 },
-                { top: '#8fb7d6', mid: '#cfe0e6', bot: '#f6efdf', far: '#b3c6c1', near: '#476545', sun: '#fffbea', glow: 0.5, night: 0, star: 0, cloud: '#ffffff', ca: 0.8 },
-                { top: '#4f5b8c', mid: '#c9788a', bot: '#f6b07c', far: '#a97b86', near: '#262a38', sun: '#ffdcae', glow: 0.95, night: 0.55, star: 0.15, cloud: '#ffc9a6', ca: 0.6 },
-                { top: '#0f1428', mid: '#1f2848', bot: '#3c4870', far: '#2a3352', near: '#0b0f1a', sun: '#ffdcae', glow: 0, night: 1, star: 1, cloud: '#8f9bc4', ca: 0.14 },
-            ].map((k) => ({ ...k, top: hx(k.top), mid: hx(k.mid), bot: hx(k.bot), far: hx(k.far), near: hx(k.near), sun: hx(k.sun), cloud: hx(k.cloud) }));
-            // hour -> position in the cycle (0 dawn, 1 day, 2 dusk, 3 night)
-            const HOURS = [[0, 3], [4.75, 3], [6.5, 4], [8.5, 5], [16.5, 5], [19, 6], [21, 7], [24, 7]];
-            // the visitor's own clock, unless ?sky= picks an hour
-            const pickedHour = { dawn: 6.5, day: 12, dusk: 19, night: 23.5 }[params.get('sky')] ?? null;
-            function hourNow() {
-                if (pickedHour !== null) return pickedHour;
-                const d = new Date();
-                return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
-            }
-            function skyPhase(h) {
-                for (let i = 1; i < HOURS.length; i++) {
-                    if (h <= HOURS[i][0]) {
-                        const [h0, p0] = HOURS[i - 1], [hb, pb] = HOURS[i];
-                        return lerp(p0, pb, (h - h0) / (hb - h0)) % 4;
-                    }
-                }
-                return 3;
-            }
-
-            /* The sun and moon ride opposite ends of one wheel whose hub sits on
-               the horizon, so as one sinks below the hills the other comes up. */
-            const RISE = 5.75, SET = 19.5, NIGHT = 24 - (SET - RISE);
-            const wheel = { cx: 0, cy: 0, rx: 1, ry: 1, r: 27 };
-            const angleOf = (h) => (h >= RISE && h <= SET
-                ? -Math.PI / 2 + ((h - RISE) / (SET - RISE)) * Math.PI
-                : Math.PI / 2 + (((h - SET + 24) % 24) / NIGHT) * Math.PI);
-            const onWheel = (a) => [wheel.cx + Math.sin(a) * wheel.rx, wheel.cy - Math.cos(a) * wheel.ry];
-
-            const LAYERS = 5;
-            const ridge = (i, wx) => SH * (horizon + ((0.91 - horizon) / 4) * i)
-                + (48 - i * 5) * S * (Math.sin((wx / S) * 0.004 * (1 + i * 0.25) + i * 2.1) * 0.6
-                    + Math.sin((wx / S) * 0.011 * (1 + i * 0.2) + i * 5.3) * 0.3
-                    + Math.sin((wx / S) * 0.023 + i) * 0.1);
-
-            const text = { top: 0, bottom: 0 };
-            function sizeScene() {
-                const r = hero.getBoundingClientRect();
-                SW = r.width; SH = r.height;
-                sky.width = Math.round(SW * DPR);
-                sky.height = Math.round(SH * DPR);
-                sc.setTransform(DPR, 0, 0, DPR, 0, 0);
-                narrow = SW < 1000;
-                S = clamp(Math.min(SW / 680, SH / 430), 0.8, 2);
-                horizon = narrow ? 0.52 : 0.54;
-                text.top = heroName.offsetTop + parseFloat(getComputedStyle(heroName).paddingTop);
-                text.bottom = heroName.offsetTop + heroName.offsetHeight;
-
-                // the wheel spans the whole sky and tops out just under the name
-                wheel.r = 27 * S * (narrow ? 0.85 : 1);
-                wheel.cx = SW / 2;
-                wheel.cy = SH * (horizon - 0.02);
-                wheel.rx = SW * (narrow ? 0.38 : 0.4);
-                wheel.ry = Math.max(44, wheel.cy - text.bottom - wheel.r * 1.35);
-
-                stars = Array.from({ length: Math.round(clamp((SW * SH) / 4200, 60, 260)) }, (_, i) => ({
-                    x: h1(i + 1) * SW, y: h1(i + 50) * SH * (horizon + 0.03), r: 0.5 + h1(i + 99) * 1.2, p: h1(i + 7) * TAU,
-                }));
-                clouds = Array.from({ length: narrow ? 3 : 5 }, (_, i) => ({
-                    x: h1(i + 3) * (SW + 400), y: SH * lerp(0.12, horizon - 0.12, h1(i + 11)), s: (0.7 + h1(i + 21) * 0.9) * S, v: 4 + h1(i + 31) * 6,
-                }));
-                flakes = Array.from({ length: snowing ? Math.round(clamp(SW / 11, 40, 130)) : 0 }, (_, i) => ({
-                    x: h1(i + 5) * SW, y: h1(i + 60) * SH, r: 0.8 + h1(i + 91) * 1.7, v: 16 + h1(i + 17) * 26, p: h1(i + 41) * TAU,
-                }));
-                placeLandmarks();
-            }
-
-            // winter on the visitor's calendar; ?snow=1 and ?snow=0 force it
-            const month = new Date().getMonth();
-            const snowing = params.has('snow') ? params.get('snow') !== '0' : month === 11 || month < 2;
-
-            /* ---------- hero: the name stays readable at every hour ---------- */
-            const lumOf = (v) => {
-                const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            };
-            const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-            const INKS = [
-                { dark: false, ink: hx('#23201c'), veil: hx('#fffaf0') },
-                { dark: true, ink: hx('#fbf5ea'), veil: hx('#14172c') },
-            ];
-            let inkKey = '', ink = { ...INKS[0], alpha: 0 };
-            // Light ink from dusk to first light, dark by day, and behind the words
-            // whatever veil it takes to clear 4.5:1 with some to spare.
-            function pickInk(phase, night, top, mid, bot, cloudC, ca) {
-                const key = `${phase.toFixed(2)}|${SW}|${SH}`;
-                if (key === inkKey) return;
-                inkKey = key;
-                const samples = [];
-                for (let k = 0; k <= 4; k++) {
-                    const p = clamp(lerp(text.top, text.bottom, k / 4) / (SH * (horizon + 0.22)));
-                    const at = p < 0.6 ? mix(top, mid, p / 0.6) : mix(mid, bot, (p - 0.6) / 0.4);
-                    samples.push(at, mix(at, cloudC, ca * 0.5));
-                }
-                const worst = (o, alpha) => Math.min(...samples.map((v) => contrast(mix(v, o.veil, alpha), o.ink)));
-                const best = INKS[night > 0.45 ? 1 : 0];
-                let alpha = 0;
-                while (alpha < 0.7 && worst(best, alpha) < 5) alpha += 0.03;
-                ink = { ...best, alpha };
-                hero.classList.toggle('dark', ink.dark);
-            }
-            function drawVeil(c) {
-                if (!ink.alpha) return;
-                const edge = text.bottom, end = edge + 150, g = c.createLinearGradient(0, 0, 0, end);
-                for (let k = 0; k <= 6; k++) g.addColorStop(lerp(edge / end, 1, k / 6), rgba(ink.veil, (ink.alpha * (1 - smooth(k / 6))).toFixed(3)));
-                c.fillStyle = g; c.fillRect(0, 0, SW, SH);
-            }
-
-            /* ---------- hero: landmarks, one per project ---------- */
-            // x is a share of the width, l the hill it stands on: [wide, narrow]
+            // home spots, as [x, y, tilt], y measured down the desk
             const SPOTS = {
-                castle: { x: [0.85, 0.8], l: [1, 0], w: 72, h: 62 },
-                stadium: { x: [0.53, 0.49], l: [3, 0], w: 84, h: 50 },
-                stock: { x: [0.12, 0.17], l: [3, 0], w: 62, h: 54 },
-                casino: { x: [0.31, 0.18], l: [2, 3], w: 72, h: 58 },
-                btc: { x: [0.72, 0.5], l: [3, 3], w: 44, h: 60 },
-                gifts: { x: [0.92, 0.83], l: [3, 3], w: 54, h: 42 },
+                stock: [[0.15, 0.25, -7], [0.27, 0.32, -6]], stadium: [[0.85, 0.24, 6], [0.74, 0.32, 4]],
+                castle: [[0.13, 0.74, 5], [0.26, 0.585, -4]], casino: [[0.38, 0.77, -3], [0.74, 0.585, 5]],
+                btc: [[0.61, 0.78, 0], [0.26, 0.85, 0]], gifts: [[0.86, 0.74, -9], [0.74, 0.85, 8]],
             };
-            const landmarks = [...document.querySelectorAll('.landmark')].map((el) => {
-                const m = { el, id: el.dataset.l, ...SPOTS[el.dataset.l], on: false, lit: 0, x0: 0, y0: 0, layer: 1, s: 1, moved: null };
-                const set = (on) => () => { m.on = on; if (reduced) { m.lit = on ? 1 : 0; drawScene(0); } };
-                el.addEventListener('pointerenter', set(true));
-                el.addEventListener('pointerleave', set(false));
-                el.addEventListener('focus', set(true));
-                el.addEventListener('blur', set(false));
-                return m;
-            });
-            function placeLandmarks() {
-                const k = narrow ? 1 : 0;
-                for (const m of landmarks) {
-                    m.layer = m.l[k];
-                    m.x0 = m.x[k] * SW;
-                    m.s = narrow ? clamp(SW / 350, 0.85, 1.5) : S * 0.82;
-                    const half = m.w * 0.4 * m.s;
-                    // stand on the lowest ground under the walls; the hill hides the rest
-                    m.y0 = Math.max(ridge(m.layer, m.x0 - half), ridge(m.layer, m.x0), ridge(m.layer, m.x0 + half)) + 3 * m.s;
-                    m.el.style.width = `${m.w * m.s}px`;
-                    m.el.style.height = `${m.h * m.s}px`;
-                    m.moved = null;
+            const things = [...document.querySelectorAll('.thing')].map((el) => ({ el, art: el.firstElementChild, id: el.dataset.t, bw: +el.dataset.w, bh: +el.dataset.h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, held: false }));
+            let W, H, edge, top = 10;
+
+            function place() {
+                const r = hero.getBoundingClientRect(), narrow = r.width < 700;
+                W = r.width; H = r.height;
+                const s = narrow ? clamp(Math.min(W / 390, H / 688), 0.78, 1.7) * (H < 620 ? 0.66 : 0.74) : clamp(Math.min(W / 1366, H / 748), 0.68, 1.6);
+                const dw = narrow ? 168 * clamp(H / 688, 0.8, 1.5) : 272 * s, dh = dw * 0.86;
+                edge = dh * 0.94;
+                hero.style.setProperty('--edge', `${edge}px`);
+                Object.assign(dog.style, { width: `${dw}px`, height: `${dh}px`, top: `${edge - dh * 0.86}px` });
+                title.style.fontSize = `${narrow ? Math.min(W * 0.15, 90) : Math.min(W * 0.098, H * 0.2)}px`;
+                title.style.transform = `translateY(${edge + (H - edge) * (narrow ? 0.085 : 0.27)}px)`;
+                for (const t of things) {
+                    const [x, y, a] = SPOTS[t.id][narrow ? 1 : 0];
+                    Object.assign(t, { w: t.bw * s, h: t.bh * s, x: x * W, y: edge + y * (H - edge), a, vx: 0, vy: 0, va: 0 });
+                    t.r = Math.min(t.w, t.h) * 0.52;
+                    t.el.style.width = `${t.w}px`; t.el.style.height = `${t.h}px`;
+                    draw(t);
                 }
             }
-            const nearLandmark = (layer, x, y, pad) => landmarks.some((m) =>
-                layer >= m.layer && Math.abs(x - m.x0) < (m.w / 2) * m.s + pad && y > m.y0 - m.h * m.s && y - pad * 2 < m.y0 + 34);
-
-            function box(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
-            function shape(c, fill, ...p) {
-                c.beginPath();
-                for (let i = 0; i < p.length; i += 2) (i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[i], p[i + 1]));
-                c.closePath(); c.fillStyle = fill; c.fill();
-            }
-            function halo(c, x, y, r, rgb, a) {
-                const g = c.createRadialGradient(x, y, 0, x, y, r);
-                g.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${rgb},0)`);
-                c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
-            }
-            // Each draws around (0, 0), the middle of its base, y up being negative.
-            // col() paints a color in the current light; glow is how lit it is, 0-1.
-            const BUILDINGS = {
-                castle(c, t, col, glow, lamp) {
-                    if (glow > 0.05) halo(c, 0, -20, 58, '255,196,110', 0.3 * glow);
-                    const wall = col('#b8b0a1'), shade = col('#988f80'), roof = col('#a5503f');
-                    box(c, -13, -46, 26, 50, shade);
-                    for (let i = 0; i < 3; i++) box(c, -13 + i * 10, -50, 6, 5, shade);
-                    box(c, -28, -22, 56, 28, wall);
-                    for (let i = 0; i < 6; i++) box(c, -26 + i * 9.4, -26, 5.4, 5, wall);
-                    for (const x of [-34, 20]) {
-                        box(c, x, -34, 14, 40, wall);
-                        shape(c, roof, x - 3, -34, x + 7, -50, x + 17, -34);
-                    }
-                    c.fillStyle = col('#4a3a2a');
-                    c.beginPath(); c.arc(0, -9, 7, Math.PI, 0); c.lineTo(7, 6); c.lineTo(-7, 6); c.fill();
-                    for (const [x, y] of [[-29, -26], [25, -26], [-6, -39], [3, -39]]) box(c, x, y, 4, 7, lamp);
-                    c.strokeStyle = col('#4b4237'); c.lineWidth = 1.2;
-                    c.beginPath(); c.moveTo(0, -46); c.lineTo(0, -64); c.stroke();
-                    const f = Math.sin(t * 4) * 1.6;
-                    c.fillStyle = col('#c4553f');
-                    c.beginPath(); c.moveTo(0, -64); c.quadraticCurveTo(7, -64 + f, 14, -60 + f); c.lineTo(0, -56); c.fill();
-                },
-                casino(c, t, col, glow, lamp) {
-                    if (glow > 0.05) halo(c, 0, -26, 66, '255,120,140', 0.34 * glow);
-                    const wall = col('#8a3f4c'), gold = col('#dbb25c');
-                    box(c, -34, -26, 68, 32, wall);
-                    box(c, -17, -42, 34, 48, col('#743341'));
-                    box(c, -36, -28, 72, 3, gold);
-                    box(c, -19, -44, 38, 3, gold);
-                    for (let i = 0; i < 3; i++) { box(c, -30 + i * 5, -20, 3, 6, lamp); box(c, 17 + i * 5, -20, 3, 6, lamp); }
-                    // bulbs chase each other round the sign
-                    rr(c, -14, -37, 28, 13, 2); c.fillStyle = col('#3a1a22'); c.fill();
-                    c.fillStyle = glow > 0.3 ? '#ffe2a0' : gold;
-                    c.font = '800 6.4px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-                    c.fillText('CASINO', 0, -30.2);
-                    for (let i = 0; i < 14; i++) {
-                        const on = (i + Math.floor(t * 5)) % 3 === 0;
-                        const x = i < 7 ? -12 + i * 4 : 12 - (i - 7) * 4;
-                        dot(c, x, i < 7 ? -39 : -22, 1.1);
-                        c.fillStyle = on && glow > 0.1 ? '#fff3c4' : `rgba(255,214,120,${0.35 + 0.3 * glow})`; c.fill();
-                    }
-                    box(c, -7, -14, 14, 20, col('#3a1a22'));
-                    box(c, -5, -12, 10, 18, lamp);
-                    // a diamond turning on the roof
-                    const w = 6 * Math.abs(Math.cos(t * 1.2)) + 1;
-                    shape(c, glow > 0.3 ? '#ff8f9c' : col('#d9536a'), 0, -62, w, -53, 0, -44, -w, -53);
-                },
-                stadium(c, t, col, glow) {
-                    if (glow > 0.05) {
-                        for (const x of [-36, 36]) {
-                            const g = c.createLinearGradient(x, -44, x * 0.1, -8);
-                            g.addColorStop(0, `rgba(255,248,214,${0.6 * glow})`); g.addColorStop(1, 'rgba(255,248,214,0)');
-                            shape(c, g, x, -46, x * 0.72, -8, -x * 0.5, -8);
-                        }
-                    }
-                    for (const x of [-36, 36]) {
-                        box(c, x - 1, -42, 2, 46, col('#6d7580'));
-                        rr(c, x - 7, -49, 14, 8, 1.5); c.fillStyle = col('#525a66'); c.fill();
-                        for (let i = 0; i < 6; i++) { dot(c, x - 4.5 + (i % 3) * 4.5, -47 + (i > 2 ? 4 : 0), 1.4); c.fillStyle = glow > 0.1 ? '#fffbe6' : col('#d8dde2'); c.fill(); }
-                    }
-                    c.fillStyle = col('#7d6d8d');
-                    c.beginPath(); c.moveTo(-40, -20); c.lineTo(-33, 6); c.lineTo(33, 6); c.lineTo(40, -20); c.fill();
-                    c.fillStyle = col('#97869f');
-                    c.beginPath(); c.ellipse(0, -20, 40, 10, 0, 0, TAU); c.fill();
-                    c.fillStyle = glow > 0.3 ? '#7fbf62' : col('#6f9f57');
-                    c.beginPath(); c.ellipse(0, -18.5, 28, 6, 0, 0, TAU); c.fill();
-                    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.8;
-                    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 9, -23 + Math.abs(i) * 0.7); c.lineTo(i * 9.6, -14 - Math.abs(i) * 0.8); c.stroke(); }
-                    for (let i = -3; i <= 3; i++) box(c, i * 9 - 2.5, -8, 5, 9, col('#5d4f6b'));
-                },
-                btc(c, t, col, glow) {
-                    if (glow > 0.05) halo(c, 0, -44, 44, '255,176,84', 0.45 * glow);
-                    box(c, -2, -34, 4, 42, col('#7a5a3c'));
-                    shape(c, col('#9c744c'), -16, -22, 13, -22, 19, -17, 13, -12, -16, -12);
-                    c.save();
-                    c.translate(0, -44);
-                    c.scale(0.86 + 0.14 * Math.cos(t * 0.9), 1);
-                    dot(c, 0, 0, 14); c.fillStyle = glow > 0.3 ? '#f0a045' : col('#dd8f3c'); c.fill();
-                    c.strokeStyle = col('#a8642a'); c.lineWidth = 2; c.stroke();
-                    c.fillStyle = '#fff8ec';
-                    c.font = '800 16px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-                    c.fillText('B', 0.5, 1);
-                    for (const x of [-2.6, 1.4]) { c.fillRect(x, -8.6, 1.7, 3.4); c.fillRect(x, 5.4, 1.7, 3.4); }
-                    c.restore();
-                },
-                stock(c, t, col, glow) {
-                    if (glow > 0.05) halo(c, 0, -34, 50, '150,205,255', 0.32 * glow);
-                    for (const x of [-20, 17]) box(c, x, -20, 3, 28, col('#6d5a48'));
-                    rr(c, -30, -52, 60, 34, 3); c.fillStyle = col('#4a5a6c'); c.fill();
-                    rr(c, -27, -49, 54, 28, 2); c.fillStyle = glow > 0.3 ? '#eaf4ff' : col('#f3eee4'); c.fill();
-                    const y = (x) => -26 - (x + 24) * 0.3 - 3 * Math.sin(x * 0.28 + t * 0.7) - 1.6 * Math.sin(x * 0.7 + t);
-                    c.beginPath();
-                    for (let x = -24; x <= 22; x += 2) c.lineTo(x, y(x));
-                    c.strokeStyle = col('#3f7a5a'); c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke();
-                    dot(c, 22, y(22), 2.4); c.fillStyle = col('#3f7a5a'); c.fill();
-                },
-                gifts(c, t, col, glow) {
-                    if (glow > 0.05) halo(c, 0, -14, 46, '255,150,170', 0.34 * glow);
-                    box(c, 8, -16, 18, 22, col('#5f8a8a')); box(c, 15, -16, 4, 22, col('#f0e2c0'));
-                    box(c, 6.5, -19, 21, 5, col('#6d9b9b'));
-                    const hop = Math.max(0, Math.sin(t * 1.4)) ** 8 * 3;
-                    c.save(); c.translate(-7, -hop);
-                    box(c, -17, -24, 34, 32, col('#c0566d')); box(c, -3, -24, 6, 32, col('#f4dfae'));
-                    box(c, -19, -29, 38, 7, col('#d1677d')); box(c, -3, -29, 6, 7, col('#f4dfae'));
-                    c.strokeStyle = col('#f4dfae'); c.lineWidth = 2.6;
-                    c.beginPath(); c.ellipse(-6, -33, 6, 3.6, 0.5, 0, TAU); c.stroke();
-                    c.beginPath(); c.ellipse(6, -33, 6, 3.6, -0.5, 0, TAU); c.stroke();
-                    c.restore();
-                },
-            };
-
-            // a small horde shuffles along the castle's ridge; its archers see to them
-            function drawZombie(c, x, y, s, t, col) {
-                const step = Math.sin(t * 5) * 1.6 * s;
-                c.strokeStyle = col('#3f4a55'); c.lineWidth = 1.8 * s;
-                c.beginPath(); c.moveTo(x - step, y); c.lineTo(x, y - 4 * s); c.lineTo(x + step, y); c.stroke();
-                box(c, x - 2 * s, y - 9 * s, 4 * s, 5.5 * s, col('#5b6470'));
-                c.strokeStyle = col('#8fb068');
-                c.beginPath(); c.moveTo(x, y - 7.6 * s); c.lineTo(x + 5.4 * s, y - 8 * s + step * 0.3); c.stroke();
-                dot(c, x + 0.6 * s, y - 11 * s, 2.7 * s); c.fillStyle = col('#8fb068'); c.fill();
-            }
-            function drawHorde(c, time, off, col) {
-                const castle = landmarks.find((m) => m.id === 'castle'), s = castle.s;
-                const gate = castle.x0 - castle.w * 0.36 * s, from = narrow ? -20 : lerp(-20, gate, 0.34), run = gate - from;
-                for (let j = 0; j < 7; j++) {
-                    const q = ((time * 9 * s) / run + j / 7 + h1(j + 4) * 0.08) % 1, dies = 0.74 + h1(j + 13) * 0.18;
-                    if (q > dies + 0.03) continue;
-                    const wx = from + q * run, x = wx - off, y = ridge(castle.layer, wx) + 1.5 * s;
-                    if (q > dies) {
-                        const f = (q - dies) / 0.03;
-                        dot(c, x, y - 5 * s, (3 + f * 6) * s); c.fillStyle = `rgba(225,235,205,${0.5 * (1 - f)})`; c.fill();
-                        continue;
-                    }
-                    if (q > dies - 0.025) {
-                        const f = (q - dies + 0.025) / 0.025, x1 = castle.x0 - off - 27 * s, y1 = castle.y0 - 46 * s;
-                        const ax = lerp(x1, x, f), ay = lerp(y1, y - 6 * s, f) - Math.sin(f * Math.PI) * 14 * s;
-                        c.strokeStyle = col('#5a4630'); c.lineWidth = 1.3 * s;
-                        c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 6 * s, ay - (1 - f * 2) * 2 * s); c.stroke();
-                    }
-                    c.globalAlpha = clamp(q * 10);
-                    drawZombie(c, x, y, s, time + j * 0.4, col);
-                    c.globalAlpha = 1;
-                }
+            function draw(t) {
+                t.el.style.transform = `translate(${(t.x - t.w / 2).toFixed(1)}px, ${(t.y - t.h / 2).toFixed(1)}px)`;
+                t.art.style.transform = `rotate(${t.a.toFixed(1)}deg)`;
             }
 
-            const lean = { x: 0, to: 0 };
-            function drawScene(time) {
-                const c = sc, W = SW, H = SH, hour = hourNow();
-                const phase = skyPhase(hour), i0 = Math.floor(phase) % 4, f = phase - Math.floor(phase);
-                const a = SKIES[i0], b = SKIES[(i0 + 1) % 4];
-                const top = mix(a.top, b.top, f), mid = mix(a.mid, b.mid, f), bot = mix(a.bot, b.bot, f);
-                const far = mix(a.far, b.far, f), near = mix(a.near, b.near, f), sun = mix(a.sun, b.sun, f);
-                const glow = lerp(a.glow, b.glow, f), night = lerp(a.night, b.night, f), star = lerp(a.star, b.star, f);
-                const cloudC = mix(a.cloud, b.cloud, f), ca = lerp(a.ca, b.ca, f);
-                pickInk(phase, night, top, mid, bot, cloudC, ca);
-
-                let g = c.createLinearGradient(0, 0, 0, H * (horizon + 0.22));
-                g.addColorStop(0, rgba(top)); g.addColorStop(0.6, rgba(mid)); g.addColorStop(1, rgba(bot));
-                c.fillStyle = g; c.fillRect(0, 0, W, H);
-
-                if (star > 0.01) {
-                    for (const s of stars) {
-                        c.fillStyle = `rgba(255,250,235,${(star * (0.45 + 0.45 * Math.sin(time * 1.3 + s.p))).toFixed(3)})`;
-                        dot(c, s.x, s.y, s.r); c.fill();
+            /* pick up, throw, or just click to open */
+            let running = false;
+            const wake = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } };
+            for (const t of things) {
+                let grab = null, dragged = false;
+                t.el.addEventListener('dragstart', (e) => e.preventDefault());
+                t.el.addEventListener('pointerdown', (e) => {
+                    if (e.button) return;
+                    dragged = false;
+                    grab = { id: e.pointerId, dx: t.x - e.clientX, dy: t.y - e.clientY, x: e.clientX, y: e.clientY, at: e.timeStamp };
+                });
+                t.el.addEventListener('pointermove', (e) => {
+                    if (!grab || e.pointerId !== grab.id) return;
+                    if (!dragged) {
+                        if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 7) return;
+                        dragged = t.held = true;
+                        t.el.setPointerCapture(e.pointerId);
+                        t.el.classList.add('held');
+                        t.el.style.zIndex = ++top > 45 ? (top = 45) : top;
+                        t.vx = t.vy = t.va = 0;
                     }
-                }
-                if (star > 0.5 && !reduced) {
-                    const k = Math.floor(time / 8), q = ((time / 8 - k) * 8) / 0.9;
-                    if (q < 1) {
-                        const x = W * (0.5 + h1(k + 2) * 0.45) - q * 170 * S, y = H * (0.05 + h1(k + 8) * 0.12) + q * 62 * S, fade = Math.sin(q * Math.PI);
-                        g = c.createLinearGradient(x, y, x + 62 * S, y - 23 * S);
-                        g.addColorStop(0, `rgba(255,252,240,${(0.9 * fade).toFixed(3)})`); g.addColorStop(1, 'rgba(255,252,240,0)');
-                        c.strokeStyle = g; c.lineWidth = 1.6 * S;
-                        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 62 * S, y - 23 * S); c.stroke();
-                    }
-                }
-
-                const angle = angleOf(hour), [sx, sy] = onWheel(angle), [mx, my] = onWheel(angle + Math.PI), R = wheel.r;
-                if (glow > 0.01) {
-                    g = c.createRadialGradient(sx, sy, 0, sx, sy, 230 * S);
-                    g.addColorStop(0, rgba(sun, (0.7 * glow).toFixed(3))); g.addColorStop(1, rgba(sun, 0));
-                    c.fillStyle = g; c.fillRect(0, 0, W, H);
-                }
-                c.fillStyle = rgba(sun); dot(c, sx, sy, R); c.fill();
-                if (Math.cos(angle) < 0.05) {
-                    const m = clamp((0.05 - Math.cos(angle)) * 5);
-                    g = c.createRadialGradient(mx, my, 0, mx, my, 120 * S);
-                    g.addColorStop(0, `rgba(230,232,250,${(0.28 * m).toFixed(3)})`); g.addColorStop(1, 'rgba(230,232,250,0)');
-                    c.fillStyle = g; c.fillRect(0, 0, W, H);
-                    // a crescent: the outer edge, then the inner one back
-                    c.fillStyle = `rgba(244,240,228,${m.toFixed(3)})`;
-                    c.save(); c.translate(mx, my); c.rotate(-0.55); c.scale(R * 0.8, R * 0.8);
-                    c.beginPath(); c.arc(0, 0, 1, 1.1, -1.1); c.arc(0.62, 0, 0.91, -1.76, 1.76, true);
-                    c.fill(); c.restore();
-                }
-
-                c.fillStyle = rgba(cloudC, (ca * 0.5).toFixed(3));
-                for (const cl of clouds) {
-                    const x = ((cl.x + time * cl.v) % (W + 400)) - 200;
-                    c.beginPath();
-                    for (let k = 0; k < 5; k++) {
-                        const ex = x + (k - 2) * 30 * cl.s, ey = cl.y + (k % 2 ? -5 : 4) * cl.s, rx = (46 - Math.abs(k - 2) * 8) * cl.s;
-                        c.moveTo(ex + rx, ey);
-                        c.ellipse(ex, ey, rx, (15 - Math.abs(k - 2) * 2.5) * cl.s, 0, 0, TAU);
-                    }
-                    c.fill();
-                }
-                drawVeil(c);
-
-                const snowC = mix(hx('#ffffff'), near, 0.1 + night * 0.55);
-                for (let i = 0; i < LAYERS; i++) {
-                    // nearer hills lean further with the cursor
-                    const off = lean.x * (4 + i * 7) * S, col = mix(far, near, i / (LAYERS - 1)), haze = mix(col, bot, 0.42 - i * 0.07);
-                    const paintIn = (hex) => rgba(mix(hx(hex), col, 0.12 + night * 0.62));
-                    if (landmarks.some((m) => m.id === 'castle' && m.layer === i)) drawHorde(c, time, off, paintIn);
-                    for (const m of landmarks) {
-                        if (m.layer !== i) continue;
-                        const lit = Math.max(night > 0.3 ? clamp((night - 0.3) * 2.2) : 0, m.lit);
-                        const px = m.x0 - off, bright = (hex) => rgba(mix(hx(hex), col, (0.12 + night * 0.62) * (1 - 0.6 * m.lit)));
-                        c.save();
-                        c.translate(px, m.y0); c.scale(m.s * (1 + 0.1 * m.lit), m.s * (1 + 0.1 * m.lit));
-                        BUILDINGS[m.id](c, time, bright, lit, lit > 0.1 ? rgba(mix(col, [255, 214, 130], 0.35 + 0.65 * lit)) : bright('#6b6257'));
-                        c.restore();
-                        const spot = `translate(${(px - (m.w * m.s) / 2).toFixed(1)}px, ${(m.y0 - m.h * m.s).toFixed(1)}px)`;
-                        if (spot !== m.moved) { m.moved = spot; m.el.style.transform = spot; }
-                    }
-
-                    c.beginPath(); c.moveTo(0, H);
-                    for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, ridge(i, x + off));
-                    c.lineTo(W, H); c.closePath();
-                    const y0 = H * (horizon - 0.07 + ((0.91 - horizon) / 4) * i);
-                    g = c.createLinearGradient(0, y0, 0, y0 + 150 * S);
-                    if (snowing) g.addColorStop(0, rgba(mix(col, snowC, 0.6)));
-                    g.addColorStop(snowing ? 0.55 : 0, rgba(col)); g.addColorStop(1, rgba(haze));
-                    c.fillStyle = g; c.fill();
-                    if (snowing) {
-                        c.beginPath();
-                        for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, ridge(i, x + off) + S);
-                        c.strokeStyle = rgba(snowC, 0.75); c.lineWidth = (1.5 + i * 0.5) * S; c.stroke();
-                    }
-                    if (i < 2) continue;
-                    const sp = (46 + (4 - i) * 14) * S, ts = (0.55 + (i - 2) * 0.35) * S;
-                    for (let k = Math.floor(off / sp) - 1; k < (off + W) / sp + 1; k++) {
-                        if (h1(k * 3.3 + i * 17) < 0.5) continue;
-                        const wx = k * sp + h1(k + i * 9) * sp * 0.7, x = wx - off, y = ridge(i, wx) + 3, r = (8 + h1(k * 1.7 + i) * 6) * ts;
-                        if (nearLandmark(i, wx, y, r * 1.6)) continue;
-                        c.fillStyle = rgba(col);
-                        c.fillRect(x - 1.2 * ts, y - r * 1.1, 2.4 * ts, r * 1.2);
-                        c.beginPath();
-                        c.arc(x - r * 0.7, y - r * 1.2, r * 0.8, 0, TAU);
-                        c.moveTo(x + r * 1.55, y - r * 1.25);
-                        c.arc(x + r * 0.7, y - r * 1.25, r * 0.85, 0, TAU);
-                        c.moveTo(x + r, y - r * 1.75);
-                        c.arc(x, y - r * 1.75, r, 0, TAU);
-                        c.fill();
-                        if (snowing) {
-                            c.fillStyle = rgba(snowC, 0.8);
-                            c.beginPath(); c.arc(x, y - r * 1.75, r, Math.PI * 1.08, Math.PI * 1.92); c.quadraticCurveTo(x, y - r * 2.1, x - r * 0.97, y - r * 2); c.fill();
-                        }
-                    }
-                }
-
-                for (const s of flakes) {
-                    dot(c, (s.x + Math.sin(time * 0.6 + s.p) * 16 + time * 5) % W, (s.y + time * s.v) % H, s.r);
-                    c.fillStyle = `rgba(255,255,255,${(0.75 - night * 0.3).toFixed(2)})`; c.fill();
-                }
+                    const nx = clamp(e.clientX + grab.dx, 0, W), ny = clamp(e.clientY + grab.dy, 0, H), dt = Math.max(e.timeStamp - grab.at, 4) / 1000;
+                    t.vx += ((nx - t.x) / dt - t.vx) * 0.4; t.vy += ((ny - t.y) / dt - t.vy) * 0.4;
+                    grab.at = e.timeStamp;
+                    t.x = nx; t.y = ny;
+                    t.a += clamp(t.vx * 0.0015, -2, 2);
+                    draw(t); wake();
+                });
+                const drop = (e) => {
+                    if (!grab) return;
+                    // held still before letting go: put down, not thrown
+                    if (e.timeStamp - grab.at > 90) t.vx = t.vy = 0;
+                    grab = null;
+                    if (!t.held) return;
+                    t.held = false;
+                    t.vx = clamp(t.vx, -2600, 2600); t.vy = clamp(t.vy, -2600, 2600);
+                    t.va = clamp(t.vx * 0.25, -420, 420);
+                    t.el.classList.remove('held');
+                    wake();
+                };
+                t.el.addEventListener('pointerup', drop);
+                t.el.addEventListener('pointercancel', drop);
+                t.el.addEventListener('click', (e) => { if (dragged) { e.preventDefault(); dragged = false; } });
             }
 
-            hero.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lean.to = clamp((e.clientX / SW) * 2 - 1, -1, 1); });
-            hero.addEventListener('pointerleave', () => { lean.to = 0; });
-
-            function rr(c, x, y, w, h, r) {
-                c.beginPath();
-                c.moveTo(x + r, y);
-                c.arcTo(x + w, y, x + w, y + h, r);
-                c.arcTo(x + w, y + h, x, y + h, r);
-                c.arcTo(x, y + h, x, y, r);
-                c.arcTo(x, y, x + w, y, r);
-                c.closePath();
+            let last = 0;
+            function step(now) {
+                const dt = Math.min(now - last, 32) / 1000, slow = Math.exp(-3.2 * dt);
+                last = now;
+                let moving = false;
+                for (const t of things) {
+                    if (t.held) { moving = true; continue; }
+                    t.x += t.vx * dt; t.y += t.vy * dt; t.a += t.va * dt;
+                    t.vx *= slow; t.vy *= slow; t.va *= slow;
+                    const x0 = t.w / 2, x1 = W - x0, y0 = edge + t.h / 2 + 6, y1 = H - t.h / 2 - 34;
+                    if (t.x < x0 || t.x > x1) { t.x = clamp(t.x, x0, x1); t.vx *= -0.55; t.va *= -0.6; }
+                    if (t.y < y0 || t.y > y1) {
+                        // thrown to the dog: good catch
+                        if (t.y < y0 && Math.abs(t.x - W / 2) < dog.offsetWidth * 0.6) pet();
+                        t.y = clamp(t.y, y0, y1); t.vy *= -0.55; t.va *= -0.6;
+                    }
+                }
+                things.forEach((p, i) => things.slice(i + 1).forEach((q) => {
+                    if (p.held || q.held) return;
+                    let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
+                    const over = p.r + q.r - d;
+                    if (over <= 0) return;
+                    dx /= d; dy /= d;
+                    p.x -= dx * over / 2; p.y -= dy * over / 2; q.x += dx * over / 2; q.y += dy * over / 2;
+                    const hit = (p.vx - q.vx) * dx + (p.vy - q.vy) * dy;
+                    if (hit > 0) {
+                        p.vx -= hit * dx * 0.8; p.vy -= hit * dy * 0.8; q.vx += hit * dx * 0.8; q.vy += hit * dy * 0.8;
+                        q.va += hit * 0.12; p.va -= hit * 0.08;
+                    }
+                }));
+                for (const t of things) { draw(t); if (Math.hypot(t.vx, t.vy) > 4 || Math.abs(t.va) > 2) moving = true; }
+                if (moving) requestAnimationFrame(step); else running = false;
             }
-            function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); }
 
-            /* ---------- one loop for everything ---------- */
-            let time = 0;
-            sizeScene();
-            drawScene(0);
-            let resizeTimer;
-            window.addEventListener('resize', () => {
-                clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(() => {
+            /* the husky watches the cursor, dozes off when nothing happens, likes a pat */
+            const flash = (name, ms) => { dog.classList.add(name); clearTimeout(flash[name]); flash[name] = setTimeout(() => dog.classList.remove(name), ms); };
+            let nap;
+            function stir() {
+                dog.classList.remove('asleep');
+                clearTimeout(nap);
+                nap = setTimeout(() => dog.classList.add('asleep'), 14000);
+            }
+            function look(e) {
+                stir();
+                const r = dog.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.55), d = Math.hypot(dx, dy) || 1, far = Math.min(d / 120, 1);
+                eyes.style.transform = `translate(${(dx / d * 4.5 * far).toFixed(1)}px, ${(dy / d * 3.6 * far).toFixed(1)}px)`;
+            }
+            function pet() {
+                stir();
+                if (dog.classList.contains('happy')) return;
+                flash('happy', 1300);
+                if (reduced) return;
+                const r = dog.getBoundingClientRect(), h = hero.getBoundingClientRect();
+                for (let i = 0; i < 6; i++) {
+                    const el = document.createElement('div');
+                    el.className = 'heart';
+                    el.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21C-6 9 2-3 9 1c2 1 3 3 3 4 0-1 1-3 3-4 7-4 15 8-3 20z" fill="#e8566d"/></svg>';
+                    el.style.cssText = `left:${r.left - h.left + r.width * rand(0.15, 0.85)}px;top:${r.top - h.top + r.height * rand(0.3, 0.7)}px;--dx:${rand(-40, 40)}px;animation-delay:${i * 0.07}s`;
+                    el.addEventListener('animationend', () => el.remove());
+                    hero.append(el);
+                }
+            }
+            dog.addEventListener('click', pet);
+            addEventListener('pointermove', look, { passive: true });
+            addEventListener('pointerdown', look, { passive: true });
+            addEventListener('keydown', stir);
+            stir();
+            if (!reduced) (function idle() {
+                setTimeout(() => { if (!document.hidden) flash(Math.random() < 0.7 ? 'blink' : 'twitch', 150); idle(); }, rand(1800, 5000));
+            })();
+
+            place();
+            let timer;
+            addEventListener('resize', () => {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
                     const r = hero.getBoundingClientRect();
-                    // mobile browsers resize on every scroll as the toolbar hides: only a real change redraws
-                    if (Math.abs(r.width - SW) > 1 || Math.abs(r.height - SH) > 120) { sizeScene(); drawScene(time); }
+                    // mobile browsers resize on every scroll as the toolbar hides: only a real change resets the desk
+                    if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 120) place();
                 }, 150);
             });
-            // the web font changes how much room the words take
-            document.fonts?.ready.then(() => { sizeScene(); drawScene(time); });
-
-            let last = performance.now();
-            function frame(now) {
-                const ms = Math.min(now - last, 50);
-                last = now;
-                time += ms / 1000;
-                lean.x += (lean.to - lean.x) * 0.05;
-                for (const m of landmarks) m.lit += ((m.on ? 1 : 0) - m.lit) * 0.16;
-                drawScene(time);
-                requestAnimationFrame(frame);
-            }
-            // reduced motion holds the scenery still
-            if (!reduced) requestAnimationFrame((now) => { last = now; frame(now); });
+            // everything slides onto the desk
+            if (!reduced) things.forEach((t, i) => t.el.animate(
+                [{ translate: `${t.x < W / 2 ? -W * 0.5 : W * 0.5}px 60px`, opacity: 0 }, { translate: '0 0', opacity: 1 }],
+                { duration: 750, delay: i * 70, easing: 'cubic-bezier(0.2, 1, 0.3, 1)', fill: 'backwards' }));
         })();
     </script>
 </body>

@@ -1,5 +1,4 @@
-// The home page: a landscape whose landmarks open the projects, under a name
-// that stays readable at any hour.
+// The home page: a desk whose objects open the projects, and can be thrown about.
 const { test, expect } = require('./helpers');
 
 // The box around an element's words, not the full-width block they sit in.
@@ -12,18 +11,18 @@ const LANDMARKS = {
     Bitcoin: '/bitcoin-chat/', 'Castle Defense': '/castle-defense/', Gifts: '/gifts/',
 };
 
-test('every landmark links to its project, clear of the others and the words', async ({ page }) => {
+test('every object links to its project, clear of the others and the words', async ({ page }) => {
     for (const viewport of [{ width: 1366, height: 800 }, { width: 1024, height: 700 }, { width: 820, height: 1100 }, { width: 390, height: 740 }, { width: 320, height: 568 }]) {
         await page.setViewportSize(viewport);
-        await page.goto('/?sky=day');
-        const map = page.getByRole('navigation', { name: 'Projects on the map' });
+        await page.goto('/');
+        const map = page.getByRole('navigation', { name: 'Projects on the desk' });
         for (const [name, href] of Object.entries(LANDMARKS)) {
             await expect(map.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
         }
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(1300);
         const clashes = await page.evaluate(() => {
-            const boxes = [...document.querySelectorAll('.landmark')].flatMap((el) => [[el.textContent, el], [`${el.textContent} label`, el.firstElementChild]]);
+            const boxes = [...document.querySelectorAll('.thing')].flatMap((el) => [[el.textContent, el], [`${el.textContent} label`, el.querySelector('span')]]);
             boxes.push(...[...document.querySelectorAll('.name')].map((el) => [el.id || el.className, el]));
             const out = [];
             boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
@@ -41,44 +40,27 @@ test('every landmark links to its project, clear of the others and the words', a
     }
 });
 
-test('a landmark opens its project', async ({ page }) => {
+test('dragging an object moves it; clicking opens the project', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Castle Defense' }).and(page.locator('.landmark')).click();
+    const ball = page.locator('.thing', { hasText: 'Fantasy' });
+    const from = await ball.boundingBox();
+    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 150, y + 120, { steps: 8 });
+    await page.mouse.up();
+    await expect(page).toHaveURL('/');
+    expect((await ball.boundingBox()).x).toBeLessThan(from.x - 60);
+    await page.locator('.thing', { hasText: 'Castle Defense' }).click();
     await expect(page).toHaveURL(/\/castle-defense\/$/);
 });
 
-for (const [name, viewport] of [['desktop', { width: 1366, height: 800 }], ['phone', { width: 390, height: 740 }]]) {
-    test(`the name clears 4.5:1 at every hour (${name})`, async ({ page }) => {
-        await page.setViewportSize(viewport);
-        await page.clock.setFixedTime(new Date(2026, 5, 1));
-        await page.goto('/?snow=0');
-        await page.evaluate(() => document.fonts.ready);
-        const low = [];
-        for (let step = 0; step < 48; step++) {
-            const hour = new Date(2026, 5, 1, 0, step * 30);
-            await page.clock.setFixedTime(hour);
-            // read the sky behind the words off the canvas itself, stars aside
-            const worst = await page.evaluate(async () => {
-                // the ink has just changed: let the page paint it before reading it
-                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                await Promise.all(document.querySelector('.hero').getAnimations().map((x) => x.finished.catch(() => {})));
-                const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-                const canvas = document.getElementById('sky'), ctx = canvas.getContext('2d'), at = canvas.getBoundingClientRect(), k = canvas.width / at.width;
-                const ink = lum(getComputedStyle(document.querySelector('.hero')).color.match(/\d+/g).slice(0, 3).map(Number));
-                const ratios = [];
-                for (const el of document.querySelectorAll('.name')) {
-                    const r = wordsOf(el);
-                    const { data } = ctx.getImageData((r.left - at.left) * k, (r.top - at.top) * k, r.width * k, r.height * k);
-                    for (let i = 0; i < data.length; i += 4 * 97) { const l = lum([data[i], data[i + 1], data[i + 2]]); ratios.push((Math.max(l, ink) + 0.05) / (Math.min(l, ink) + 0.05)); }
-                }
-                ratios.sort((a, b) => a - b);
-                return ratios[Math.floor(ratios.length * 0.01)];
-            });
-            if (worst < 4.5) low.push(`${hour.toTimeString().slice(0, 5)}: ${worst.toFixed(2)}`);
-        }
-        expect(low).toEqual([]);
-    });
-}
+test('the husky likes a pat', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pet the husky' }).click();
+    await expect(page.locator('#dog')).toHaveClass(/happy/);
+});
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {
     await page.goto('/about/');

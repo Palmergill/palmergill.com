@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - landing page: a landscape at the visitor's own hour whose landmarks open the projects; `?sky=dawn|day|dusk|night` and `?snow=0|1` force a look
+- `/` - landing page: a desk whose objects open the projects (drag or throw them), watched by a husky; lamplight follows the visitor's clock, or `?sky=day|dusk|night`
 - `/about/` - professional background, contact, live site stats and a card for every project
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in
