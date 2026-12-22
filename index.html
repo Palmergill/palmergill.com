@@ -11,18 +11,20 @@
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=4">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=5">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=4">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=5">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=19">
+    <link rel="preload" as="image" href="/assets/desk/desk.webp">
+    <link rel="preload" as="image" href="/assets/desk/husky.webp">
     <style>
         :root {
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -57,29 +59,33 @@
             min-height: max(560px, calc(100vh - var(--site-nav-height)));
             min-height: max(560px, calc(100svh - var(--site-nav-height)));
             overflow: hidden;
-            background: linear-gradient(#93a98f, #b3c2a8 var(--edge));
+            background: #2a1f17;
             -webkit-user-select: none;
             user-select: none;
+        }
+        /* the pictures are ray traced: scripts/desk-art */
+        .floor {
+            position: absolute;
+            inset: -12px -12px auto;
+            height: calc(var(--edge) + 24px);
+            filter: blur(5px);
+            background: linear-gradient(rgba(16, 10, 6, 0.1), rgba(12, 7, 4, 0.72)), url("/assets/desk/floor.webp") center / cover;
         }
         .desk {
             position: absolute;
             inset: var(--edge) 0 0;
-            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='700'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .13 0 0 0 0 .06 0 0 0 0 .02 1.7 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='1400' height='700' filter='url(%23w)'/%3E%3C/svg%3E") 0 0 / 1400px 700px, linear-gradient(#8a5836, #75472a);
-            box-shadow: inset 0 5px 0 #a87149, inset 0 7px 6px rgba(40, 18, 5, 0.35), 0 -8px 22px rgba(40, 30, 10, 0.2);
+            background: linear-gradient(100deg, rgba(30, 12, 4, 0.06), rgba(24, 9, 3, 0.42)), url("/assets/desk/desk.webp") 30% 0 / cover #5d3a22;
+            box-shadow: inset 0 1px 0 rgba(255, 214, 165, 0.55), inset 0 3px 3px rgba(255, 196, 135, 0.22), 0 -10px 26px rgba(0, 0, 0, 0.5);
         }
         h1.name {
             position: absolute;
             top: 0;
             left: 0;
             width: 100%;
-            text-align: center;
-            line-height: 1;
-            letter-spacing: -0.045em;
-            font-weight: 800;
-            color: #fdf1dc;
-            text-shadow: 0 2px 0 rgba(50, 22, 6, 0.55);
+            line-height: 0;
             pointer-events: none;
         }
+        h1.name img { display: block; margin: 0 auto; filter: drop-shadow(1px 4px 3px rgba(20, 8, 2, 0.5)); }
 
         #dog {
             position: absolute;
@@ -91,23 +97,21 @@
             transform: translateX(-50%);
             -webkit-tap-highlight-color: transparent;
         }
-        #dog svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        #dog i, #dog img { position: absolute; display: block; }
+        #dog .head { inset: 0; transform-origin: 50% 82%; transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1); filter: drop-shadow(1px 5px 4px rgba(15, 6, 2, 0.55)); animation: breathe 4.5s ease-in-out infinite; }
+        #dog .head > img { inset: 0; width: 100%; height: 100%; }
+        #dog .eye { width: 11%; aspect-ratio: 1; top: 56.6%; transform: translateY(-50%); border-radius: 50%; overflow: hidden; background: #cfd2d4; }
+        #dog .eye.l { left: 32.9%; }
+        #dog .eye.r { left: 56.1%; }
+        #dog .eye img { inset: 9%; width: 82%; height: 82%; }
+        #dog .head > .tongue { inset: auto; left: 46.6%; top: 75%; width: 6.8%; height: auto; transform-origin: 50% 0; }
+        @keyframes breathe { 50% { transform: scale(1.008, 1.014); } }
         #dog:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 40px; }
-        #dog .head { transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1); }
-        #dog .ear { transform-box: fill-box; transition: transform 0.25s ease; }
-        #dog .ear.l { transform-origin: 70% 100%; }
-        #dog .ear.r { transform-origin: 30% 100%; }
         #dog .shut, #dog .tongue { opacity: 0; }
-        #dog.blink .open, #dog.asleep .open, #dog.happy .open { opacity: 0; }
-        #dog.blink .shut, #dog.asleep .shut { opacity: 1; }
-        #dog .smile { opacity: 0; }
-        #dog.happy .smile, #dog.happy .tongue { opacity: 1; }
-        #dog.asleep .ear.l { transform: rotate(-16deg); }
-        #dog.asleep .ear.r { transform: rotate(16deg); }
-        #dog.twitch .ear.r { transform: rotate(13deg); }
-        #dog.happy .head { animation: wiggle 0.36s ease-in-out 3; transform-origin: 0 40px; }
-        @keyframes wiggle { 25% { transform: rotate(-4deg) translateY(-3px); } 75% { transform: rotate(4deg) translateY(-3px); } }
-        #dog .z { opacity: 0; font: 800 26px var(--sans); fill: #fff; }
+        #dog.blink .shut, #dog.asleep .shut, #dog.happy .shut, #dog.happy .tongue { opacity: 1; }
+        #dog.happy .head { animation: wiggle 0.36s ease-in-out 3; }
+        @keyframes wiggle { 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
+        #dog .z { position: absolute; left: 80%; top: 14%; opacity: 0; font: 700 20px var(--sans); color: #fff; }
         #dog.asleep .z { animation: doze 3.6s ease-out infinite; }
         #dog.asleep .z + .z { animation-delay: 1.2s; }
         @keyframes doze { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translate(26px, -46px) scale(1.2); } }
@@ -128,18 +132,17 @@
             will-change: transform;
         }
         .thing:focus-visible { outline: none; }
-        .thing i { display: block; width: 100%; height: 100%; }
-        .thing svg {
-            display: block;
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-            filter: drop-shadow(2px 5px 4px rgba(35, 14, 2, 0.5));
+        .thing i {
+            position: absolute;
+            inset: 0;
+            /* the light comes from the window, however the thing has spun */
+            filter: drop-shadow(3px 5px 4px rgba(18, 7, 1, 0.5));
             transition: transform 0.25s cubic-bezier(0.2, 1, 0.3, 1), filter 0.25s ease;
         }
-        .thing:hover svg, .thing:focus-visible svg { transform: scale(1.06); }
+        .thing img { position: absolute; left: 50%; top: 50%; max-width: none; }
+        .thing:hover i, .thing:focus-visible i { transform: scale(1.05); }
         .thing.held { cursor: grabbing; }
-        .thing.held svg { transform: scale(1.12); filter: drop-shadow(8px 22px 12px rgba(35, 14, 2, 0.42)); }
+        .thing.held i { transform: scale(1.12); filter: drop-shadow(16px 30px 14px rgba(18, 7, 1, 0.42)); }
         .thing span {
             position: absolute;
             top: calc(100% + 6px);
@@ -147,7 +150,8 @@
             padding: 3px 11px;
             transform: translateX(-50%);
             border-radius: 999px;
-            background: #fffaf0;
+            background: rgba(255, 250, 240, 0.94);
+            box-shadow: 0 1px 3px rgba(20, 8, 2, 0.4);
             font-size: 0.78rem;
             font-weight: 700;
             line-height: 1.5;
@@ -179,44 +183,23 @@
 </head>
 <body>
     <main class="hero">
+        <div class="floor"></div>
         <div class="desk"></div>
-        <h1 class="name">Palmer Gill</h1>
+        <h1 class="name"><img src="/assets/desk/name.webp" width="1500" height="332" alt="Palmer Gill"></h1>
         <button id="dog" type="button" aria-label="Pet the husky">
-            <svg viewBox="-125 -150 250 215" aria-hidden="true">
-                <g class="head">
-                    <g stroke-linejoin="round" stroke-width="12">
-                        <g class="ear l"><path d="M-74 -52 L-66 -134 L-20 -88Z" fill="#4c5560" stroke="#4c5560"/><path d="M-62 -70 L-59 -116 L-34 -88Z" fill="#e3b3a8" stroke="#e3b3a8" stroke-width="5"/></g>
-                        <g class="ear r"><path d="M74 -52 L66 -134 L20 -88Z" fill="#4c5560" stroke="#4c5560"/><path d="M62 -70 L59 -116 L34 -88Z" fill="#e3b3a8" stroke="#e3b3a8" stroke-width="5"/></g>
-                    </g>
-                    <path d="M-80 -56 C-62 -106 62 -106 80 -56 L90 -26 L82 -24 L90 -4 L78 -4 L80 14 L64 14 C48 44 24 52 0 52 C-24 52 -48 44 -64 14 L-80 14 L-78 -4 L-90 -4 L-82 -24 L-90 -26Z" fill="#4c5560" stroke="#4c5560" stroke-width="5" stroke-linejoin="round"/>
-                    <path d="M0 -34 C-6 -62 -26 -72 -44 -62 C-56 -54 -58 -44 -54 -34 C-70 -28 -80 -14 -84 -4 L-72 -2 L-74 14 L-60 14 C-46 42 -24 50 0 50 C24 50 46 42 60 14 L74 14 L72 -2 L84 -4 C80 -14 70 -28 54 -34 C58 -44 56 -54 44 -62 C26 -72 6 -62 0 -34Z" fill="#fbfaf6"/>
-                    <path d="M0 -92 C-6 -70 -5 -50 0 -30 C5 -50 6 -70 0 -92Z" fill="#fbfaf6"/>
-                    <g class="open">
-                        <g fill="#23282e"><ellipse cx="-34" cy="-24" rx="14" ry="13"/><ellipse cx="34" cy="-24" rx="14" ry="13"/></g>
-                        <g id="eyes"><g fill="#8fd0f2"><circle cx="-34" cy="-24" r="9.5"/><circle cx="34" cy="-24" r="9.5"/></g><g fill="#12161a"><circle cx="-34" cy="-24" r="4.6"/><circle cx="34" cy="-24" r="4.6"/></g><g fill="#fff"><circle cx="-31" cy="-28" r="2.6"/><circle cx="37" cy="-28" r="2.6"/></g></g>
-                    </g>
-                    <g fill="none" stroke="#23282e" stroke-width="5" stroke-linecap="round">
-                        <path class="shut" d="M-46 -24Q-34 -14 -22 -24M22 -24Q34 -14 46 -24"/>
-                        <path class="smile" d="M-46 -20Q-34 -34 -22 -20M22 -20Q34 -34 46 -20"/>
-                    </g>
-                    <path class="tongue" d="M-10 27H10V42A10 10 0 0 1 -10 42Z" fill="#ee7f8b"/>
-                    <path d="M0 14V24M-20 22Q-10 34 0 24Q10 34 20 22" fill="none" stroke="#3a3f45" stroke-width="3.5" stroke-linecap="round"/>
-                    <path d="M-14 -2Q0 -9 14 -2Q15 10 0 16Q-15 10 -14 -2Z" fill="#23282e"/><ellipse cx="-4" cy="0" rx="4" ry="2" fill="#fff" opacity=".45"/>
-                </g>
-                <g stroke="#cfcdc6" stroke-width="3" stroke-linecap="round">
-                    <path d="M-118 46C-118 24 -66 24 -66 46C-66 66 -118 66 -118 46ZM118 46C118 24 66 24 66 46C66 66 118 66 118 46Z" fill="#fbfaf6" stroke="none"/>
-                    <path d="M-100 48V58M-84 48V58M100 48V58M84 48V58"/>
-                </g>
-                <text class="z" x="74" y="-92">z</text><text class="z" x="74" y="-92">z</text>
-            </svg>
+            <i class="head">
+                <i class="eye l"><img src="/assets/desk/husky-iris.webp" alt=""></i><i class="eye r"><img src="/assets/desk/husky-iris.webp" alt=""></i>
+                <img src="/assets/desk/husky.webp" alt=""><img class="shut" src="/assets/desk/husky-shut.webp" alt=""><img class="tongue" src="/assets/desk/husky-tongue.webp" alt="">
+            </i>
+            <b class="z" aria-hidden="true">z</b><b class="z" aria-hidden="true">z</b>
         </button>
         <nav aria-label="Projects on the desk">
-            <a class="thing" data-t="stock" data-w="176" data-h="136" href="/portfolio/" draggable="false"><i><svg viewBox="-88 -68 176 136" aria-hidden="true"><rect x="-84" y="-62" width="168" height="126" rx="2" fill="#e4dccb"/><rect x="-86" y="-66" width="168" height="126" rx="2" fill="#f8f3e6"/><text x="-2" y="-45" text-anchor="middle" font-size="17" font-weight="800" letter-spacing="1.5" fill="#26221d">THE MARKETS</text><path d="M-78 -38H74M-78 -35H74" stroke="#26221d" stroke-width="1.2"/><rect x="-78" y="-28" width="92" height="60" fill="#e6efe4"/><path d="M-72 22 L-58 10 L-46 15 L-32 -4 L-20 3 L-6 -14 L8 -21" fill="none" stroke="#2f7a55" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><g stroke="#aaa08d" stroke-width="2.6"><path d="M22 -26h52"/><path d="M22 -18h52"/><path d="M22 -10h52"/><path d="M22 -2h52"/><path d="M22 6h52"/><path d="M22 14h52"/><path d="M22 22h52"/><path d="M22 30h52"/><path d="M22 38h52"/><path d="M22 46h52"/><path d="M-78 40h92"/><path d="M-78 48h92"/></g><path d="M-86 -3H82" stroke="#000" stroke-opacity=".07" stroke-width="3"/></svg></i><span>Portfolio</span></a>
-            <a class="thing" data-t="casino" data-w="160" data-h="130" href="/casino/" draggable="false"><i><svg viewBox="-80 -65 160 130" aria-hidden="true"><g transform="translate(-34 -8) rotate(-17)"><rect x="-32" y="-45" width="64" height="90" rx="7" fill="#fffdf7" stroke="#d9d0be"/><text x="-25" y="-25" font-size="19" font-weight="800" fill="#23201c">A</text><path d="M0 -20 C8 -8 24 0 20 11 C16 19 6 17 3 11 L8 24 L-8 24 L-3 11 C-6 17 -16 19 -20 11 C-24 0 -8 -8 0 -20Z" fill="#23201c"/></g><g transform="translate(8 -12) rotate(9)"><rect x="-32" y="-45" width="64" height="90" rx="7" fill="#fffdf7" stroke="#d9d0be"/><text x="-25" y="-25" font-size="19" font-weight="800" fill="#c23a3f">K</text><path d="M0 24 C-30 4 -22 -17 -9 -15 C-3 -14 0 -8 0 -5 C0 -8 3 -14 9 -15 C22 -17 30 4 0 24Z" fill="#c23a3f"/></g><g transform="translate(54 34)"><circle r="21" fill="#2f6b4c"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#2f6b4c" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g><g transform="translate(24 42)"><circle r="21" fill="#b83a3a"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#b83a3a" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g><g transform="translate(48 14)"><circle r="21" fill="#2c4a7c"/><circle r="17.5" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="7.5 10.8"/><circle r="12.5" fill="#2c4a7c" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g></svg></i><span>Casino</span></a>
-            <a class="thing" data-t="stadium" data-w="170" data-h="112" href="/fantasy/market/" draggable="false"><i><svg viewBox="-85 -56 170 112" aria-hidden="true"><g transform="rotate(-18)"><path d="M-82 0 C-52 -54 52 -54 82 0 C52 54 -52 54 -82 0Z" fill="#8f4a26"/><path d="M-70 -13 C-40 -46 40 -46 70 -13 C35 -32 -35 -32 -70 -13Z" fill="#b56b3f" opacity=".7"/><path d="M-56 -27 Q-46 0 -56 27M56 -27 Q46 0 56 27" fill="none" stroke="#fff" stroke-width="8"/><path d="M-27 0H27M-20 -8V8M-10 -8V8M0 -8V8M10 -8V8M20 -8V8" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g></svg></i><span>Fantasy</span></a>
-            <a class="thing" data-t="btc" data-w="104" data-h="104" href="/bitcoin-chat/" draggable="false"><i><svg viewBox="-52 -52 104 104" aria-hidden="true"><circle cy="3" r="50" fill="#a8690f"/><circle r="50" fill="#f3b13c"/><circle r="41" fill="#e2951f" stroke="#ffd98a" stroke-width="2"/><path d="M-36 -26 A44 44 0 0 1 10 -44" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/><g transform="rotate(12)" fill="none" stroke="#fff6dd" stroke-width="7.5" stroke-linejoin="round"><path d="M-10 -21V21M-17 -21H4C19 -21 19 -1 4 -1H-10M4 -1C23 -1 23 21 4 21H-17"/><path d="M-5 -21V-30M5 -21V-30M-5 21V30M5 21V30" stroke-width="6"/></g></svg></i><span>Bitcoin</span></a>
-            <a class="thing" data-t="castle" data-w="140" data-h="128" href="/castle-defense/" draggable="false"><i><svg viewBox="-70 -64 140 128" aria-hidden="true"><path d="M-62 -30 L-43 -62 L-24 -30Z M24 -30 L43 -62 L62 -30Z" fill="#c4503f"/><path d="M-60 -30H-26V62H-60Z M26 -30H60V62H26Z" fill="#dcb77f"/><path d="M-30 -20H-18V-10H-6V-20H6V-10H18V-20H30V62H-30Z" fill="#cba268"/><path d="M-15 62V32A15 15 0 0 1 15 32V62Z" fill="#6b4022"/><path d="M-48 -14H-38V4H-48Z M38 -14H48V4H38Z" fill="#6b4022"/><path d="M0 -16V-60" stroke="#6b4022" stroke-width="4"/><path d="M0 -62 L26 -53 L0 -43Z" fill="#3f6fa3"/><path d="M-56 18H-30M30 28H56M-26 12H26" stroke="#a87c43" stroke-width="2" opacity=".7"/></svg></i><span>Castle Defense</span></a>
-            <a class="thing" data-t="gifts" data-w="124" data-h="124" href="/gifts/" draggable="false"><i><svg viewBox="-62 -62 124 124" aria-hidden="true"><rect x="-56" y="-56" width="112" height="112" rx="5" fill="#c74f67"/><g fill="#fff" opacity=".22"><circle cx="-38" cy="-38" r="4"/><circle cx="-22" cy="-22" r="4"/><circle cx="38" cy="-38" r="4"/><circle cx="24" cy="-24" r="4"/><circle cx="-38" cy="38" r="4"/><circle cx="-24" cy="22" r="4"/><circle cx="38" cy="38" r="4"/><circle cx="22" cy="24" r="4"/></g><path d="M-10 -56H10V56H-10Z M-56 -10H56V10H-56Z" fill="#f4e2b0"/><path d="M0 0C-12 -40 -50 -34 -42 -12C-38 0 -14 4 0 0C14 4 38 0 42 -12C50 -34 12 -40 0 0Z M0 0L-26 32L-14 32L-10 40Z M0 0L26 32L14 32L10 40Z" fill="#fbedc4" stroke="#d2b872" stroke-width="2.5" stroke-linejoin="round"/><circle r="9" fill="#ecd290"/></svg></i><span>Gifts</span></a>
+            <a class="thing" data-t="stock" data-w="214" data-h="162" href="/portfolio/" draggable="false"><i><img src="/assets/desk/stock.webp" width="760" height="602" style="width:117.6%;height:auto" alt="" draggable="false"></i><span>Portfolio</span></a>
+            <a class="thing" data-t="casino" data-w="160" data-h="169" href="/casino/" draggable="false"><i><img src="/assets/desk/casino.webp" width="640" height="533" style="width:137.9%;height:auto" alt="" draggable="false"></i><span>Casino</span></a>
+            <a class="thing" data-t="stadium" data-w="180" data-h="104" href="/fantasy/market/" draggable="false"><i><img src="/assets/desk/stadium.webp" width="680" height="461" style="width:121.7%;height:auto" alt="" draggable="false"></i><span>Fantasy</span></a>
+            <a class="thing" data-t="btc" data-w="116" data-h="116" href="/bitcoin-chat/" draggable="false"><i><img src="/assets/desk/btc.webp" width="420" height="420" style="width:120.5%;height:auto" alt="" draggable="false"></i><span>Bitcoin</span></a>
+            <a class="thing" data-t="castle" data-w="143" data-h="153" href="/castle-defense/" draggable="false"><i><img src="/assets/desk/castle.webp" width="540" height="551" style="width:117.6%;height:auto" alt="" draggable="false"></i><span>Castle Defense</span></a>
+            <a class="thing" data-t="gifts" data-w="131" data-h="131" href="/gifts/" draggable="false"><i><img src="/assets/desk/gifts.webp" width="600" height="600" style="width:147.4%;height:auto" alt="" draggable="false"></i><span>Gifts</span></a>
         </nav>
         <div class="dim"></div>
     </main>
@@ -225,7 +208,7 @@
     <script src="/shared/analytics.js?v=1"></script>
     <script>
         (() => {
-            const hero = document.querySelector('.hero'), dog = document.getElementById('dog'), eyes = document.getElementById('eyes'), title = document.querySelector('.name');
+            const hero = document.querySelector('.hero'), dog = document.getElementById('dog'), eyes = document.querySelectorAll('.eye img'), title = document.querySelector('.name'), plate = title.firstElementChild;
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
             const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
 
@@ -240,23 +223,23 @@
 
             // home spots, as [x, y, tilt], y measured down the desk
             const SPOTS = {
-                stock: [[0.15, 0.25, -7], [0.27, 0.32, -6]], stadium: [[0.85, 0.24, 6], [0.74, 0.32, 4]],
-                castle: [[0.13, 0.74, 5], [0.26, 0.585, -4]], casino: [[0.38, 0.77, -3], [0.74, 0.585, 5]],
-                btc: [[0.61, 0.78, 0], [0.26, 0.85, 0]], gifts: [[0.86, 0.74, -9], [0.74, 0.85, 8]],
+                stock: [[0.14, 0.24, -7], [0.27, 0.315, -6]], stadium: [[0.85, 0.24, 6], [0.74, 0.32, 4]],
+                castle: [[0.13, 0.74, 5], [0.26, 0.585, -4]], casino: [[0.38, 0.745, -3], [0.74, 0.585, 5]],
+                btc: [[0.61, 0.765, 0], [0.26, 0.85, 0]], gifts: [[0.86, 0.74, -9], [0.74, 0.85, 8]],
             };
-            const things = [...document.querySelectorAll('.thing')].map((el) => ({ el, art: el.firstElementChild, id: el.dataset.t, bw: +el.dataset.w, bh: +el.dataset.h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, held: false }));
+            const things = [...document.querySelectorAll('.thing')].map((el) => ({ el, art: el.querySelector('img'), id: el.dataset.t, bw: +el.dataset.w, bh: +el.dataset.h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, held: false }));
             let W, H, edge, top = 10;
 
             function place() {
                 const r = hero.getBoundingClientRect(), narrow = r.width < 700;
                 W = r.width; H = r.height;
-                const s = narrow ? clamp(Math.min(W / 390, H / 688), 0.78, 1.7) * (H < 620 ? 0.66 : 0.74) : clamp(Math.min(W / 1366, H / 748), 0.68, 1.6);
-                const dw = narrow ? 168 * clamp(H / 688, 0.8, 1.5) : 272 * s, dh = dw * 0.86;
-                edge = dh * 0.94;
+                const s = narrow ? clamp(Math.min(W / 390, H / 688), 0.78, 1.7) * (H < 620 ? 0.56 : 0.66) : clamp(Math.min(W / 1366, H / 748), 0.68, 1.6);
+                const dw = narrow ? 196 * clamp(H / 688, 0.8, 1.5) : 310 * s, dh = dw * 2.5 / 2.8;
+                edge = dh * 0.824;
                 hero.style.setProperty('--edge', `${edge}px`);
-                Object.assign(dog.style, { width: `${dw}px`, height: `${dh}px`, top: `${edge - dh * 0.86}px` });
-                title.style.fontSize = `${narrow ? Math.min(W * 0.15, 90) : Math.min(W * 0.098, H * 0.2)}px`;
-                title.style.transform = `translateY(${edge + (H - edge) * (narrow ? 0.085 : 0.27)}px)`;
+                Object.assign(dog.style, { width: `${dw}px`, height: `${dh}px`, top: '0px' });
+                plate.style.width = `${narrow ? Math.min(W * 0.92, 560) : Math.min(W * 0.5, H * 1.05)}px`; plate.style.height = 'auto';
+                title.style.transform = `translateY(${edge + (H - edge) * (narrow ? 0.055 : 0.235)}px)`;
                 for (const t of things) {
                     const [x, y, a] = SPOTS[t.id][narrow ? 1 : 0];
                     Object.assign(t, { w: t.bw * s, h: t.bh * s, x: x * W, y: edge + y * (H - edge), a, vx: 0, vy: 0, va: 0 });
@@ -267,7 +250,7 @@
             }
             function draw(t) {
                 t.el.style.transform = `translate(${(t.x - t.w / 2).toFixed(1)}px, ${(t.y - t.h / 2).toFixed(1)}px)`;
-                t.art.style.transform = `rotate(${t.a.toFixed(1)}deg)`;
+                t.art.style.transform = `translate(-50%, -50%) rotate(${t.a.toFixed(1)}deg)`;
             }
 
             /* pick up, throw, or just click to open */
@@ -360,7 +343,7 @@
             function look(e) {
                 stir();
                 const r = dog.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.55), d = Math.hypot(dx, dy) || 1, far = Math.min(d / 120, 1);
-                eyes.style.transform = `translate(${(dx / d * 4.5 * far).toFixed(1)}px, ${(dy / d * 3.6 * far).toFixed(1)}px)`;
+                for (const eye of eyes) eye.style.transform = `translate(${(dx / d * 13 * far).toFixed(1)}%, ${(dy / d * 9 * far).toFixed(1)}%)`;
             }
             function pet() {
                 stir();
@@ -383,7 +366,7 @@
             addEventListener('keydown', stir);
             stir();
             if (!reduced) (function idle() {
-                setTimeout(() => { if (!document.hidden) flash(Math.random() < 0.7 ? 'blink' : 'twitch', 150); idle(); }, rand(1800, 5000));
+                setTimeout(() => { if (!document.hidden) flash('blink', 140); idle(); }, rand(1800, 5000));
             })();
 
             place();
