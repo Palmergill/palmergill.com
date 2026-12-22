@@ -1,5 +1,5 @@
 // The home page: a landscape whose landmarks open the projects, a sun that
-// can be dragged through the day, and words that stay readable at any hour.
+// can be dragged through the day, a coin to call, and a name that stays readable at any hour.
 const { test, expect } = require('./helpers');
 
 // The box around an element's words, not the full-width block they sit in.
@@ -24,15 +24,15 @@ test('every landmark links to its project, clear of the others and the words', a
         await page.waitForTimeout(300);
         const clashes = await page.evaluate(() => {
             const boxes = [...document.querySelectorAll('.landmark')].flatMap((el) => [[el.textContent, el], [`${el.textContent} label`, el.firstElementChild]]);
-            boxes.push(...[...document.querySelectorAll('.hero-inner > *')].map((el) => [el.className, el]));
+            boxes.push(...[...document.querySelectorAll('.name, #coin, #coin-says, .calls')].map((el) => [el.id || el.className, el]));
             const out = [];
             boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
-                if (x.contains(y) || y.contains(x) || (x.closest('.hero-inner') && y.closest('.hero-inner'))) return;
-                const at = (el) => (el.closest('.hero-inner') ? wordsOf(el) : el.getBoundingClientRect()), p = at(x), q = at(y);
+                if (x.contains(y) || y.contains(x)) return;
+                const at = (el) => (el.matches('.name') ? wordsOf(el) : el.getBoundingClientRect()), p = at(x), q = at(y);
                 if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`${a} / ${b}`);
             }));
             for (const [name, el] of boxes) {
-                const r = el.closest('.hero-inner') ? wordsOf(el) : el.getBoundingClientRect();
+                const r = el.matches('.name') ? wordsOf(el) : el.getBoundingClientRect();
                 if (r.left < 0 || r.right > innerWidth) out.push(`${name} off screen`);
             }
             return out;
@@ -56,8 +56,8 @@ test('the sun drags round to night, and the button returns to now', async ({ pag
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + 230, y + 200, { steps: 6 });
-    await page.mouse.move(x + 120, y + 640, { steps: 6 });
+    await page.mouse.move(x + 520, y + 200, { steps: 6 });
+    await page.mouse.move(x + 120, y + 560, { steps: 6 });
     await page.mouse.up();
     const minutes = Number(await sun.getAttribute('aria-valuenow'));
     expect(minutes > 20 * 60 || minutes < 4 * 60, `${minutes} is night`).toBe(true);
@@ -75,7 +75,7 @@ test('the arrow keys move the sun', async ({ page }) => {
 });
 
 for (const [name, viewport] of [['desktop', { width: 1366, height: 800 }], ['phone', { width: 390, height: 740 }]]) {
-    test(`the words clear 4.5:1 at every hour (${name})`, async ({ page }) => {
+    test(`the name clears 4.5:1 at every hour (${name})`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.goto('/?sky=night&snow=0');
@@ -94,7 +94,7 @@ for (const [name, viewport] of [['desktop', { width: 1366, height: 800 }], ['pho
                 const canvas = document.getElementById('sky'), ctx = canvas.getContext('2d'), at = canvas.getBoundingClientRect(), k = canvas.width / at.width;
                 const ink = lum(getComputedStyle(document.querySelector('.hero')).color.match(/\d+/g).slice(0, 3).map(Number));
                 const ratios = [];
-                for (const el of document.querySelectorAll('.name, .role, .lede, .live-stats')) {
+                for (const el of document.querySelectorAll('.name')) {
                     const r = wordsOf(el);
                     const { data } = ctx.getImageData((r.left - at.left) * k, (r.top - at.top) * k, r.width * k, r.height * k);
                     for (let i = 0; i < data.length; i += 4 * 97) { const l = lum([data[i], data[i + 1], data[i + 2]]); ratios.push((Math.max(l, ink) + 0.05) / (Math.min(l, ink) + 0.05)); }
@@ -108,16 +108,36 @@ for (const [name, viewport] of [['desktop', { width: 1366, height: 800 }], ['pho
     });
 }
 
-test('cards lead with what anyone can open, and show today\'s map and riser', async ({ page }) => {
-    await page.route('**/api/fantasy/season-fantasy-movers*', (route) => route.fulfill({
-        json: { baseline_as_of: '2026-12-14T12:00:00Z', gainers: [{ player: { name: 'Test <b>Back</b>' }, delta: 12.34 }], fallers: [] },
-    }));
+test('calling the coin keeps a streak, and the best one survives a reload', async ({ page }) => {
+    // 1 lands heads, 0 lands tails
+    await page.addInitScript(() => {
+        const rolls = [1, 0, 0];
+        crypto.getRandomValues = (a) => { a[0] = rolls.shift() ?? 1; return a; };
+    });
     await page.goto('/');
-    await expect(page.locator('.tile h3 a')).toHaveText(['Castle Defense', 'Casino', 'Fantasy Football', 'Bitcoin Dashboard', 'Portfolio', 'Gift Board']);
+    const says = page.getByRole('status');
+    await page.getByRole('button', { name: 'Heads' }).click();
+    await expect(says).toHaveText('Heads! 1 in a row');
+    await page.getByRole('button', { name: 'Tails' }).click();
+    await expect(says).toHaveText('Tails! 2 in a row · best 2');
+    await page.getByRole('button', { name: 'Heads' }).click();
+    await expect(says).toHaveText('Tails. Try again · best 2');
+    expect(await page.evaluate(() => localStorage.getItem('pg-coin-best'))).toBe('2');
+});
+
+test('the coin settles at once with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Flip the coin again' }).click();
+    await expect(page.getByRole('status')).toHaveText(/^(Heads! 1 in a row|Tails\. Try again)$/);
+});
+
+test('About holds the projects, the contact email and the live counts', async ({ page }) => {
+    await page.goto('/about/');
+    await expect(page.locator('.projects h3 a')).toHaveText(['Castle Defense', 'Casino', 'Fantasy Football', 'Bitcoin Dashboard', 'Portfolio', 'Gift Board']);
     await expect(page.getByRole('link', { name: 'Siege' })).toHaveAttribute('href', '/castle-defense/siege/');
-    await page.locator('#work').scrollIntoViewIfNeeded();
-    await expect(page.locator('#castle-day')).toHaveText(/Today's map · day \d+/);
-    await expect(page.locator('#riser')).toHaveText('Biggest riser since Dec 14: Test <b>Back</b> +12.3');
+    await expect(page.getByRole('link', { name: 'jamespalmergill@gmail.com' })).toHaveAttribute('href', 'mailto:jamespalmergill@gmail.com');
+    await expect(page.locator('#live-stats')).toBeVisible();
 });
 
 test('a browser that can\'t offer passkeys unprompted says nothing', async ({ page }) => {

@@ -1,7 +1,7 @@
 (function () {
     const items = [
         {
-            label: "Projects",
+            label: "Home",
             href: "/",
             icon: "layout-dashboard"
         },

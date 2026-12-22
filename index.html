@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Palmer Gill — Projects</title>
+    <title>Palmer Gill</title>
     <meta name="description" content="Personal site of Palmer Gill — backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
     <link rel="canonical" href="https://palmergill.com/">
     <meta name="theme-color" content="#faf6f0">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://palmergill.com/">
-    <meta property="og:title" content="Palmer Gill — Projects">
+    <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=2">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Palmer Gill — Projects">
+    <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=2">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,11 +25,6 @@
     <link rel="stylesheet" href="/shared/site-nav.css?v=19">
     <style>
         :root {
-            --plum: #8a6d8a;
-            --rose: #b5677a;
-            --ochre: #a9843f;
-            --radius: 20px;
-            --max: 1180px;
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
         }
 
@@ -55,20 +50,14 @@
         a { color: inherit; }
         canvas { display: block; }
 
-        .wrap {
-            width: min(100%, var(--max));
-            margin: 0 auto;
-            padding: 0 28px;
-        }
-
         /* ---- hero: a landscape under the sky of the visitor's own hour ---- */
         .hero {
             --hero-ink: var(--ink);
             position: relative;
             display: flex;
             align-items: flex-start;
-            min-height: max(560px, calc(100vh - var(--site-nav-height)));
-            min-height: max(560px, calc(100svh - var(--site-nav-height)));
+            min-height: max(540px, calc(100vh - var(--site-nav-height)));
+            min-height: max(540px, calc(100svh - var(--site-nav-height)));
             overflow: hidden;
             background: #cfe0e6;
             color: var(--hero-ink);
@@ -83,12 +72,19 @@
             pointer-events: none;
         }
 
-        .hero-inner {
+        h1.name {
             position: relative;
             width: 100%;
-            padding-top: clamp(40px, 11vh, 120px);
-            padding-bottom: 40vh;
+            padding: clamp(24px, 5vh, 52px) 16px 0;
+            text-align: center;
+            font-size: clamp(3rem, 7.4vw, 5.8rem);
+            line-height: 1;
+            letter-spacing: -0.045em;
+            font-weight: 700;
+            pointer-events: none;
         }
+        .js h1.name { animation: rise 0.9s cubic-bezier(0.2, 1, 0.3, 1) backwards; }
+        @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
         /* over the canvas: one link per landmark, and the sun's drag handle */
         .landmark {
@@ -136,6 +132,11 @@
             top: 100%;
             left: 50%;
             transform: translateX(-50%);
+            margin: 5px 0;
+            padding: 2px 10px;
+            border-radius: 999px;
+            background: rgba(255, 252, 246, 0.88);
+            color: var(--ink);
             font-size: 0.74rem;
             font-weight: 700;
             white-space: nowrap;
@@ -161,267 +162,59 @@
         #sky-now b { margin-right: 6px; font-variant-numeric: tabular-nums; }
         #sky-now:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-        h1.name {
-            margin: 0 0 0 -0.03em;
-            font-size: clamp(3.1rem, 7.4vw, 5.8rem);
-            line-height: 1;
-            letter-spacing: -0.045em;
-            font-weight: 700;
-        }
-        .role {
-            margin-top: 12px;
-            font-size: clamp(1.05rem, 2.4vw, 1.2rem);
-            font-weight: 500;
-        }
-        .lede {
-            max-width: 54ch;
-            margin-top: 22px;
-            font-size: clamp(0.98rem, 1.5vw, 1.1rem);
-            font-weight: 500;
-        }
-        .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-        .links a {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            min-height: 42px;
-            padding: 0 17px;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            background: rgba(255, 255, 255, 0.6);
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
-            color: var(--ink);
-            font-size: 0.87rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
-        }
-        .links a:hover, .links a:focus-visible {
-            background: rgba(255, 255, 255, 0.9);
-            transform: translateY(-2px);
-            outline: none;
-        }
-        .links a.solid { background: var(--ink); border-color: rgba(255, 255, 255, 0.22); color: var(--bg); }
-        .links a.solid:hover, .links a.solid:focus-visible { background: var(--sage); color: #fff; }
-
-        .js .hero-inner > * {
-            opacity: 0;
-            animation: rise 0.9s cubic-bezier(0.2, 1, 0.3, 1) forwards;
-            animation-delay: calc(0.1s + var(--i) * 0.11s);
-        }
-        @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-
-        .live-stats { margin-top: 26px; }
-        .hero .live-stats:not(.is-ready) { visibility: hidden; }
-        .hero .live-stats .live, .hero .live-stats .stat span { color: inherit; }
-        .hero .live-stats .live::before { background: currentColor; }
-
-        .live-stats {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px 22px;
-        }
-        .live-stats > * { opacity: 0; transition: opacity 0.5s ease; }
-        .live-stats.is-ready > * { opacity: 1; }
-        .live-stats .live {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: var(--sage);
-        }
-        .live-stats .live::before {
-            content: "";
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--sage);
-            animation: live-pulse 2s ease-out infinite;
-        }
-        .live-stats .stat { display: flex; align-items: baseline; gap: 7px; }
-        .live-stats .stat b {
-            font-size: 1.3rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            font-variant-numeric: tabular-nums;
-        }
-        .live-stats .stat span { font-size: 0.86rem; color: var(--muted); }
-        .live-stats .stat.bump b { color: var(--sage); transition: color 0.2s ease; }
-        @keyframes live-pulse {
-            0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sage) 55%, transparent); }
-            70%, 100% { box-shadow: 0 0 0 8px transparent; }
-        }
-
-        /* ---- work: every project is a small living diagram ---- */
-        .section { padding: clamp(40px, 7vw, 84px) 0 clamp(60px, 8vw, 96px); }
-        .sec-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 16px;
-            margin-bottom: clamp(22px, 3vw, 34px);
-        }
-        .sec-head h2 {
-            font-size: clamp(1.7rem, 4.4vw, 2.7rem);
-            font-weight: 700;
-            letter-spacing: -0.035em;
-            line-height: 1.05;
-        }
-        .sec-head span { color: var(--muted); font-size: 0.86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-        .tiles {
+        /* the coin itself is drawn on the canvas, under its button */
+        .coin-game {
+            position: absolute;
+            left: 50%;
+            bottom: clamp(12px, 3vh, 30px);
+            z-index: 3;
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 18px;
-        }
-        .tile {
-            position: relative;
-            isolation: isolate;
-            display: flex;
-            flex-direction: column;
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            overflow: hidden;
-            transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.25s ease;
-        }
-        .tile:hover {
-            transform: translateY(-5px);
-            border-color: color-mix(in srgb, var(--ac) 45%, var(--line));
-            box-shadow: 0 24px 50px -18px color-mix(in srgb, var(--ac) 45%, transparent);
-        }
-        .tile:has(.tile-link:focus-visible) { outline: 2px solid var(--ac); outline-offset: 3px; }
-
-        .js .tile { opacity: 0; transform: translateY(28px); }
-        .js .tile.in { opacity: 1; transform: none; transition: opacity 0.7s ease calc(var(--n) * 70ms), transform 0.7s cubic-bezier(0.2, 1, 0.3, 1) calc(var(--n) * 70ms), box-shadow 0.35s ease, border-color 0.25s ease; }
-        .js .tile.in.settled { transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.25s ease; }
-        .js .tile.in:hover { transform: translateY(-5px); }
-
-        .motif {
-            width: 100%;
-            aspect-ratio: 4 / 3;
-            background:
-                radial-gradient(120% 100% at 0% 0%,
-                    color-mix(in srgb, var(--ac) 17%, var(--bg)),
-                    color-mix(in srgb, var(--ac) 5%, var(--bg)));
-            border-bottom: 1px solid var(--line);
-        }
-
-        .tile .pad { display: flex; flex-direction: column; flex: 1; padding: 20px 22px 22px; }
-        .tile .ey {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: var(--ac);
-        }
-        .tile .ey b { color: color-mix(in srgb, var(--ac) 50%, var(--muted)); font-weight: 700; }
-        .tile h3 {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin: 8px 0 6px;
-            font-size: clamp(1.35rem, 2.1vw, 1.6rem);
-            font-weight: 700;
-            letter-spacing: -0.025em;
-            line-height: 1.15;
-        }
-        .tile h3 a { text-decoration: none; transition: color 0.2s ease; }
-        .tile h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-        .tile h3 a:focus-visible { outline: none; }
-        .tile:hover h3 a { color: var(--ac); }
-        .tile .arrow {
-            flex: none;
-            display: grid;
-            place-items: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            font-size: 0.95rem;
-            color: var(--ac);
-            background: color-mix(in srgb, var(--ac) 11%, transparent);
-            transition: background 0.25s ease, color 0.25s ease, transform 0.35s cubic-bezier(0.2, 1, 0.3, 1);
-        }
-        .tile:hover .arrow { background: var(--ac); color: #fff; transform: rotate(-45deg); }
-        .tile p { color: var(--soft); font-size: 0.92rem; }
-
-        /* above the stretched title link so each sub-page stays clickable */
-        .subs { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-        .subs a {
-            padding: 5px 12px;
-            border-radius: 999px;
-            border: 1px solid var(--line);
-            background: var(--card);
-            color: var(--soft);
-            font-size: 0.77rem;
-            font-weight: 500;
-            text-decoration: none;
-            transition: border-color 0.16s ease, color 0.16s ease;
-        }
-        .subs a:hover, .subs a:focus-visible { border-color: var(--ac); color: var(--ac); outline: none; }
-        .subs a:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
-
-        .tile .fact { margin-top: 10px; font-weight: 600; color: var(--ink); }
-        .tile .fact b { color: var(--ac); font-variant-numeric: tabular-nums; }
-
-        .tile[data-m="stock"] { --ac: var(--sky); }
-        .tile[data-m="btc"] { --ac: var(--clay); }
-        .tile[data-m="fantasy"] { --ac: var(--plum); }
-        .tile[data-m="casino"] { --ac: var(--sage); }
-        .tile[data-m="gifts"] { --ac: var(--rose); }
-        .tile[data-m="castle"] { --ac: var(--ochre); }
-
-        /* ---- footer ---- */
-        footer {
-            border-top: 1px solid var(--line);
-            padding: 30px 0 56px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-        }
-        footer .copy { color: var(--muted); font-size: 0.88rem; }
-        .social { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-        .social a {
-            display: inline-flex;
-            align-items: center;
+            justify-items: center;
             gap: 8px;
+            transform: translateX(-50%);
+        }
+        #coin {
+            width: 84px;
+            height: 84px;
+            border: 0;
+            border-radius: 50%;
+            background: none;
+            cursor: pointer;
+        }
+        #coin:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        .calls { display: flex; gap: 8px; }
+        .calls button {
+            min-width: 92px;
+            min-height: 44px;
+            padding: 0 18px;
+            border: 0;
+            border-radius: 999px;
+            background: #f6cf6b;
+            color: var(--ink);
+            font: 700 0.95rem var(--sans);
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+        }
+        .calls button:hover { background: #ffdf8c; transform: translateY(-2px); }
+        .calls button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        .tossing .calls button { opacity: 0.55; }
+        #coin-says {
+            padding: 4px 13px;
+            border-radius: 999px;
+            background: rgba(255, 252, 246, 0.9);
+            color: var(--ink);
             font-size: 0.86rem;
-            font-weight: 500;
-            text-decoration: none;
-            color: var(--soft);
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            padding: 9px 16px;
-            transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+            font-weight: 700;
+            white-space: nowrap;
         }
-        .social a svg { display: block; width: 16px; height: 16px; fill: currentColor; }
-        .social a:hover, .social a:focus-visible { border-color: var(--sage); color: var(--sage); transform: translateY(-2px); outline: none; }
 
-        @media (max-width: 999px) {
-            /* outranks .wrap's own padding on phones */
-            .hero .hero-inner { padding-bottom: max(40vh, 390px); }
-        }
-        @media (max-width: 980px) {
-            .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
         @media (max-width: 620px) {
-            .wrap { padding: 0 20px; }
-            .tiles { grid-template-columns: 1fr; }
-            .motif { aspect-ratio: 16 / 9; }
-            .hero-inner { padding-top: 50px; }
-            #sky-now { top: 8px; min-height: 32px; }
+            /* two rows of landmarks and the coin need this much */
+            .hero { min-height: max(650px, calc(100svh - var(--site-nav-height))); }
+            h1.name { padding-top: 48px; }
+            #sky-now { top: 8px; right: 50%; min-height: 32px; transform: translateX(50%); }
+            #coin { width: 68px; height: 68px; }
+            .coin-game { gap: 6px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -436,24 +229,9 @@
     <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-    <header class="hero">
+    <main class="hero">
         <canvas id="sky" aria-hidden="true"></canvas>
-        <div class="wrap hero-inner">
-            <h1 class="name" style="--i:0">Palmer Gill</h1>
-            <p class="role" style="--i:1">Full Stack Software Engineer</p>
-            <p class="lede" style="--i:2">I build full stack software with a focus on backend systems and identity and access management at H-E-B. Explore my projects across markets, Bitcoin, and browser games. Questions or feedback are welcome. Contact me here: <a href="mailto:jamespalmergill@gmail.com">jamespalmergill@gmail.com</a>.</p>
-            <nav class="links" style="--i:3" aria-label="About Palmer">
-                <a class="solid" href="#work">See my work</a>
-                <a href="/about/">About me</a>
-                <a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">Contact on LinkedIn</a>
-                <a href="/assets/Resume2026.pdf">Résumé</a>
-            </nav>
-            <div class="live-stats" id="live-stats" style="--i:4">
-                <span class="live">Live</span>
-                <span class="stat"><b data-stat="games_played">0</b><span>games played</span></span>
-                <span class="stat"><b data-stat="page_views">0</b><span>page views</span></span>
-            </div>
-        </div>
+        <h1 class="name">Palmer Gill</h1>
         <nav aria-label="Projects on the map">
             <a class="landmark" data-l="stock" href="/portfolio/"><span>Portfolio</span></a>
             <a class="landmark" data-l="casino" href="/casino/"><span>Casino</span></a>
@@ -464,114 +242,17 @@
         </nav>
         <div id="sun" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720"><span class="hint" aria-hidden="true">Drag the sun</span></div>
         <button id="sky-now" type="button" hidden><b></b>Back to now</button>
-    </header>
+        <div class="coin-game">
+            <p id="coin-says" role="status">Heads or tails?</p>
+            <button id="coin" type="button" aria-label="Flip the coin again"></button>
+            <div class="calls" role="group" aria-label="Call the coin">
+                <button type="button" data-call="heads">Heads</button>
+                <button type="button" data-call="tails">Tails</button>
+            </div>
+        </div>
+    </main>
 
-    <div class="wrap">
-        <main>
-            <section class="section" id="work" aria-labelledby="work-title">
-                <div class="sec-head">
-                    <h2 id="work-title">Things I've built</h2>
-                    <span>06</span>
-                </div>
-                <div class="tiles">
-                    <article class="tile" data-m="castle" style="--n:0">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span id="castle-day">Browser game</span><b>01</b></div>
-                            <h3><a class="tile-link" href="/castle-defense/">Castle Defense</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>A daily tower defense puzzle with one map for everyone, and Siege, a full game of 30 waves.</p>
-                            <div class="subs">
-                                <a href="/castle-defense/">Daily puzzle</a>
-                                <a href="/castle-defense/siege/">Siege</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="casino" style="--n:1">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>Table games</span><b>02</b></div>
-                            <h3><a class="tile-link" href="/casino/">Casino</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Hold'em, craps, blackjack and High Card Flush on Vegas rules.</p>
-                            <div class="subs">
-                                <a href="/poker/">Poker</a>
-                                <a href="/craps/">Craps</a>
-                                <a href="/blackjack/">Blackjack</a>
-                                <a href="/high-card-flush/">High Card Flush</a>
-                                <a href="/craps-strategy/">Strategy Sim</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="fantasy" style="--n:2">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>NFL fantasy</span><b>03</b></div>
-                            <h3><a class="tile-link" href="/fantasy/market/">Fantasy Football</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>What betting markets think a player is worth, a draft board and a league hub.</p>
-                            <p class="fact" id="riser" hidden></p>
-                            <div class="subs">
-                                <a href="/fantasy/market/">Implied Value</a>
-                                <a href="/fantasy/rankings/">My Rankings</a>
-                                <a href="/fantasy/">League Hub</a>
-                                <a href="/fantasy/draft-order/">Draft Order</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="btc" style="--n:0">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>BTC tooling</span><b>04</b></div>
-                            <h3><a class="tile-link" href="/bitcoin-chat/">Bitcoin Dashboard</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Price, fees, mempool and blocks, with supply charted against US M2. Sample data until you sign in.</p>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="stock" style="--n:1">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>Personal finance</span><b>05</b></div>
-                            <h3><a class="tile-link" href="/portfolio/">Portfolio</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Performance against the S&amp;P 500, dividends and tax lots. Sign in to track yours; research is open to everyone.</p>
-                            <div class="subs">
-                                <a href="/portfolio/research/">Stock Research</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="tile" data-m="gifts" style="--n:2">
-                        <canvas class="motif" aria-hidden="true"></canvas>
-                        <div class="pad">
-                            <div class="ey"><span>Gift ideas</span><b>06</b></div>
-                            <h3><a class="tile-link" href="/gifts/">Gift Board</a><span class="arrow" aria-hidden="true">→</span></h3>
-                            <p>Gift ideas filed by person, and a wishlist friends can browse. Sign in to start a board.</p>
-                        </div>
-                    </article>
-                </div>
-            </section>
-        </main>
-
-        <footer>
-            <span class="copy">© 2026 Palmer Gill — built with care.</span>
-            <nav class="social" aria-label="Social links">
-                <a href="mailto:jamespalmergill@gmail.com" aria-label="Email Palmer Gill at jamespalmergill@gmail.com">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.25h17c.83 0 1.5.67 1.5 1.5v10.5c0 .83-.67 1.5-1.5 1.5h-17c-.83 0-1.5-.67-1.5-1.5V6.75c0-.83.67-1.5 1.5-1.5Zm.38 2.24v9.76h16.24V7.49l-7.28 5.31a1.44 1.44 0 0 1-1.68 0L3.88 7.49Zm1.36-.74L12 11.68l6.76-4.93H5.24Z"/></svg>
-                    jamespalmergill@gmail.com
-                </a>
-                <a href="https://github.com/Palmergill" target="_blank" rel="noopener noreferrer">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.72.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.34 9.34 0 0 1 12 6.99c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.1 10.1 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
-                    GitHub
-                </a>
-                <a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.95v5.66H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.61 0 4.27 2.38 4.27 5.47v6.27ZM5.32 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13Zm1.78 13.02H3.53V9H7.1v11.45ZM22.23 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.72V1.72C24 .77 23.21 0 22.23 0Z"/></svg>
-                    LinkedIn
-                </a>
-            </nav>
-        </footer>
-    </div>
-
-    <script src="/shared/site-nav.js?v=23"></script>
+    <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script>
         (() => {
@@ -585,16 +266,14 @@
                 n = Math.imul(n ^ (n >>> 13), 1274126177);
                 return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
             };
-            const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
-            const PALETTE = { sage: '#5b7152', clay: '#b96a4b', sky: '#5a7794', plum: '#8a6d8a', rose: '#b5677a', ochre: '#a9843f' };
 
             /* ---------- hero: landscape ---------- */
             const hero = document.querySelector('.hero');
-            const heroText = document.querySelector('.hero-inner');
+            const heroName = document.querySelector('.name');
             const sky = document.getElementById('sky');
             const sc = sky.getContext('2d');
             const params = new URLSearchParams(location.search);
-            let SW = 0, SH = 0, S = 1, narrow = false, horizon = 0.57, heroVisible = true, stars = [], clouds = [], flakes = [];
+            let SW = 0, SH = 0, S = 1, narrow = false, horizon = 0.57, stars = [], clouds = [], flakes = [];
             const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
             const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
             const rgba = (v, a = 1) => `rgba(${Math.round(v[0])},${Math.round(v[1])},${Math.round(v[2])},${a})`;
@@ -646,7 +325,7 @@
                     + Math.sin((wx / S) * 0.011 * (1 + i * 0.2) + i * 5.3) * 0.3
                     + Math.sin((wx / S) * 0.023 + i) * 0.1);
 
-            const text = { top: 0, bottom: 0, right: 0 };
+            const text = { top: 0, bottom: 0 };
             function sizeScene() {
                 const r = hero.getBoundingClientRect();
                 SW = r.width; SH = r.height;
@@ -655,33 +334,25 @@
                 sc.setTransform(DPR, 0, 0, DPR, 0, 0);
                 narrow = SW < 1000;
                 S = clamp(Math.min(SW / 680, SH / 430), 0.8, 2);
-                const pad = getComputedStyle(heroText);
-                text.top = parseFloat(pad.paddingTop);
-                text.bottom = heroText.offsetTop + heroText.offsetHeight - parseFloat(pad.paddingBottom);
-                const lede = document.querySelector('.lede');
-                text.right = lede.getBoundingClientRect().right - r.left;
-                // on a narrow screen the hills start far enough down to leave the sun a sky
-                horizon = narrow ? clamp((text.bottom + 130) / SH, 0.6, 0.74) : 0.57;
+                horizon = narrow ? 0.47 : 0.54;
+                text.top = heroName.offsetTop + parseFloat(getComputedStyle(heroName).paddingTop);
+                text.bottom = heroName.offsetTop + heroName.offsetHeight;
 
-                // the wheel keeps clear of the words: beside them, or below on a narrow screen
+                // the wheel spans the whole sky and tops out just under the name
                 wheel.r = 27 * S * (narrow ? 0.85 : 1);
+                wheel.cx = SW / 2;
                 wheel.cy = SH * (horizon - 0.02);
-                if (narrow) {
-                    wheel.cx = SW / 2;
-                    wheel.rx = SW * 0.38;
-                    wheel.ry = Math.max(44, wheel.cy - text.bottom - wheel.r * 1.2);
-                } else {
-                    wheel.rx = Math.min(SW * 0.19, (SW - text.right) / 2 - wheel.r * 1.3);
-                    wheel.cx = Math.max(SW * 0.77, text.right + wheel.rx + wheel.r * 1.3);
-                    wheel.cx = Math.min(wheel.cx, SW - wheel.rx - wheel.r * 1.2);
-                    wheel.ry = SH * (horizon - 0.18);
-                }
+                wheel.rx = SW * (narrow ? 0.38 : 0.4);
+                wheel.ry = Math.max(44, wheel.cy - text.bottom - wheel.r * 1.35);
+
+                const b = coinButton.getBoundingClientRect();
+                coin.x = b.left - r.left + b.width / 2; coin.y = b.top - r.top + b.height / 2; coin.r = b.width / 2 - 3;
 
                 stars = Array.from({ length: Math.round(clamp((SW * SH) / 4200, 60, 260)) }, (_, i) => ({
                     x: h1(i + 1) * SW, y: h1(i + 50) * SH * (horizon + 0.03), r: 0.5 + h1(i + 99) * 1.2, p: h1(i + 7) * TAU,
                 }));
                 clouds = Array.from({ length: narrow ? 3 : 5 }, (_, i) => ({
-                    x: h1(i + 3) * (SW + 400), y: SH * lerp(narrow ? 0.44 : 0.08, horizon - 0.12, h1(i + 11)), s: (0.7 + h1(i + 21) * 0.9) * S, v: 4 + h1(i + 31) * 6,
+                    x: h1(i + 3) * (SW + 400), y: SH * lerp(0.12, horizon - 0.12, h1(i + 11)), s: (0.7 + h1(i + 21) * 0.9) * S, v: 4 + h1(i + 31) * 6,
                 }));
                 flakes = Array.from({ length: snowing ? Math.round(clamp(SW / 11, 40, 130)) : 0 }, (_, i) => ({
                     x: h1(i + 5) * SW, y: h1(i + 60) * SH, r: 0.8 + h1(i + 91) * 1.7, v: 16 + h1(i + 17) * 26, p: h1(i + 41) * TAU,
@@ -693,7 +364,7 @@
             const month = new Date().getMonth();
             const snowing = params.has('snow') ? params.get('snow') !== '0' : month === 11 || month < 2;
 
-            /* ---------- hero: words stay readable at every hour ---------- */
+            /* ---------- hero: the name stays readable at every hour ---------- */
             const lumOf = (v) => {
                 const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
                 return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -719,14 +390,13 @@
                 const worst = (o, alpha) => Math.min(...samples.map((v) => contrast(mix(v, o.veil, alpha), o.ink)));
                 const best = INKS[night > 0.45 ? 1 : 0];
                 let alpha = 0;
-                while (alpha < 0.7 && worst(best, alpha) < 6) alpha += 0.03;
+                while (alpha < 0.7 && worst(best, alpha) < 5) alpha += 0.03;
                 ink = { ...best, alpha };
                 hero.classList.toggle('dark', ink.dark);
             }
             function drawVeil(c) {
                 if (!ink.alpha) return;
-                const edge = narrow ? text.bottom : text.right, end = edge + (narrow ? 130 : 420);
-                const g = narrow ? c.createLinearGradient(0, 0, 0, end) : c.createLinearGradient(0, 0, end, 0);
+                const edge = text.bottom, end = edge + 150, g = c.createLinearGradient(0, 0, 0, end);
                 for (let k = 0; k <= 6; k++) g.addColorStop(lerp(edge / end, 1, k / 6), rgba(ink.veil, (ink.alpha * (1 - smooth(k / 6))).toFixed(3)));
                 c.fillStyle = g; c.fillRect(0, 0, SW, SH);
             }
@@ -734,12 +404,12 @@
             /* ---------- hero: landmarks, one per project ---------- */
             // x is a share of the width, l the hill it stands on: [wide, narrow]
             const SPOTS = {
-                castle: { x: [0.87, 0.8], l: [1, 1], w: 72, h: 62 },
-                stadium: { x: [0.6, 0.49], l: [2, 1], w: 84, h: 50 },
-                stock: { x: [0.12, 0.17], l: [3, 1], w: 62, h: 54 },
-                casino: { x: [0.37, 0.19], l: [2, 4], w: 72, h: 58 },
-                btc: { x: [0.75, 0.52], l: [2, 4], w: 44, h: 60 },
-                gifts: { x: [0.93, 0.83], l: [3, 4], w: 54, h: 42 },
+                castle: { x: [0.85, 0.8], l: [1, 0], w: 72, h: 62 },
+                stadium: { x: [0.66, 0.49], l: [2, 0], w: 84, h: 50 },
+                stock: { x: [0.12, 0.17], l: [3, 0], w: 62, h: 54 },
+                casino: { x: [0.3, 0.18], l: [2, 2], w: 72, h: 58 },
+                btc: { x: [0.76, 0.5], l: [3, 2], w: 44, h: 60 },
+                gifts: { x: [0.92, 0.83], l: [3, 2], w: 54, h: 42 },
             };
             const landmarks = [...document.querySelectorAll('.landmark')].map((el) => {
                 const m = { el, id: el.dataset.l, ...SPOTS[el.dataset.l], on: false, lit: 0, x0: 0, y0: 0, layer: 1, s: 1, moved: null };
@@ -764,7 +434,7 @@
                     m.moved = null;
                 }
             }
-            const nearLandmark = (layer, x, y, pad) => landmarks.some((m) =>
+            const nearLandmark = (layer, x, y, pad) => (layer > 2 && Math.abs(x - SW / 2) < 120 + pad) || landmarks.some((m) =>
                 layer >= m.layer && Math.abs(x - m.x0) < (m.w / 2) * m.s + pad && y > m.y0 - m.h * m.s && y - pad * 2 < m.y0 + 34);
 
             function box(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
@@ -894,7 +564,7 @@
             function drawHorde(c, time, off, col) {
                 const castle = landmarks.find((m) => m.id === 'castle');
                 if (!castle) return;
-                const s = castle.s, from = narrow ? -20 : SW * 0.45, run = castle.x0 - (castle.w / 2) * s - from;
+                const s = castle.s, from = narrow ? -20 : SW * 0.3, run = castle.x0 - (castle.w / 2) * s - from;
                 for (let j = 0; j < 7; j++) {
                     const p = ((time * 9 * s) / run + j / 7 + h1(j + 4) * 0.08) % 1, dies = 0.74 + h1(j + 13) * 0.18;
                     if (p > dies + 0.03) continue;
@@ -1039,17 +709,12 @@
                     }
                 }
 
-                // the page itself is the nearest hill
-                const off = lean.x * 40 * S;
-                c.beginPath(); c.moveTo(0, H);
-                for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, H - 26 * S + 14 * S * Math.sin(((x + off) / S) * 0.0045 + 1.3) + 5 * S * Math.sin(((x + off) / S) * 0.013));
-                c.lineTo(W, H); c.closePath();
-                c.fillStyle = rgba(BG); c.fill();
-
                 for (const s of flakes) {
                     dot(c, (s.x + Math.sin(time * 0.6 + s.p) * 16 + time * 5) % W, (s.y + time * s.v) % H, s.r);
                     c.fillStyle = `rgba(255,255,255,${(0.75 - night * 0.3).toFixed(2)})`; c.fill();
                 }
+                drawFireworks(c, time);
+                drawCoin(c, time);
                 placeHandle(hour, angle, sx, sy, mx, my);
             }
 
@@ -1101,7 +766,116 @@
             hero.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lean.to = clamp((e.clientX / SW) * 2 - 1, -1, 1); });
             hero.addEventListener('pointerleave', () => { lean.to = 0; });
 
-            /* ---------- project motifs ---------- */
+            /* ---------- hero: call the coin ---------- */
+            const game = document.querySelector('.coin-game');
+            const coinButton = document.getElementById('coin');
+            const says = document.getElementById('coin-says');
+            const BEST_KEY = 'pg-coin-best', TOSS = 1.5;
+            const coin = { x: 0, y: 0, r: 38, face: 'heads', call: 'heads', next: '', from: 0, turns: 0, landed: -9 };
+            let streak = 0, best = 0, fireworks = [];
+            try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked: no best */ }
+
+            function toss(call) {
+                if (coin.next) return;
+                coin.call = call;
+                coin.next = crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'heads' : 'tails';
+                coin.from = time;
+                // an odd number of half turns lands on the other side
+                coin.turns = coin.next === coin.face ? 10 : 11;
+                game.classList.add('tossing');
+                if (reduced) { settle(); drawScene(0); }
+            }
+            function settle() {
+                coin.face = coin.next; coin.next = ''; coin.landed = time;
+                game.classList.remove('tossing');
+                const side = coin.face === 'heads' ? 'Heads' : 'Tails', won = coin.face === coin.call;
+                streak = won ? streak + 1 : 0;
+                if (streak > best) {
+                    best = streak;
+                    try { localStorage.setItem(BEST_KEY, best); } catch { /* not kept */ }
+                }
+                says.textContent = (won ? `${side}! ${streak} in a row` : `${side}. Try again`) + (best > 1 ? ` · best ${best}` : '');
+                // one more firework for every call in a row
+                if (won && !reduced) {
+                    fireworks = Array.from({ length: Math.min(streak, 8) }, (_, i) => ({
+                        x: SW * (0.12 + Math.random() * 0.76), y: SH * (0.14 + Math.random() * (horizon - 0.24)), at: time + i * 0.22,
+                        color: ['255,214,110', '255,128,138', '140,210,255', '176,232,140', '220,170,255'][Math.floor(Math.random() * 5)], size: 0.8 + Math.random() * 0.6,
+                    }));
+                }
+                window.pgAnalytics?.track?.('coin_flip', { won, streak });
+            }
+            const partying = () => fireworks.length > 0;
+            game.querySelectorAll('[data-call]').forEach((el) => el.addEventListener('click', () => toss(el.dataset.call)));
+            coinButton.addEventListener('click', () => toss(coin.call));
+
+            function drawFireworks(c, time) {
+                if (!fireworks.length) return;
+                fireworks = fireworks.filter((f) => time - f.at < 1.5);
+                for (const f of fireworks) {
+                    const p = (time - f.at) / 1.5;
+                    if (p < 0) continue;
+                    const reach = (1 - (1 - p) ** 3) * 92 * S * f.size;
+                    if (p < 0.5) halo(c, f.x, f.y, 110 * S * f.size, f.color, 0.4 * (1 - p * 2));
+                    for (let i = 0; i < 30; i++) {
+                        const a = (i / 30) * TAU, d = reach * (i % 2 ? 1 : 0.62);
+                        dot(c, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d + p * p * 46 * S, (2.8 - p * 2) * S * 0.8);
+                        c.fillStyle = `rgba(${f.color},${(1 - p * p).toFixed(3)})`; c.fill();
+                    }
+                }
+            }
+
+            // heads is a cat's head; tails is the same cat, leaving
+            const FACES = {
+                heads(c) {
+                    shape(c, '#7a4b16', -19, -4, -17, -23, -4, -14); shape(c, '#7a4b16', 19, -4, 17, -23, 4, -14);
+                    c.fillStyle = '#7a4b16'; c.beginPath(); c.ellipse(0, 3, 20, 17, 0, 0, TAU); c.fill();
+                    for (const x of [-7.5, 7.5]) { dot(c, x, 0, 3.2); c.fillStyle = '#ffe9ae'; c.fill(); dot(c, x, 0.4, 1.5); c.fillStyle = '#3a2208'; c.fill(); }
+                    shape(c, '#ffd0a0', -2.4, 6, 2.4, 6, 0, 8.8);
+                    c.strokeStyle = '#ffe9ae'; c.lineWidth = 1.2; c.lineCap = 'round';
+                    c.beginPath(); c.arc(-2.8, 9, 2.8, 0, Math.PI); c.moveTo(5.6, 9); c.arc(2.8, 9, 2.8, 0, Math.PI); c.stroke();
+                    for (const x of [-1, 1]) { c.beginPath(); c.moveTo(x * 11, 6); c.lineTo(x * 23, 4); c.moveTo(x * 11, 8.5); c.lineTo(x * 23, 10); c.stroke(); }
+                },
+                tails(c) {
+                    c.strokeStyle = '#7a4b16'; c.lineWidth = 6; c.lineCap = 'round';
+                    c.beginPath(); c.moveTo(7, 17); c.bezierCurveTo(28, 18, 24, -4, 17, -5); c.bezierCurveTo(9, -6, 11, 5, 17, 3); c.stroke();
+                    c.fillStyle = '#7a4b16'; c.beginPath(); c.ellipse(-3, 9, 13, 14, 0, 0, TAU); c.fill();
+                    dot(c, -3, -10, 9.5); c.fill();
+                    shape(c, '#7a4b16', -12, -11, -11, -24, -3, -17); shape(c, '#7a4b16', 6, -11, 5, -24, -3, -17);
+                },
+            };
+            function drawCoin(c, time) {
+                let face = coin.face, lift = 0, turn = 1, tilt = 0;
+                if (coin.next) {
+                    const p = (time - coin.from) / TOSS;
+                    if (p >= 1) { settle(); face = coin.face; }
+                    else {
+                        lift = 4 * p * (1 - p) * (coin.y - Math.min(text.bottom, coin.y - 160));
+                        turn = Math.cos(p * coin.turns * Math.PI);
+                        tilt = Math.sin(p * Math.PI) * 0.25;
+                        if (turn < 0) face = face === 'heads' ? 'tails' : 'heads';
+                    }
+                }
+                const since = time - coin.landed;
+                if (!coin.next && since < 0.45) lift = Math.abs(Math.sin((since / 0.45) * TAU)) * 16 * (1 - since / 0.45);
+                const R = coin.r, flat = Math.max(0.05, Math.abs(turn));
+                c.save();
+                c.translate(coin.x, coin.y + R * 0.95); c.scale(1, 0.18);
+                dot(c, 0, 0, R * (0.95 - Math.min(0.5, lift / SH))); c.fillStyle = 'rgba(10,14,20,0.3)'; c.fill();
+                c.restore();
+                c.save();
+                c.translate(coin.x, coin.y - lift); c.rotate(tilt);
+                c.fillStyle = '#a8701f';
+                c.beginPath(); c.ellipse(0, 4 + (1 - flat) * 3, R, R * flat, 0, 0, TAU); c.fill();
+                c.scale(1, flat);
+                const g = c.createLinearGradient(-R, -R, R, R);
+                g.addColorStop(0, '#ffe49a'); g.addColorStop(0.5, '#f3bd4d'); g.addColorStop(1, '#d99a30');
+                dot(c, 0, 0, R); c.fillStyle = g; c.fill();
+                dot(c, 0, 0, R * 0.86); c.strokeStyle = 'rgba(140,88,20,0.6)'; c.lineWidth = 2; c.stroke();
+                c.scale(R / 38, R / 38);
+                FACES[face](c);
+                c.restore();
+            }
+
             function rr(c, x, y, w, h, r) {
                 c.beginPath();
                 c.moveTo(x + r, y);
@@ -1112,392 +886,6 @@
                 c.closePath();
             }
             function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); }
-            // walk a polyline: returns the points up to `dist`, the last one interpolated
-            function walk(pts, dist) {
-                const out = [pts[0]];
-                for (let i = 1; i < pts.length; i++) {
-                    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-                    const seg = Math.hypot(bx - ax, by - ay);
-                    if (dist <= seg) {
-                        const f = seg ? dist / seg : 0;
-                        out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
-                        return out;
-                    }
-                    dist -= seg;
-                    out.push(pts[i]);
-                }
-                return out;
-            }
-            const lengthOf = (pts) => pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
-            function poly(c, pts) {
-                c.beginPath();
-                pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
-            }
-
-            const motifs = {
-                // a live price line pulling ahead of its dashed benchmark
-                stock(c, w, h, t, col, m) {
-                    const xe = w * 0.84;
-                    const f = (x, k) => {
-                        const u = (x / w) * 1.7 + t * 0.13 + k * 1.9;
-                        const v = 0.55 * Math.sin(u * 3.1) + 0.3 * Math.sin(u * 7.3 + 1 + k) + 0.15 * Math.sin(u * 13.7 + 2);
-                        return h * (0.7 - (k ? 0.16 : 0.32) * (x / w)) - v * h * (k ? 0.05 : 0.1);
-                    };
-                    c.lineWidth = 1;
-                    c.strokeStyle = col(0.12);
-                    for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(0, (h * i) / 5); c.lineTo(w, (h * i) / 5); c.stroke(); }
-                    c.setLineDash([5, 6]);
-                    c.strokeStyle = col(0.45);
-                    c.lineWidth = 1.4;
-                    c.beginPath();
-                    for (let x = 0; x <= xe; x += 4) c.lineTo(x, f(x, 1));
-                    c.stroke();
-                    c.setLineDash([]);
-                    c.beginPath();
-                    for (let x = 0; x <= xe; x += 3) c.lineTo(x, f(x, 0));
-                    c.lineTo(xe, f(xe, 0));
-                    const g = c.createLinearGradient(0, h * 0.2, 0, h);
-                    g.addColorStop(0, col(0.3)); g.addColorStop(1, col(0));
-                    c.strokeStyle = col(1);
-                    c.lineWidth = 2.4;
-                    c.stroke();
-                    c.lineTo(xe, h); c.lineTo(0, h); c.closePath();
-                    c.fillStyle = g; c.fill();
-                    const ey = f(xe, 0), pulse = (t * 0.9) % 1;
-                    dot(c, xe, ey, 5 + pulse * 16); c.fillStyle = col(0.22 * (1 - pulse)); c.fill();
-                    dot(c, xe, ey, 5); c.fillStyle = col(1); c.fill();
-                    if (m.on) {
-                        const x = clamp(m.x, 0, xe);
-                        c.strokeStyle = col(0.35); c.lineWidth = 1;
-                        c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
-                        dot(c, x, f(x, 0), 5.5); c.fillStyle = '#fff'; c.fill();
-                        c.strokeStyle = col(1); c.lineWidth = 2; c.stroke();
-                    }
-                },
-
-                // blocks fill from the mempool, get mined, and join the chain
-                btc(c, w, h, t, col) {
-                    const P = 2.8, s = Math.min(h * 0.3, w * 0.19), step = s * 1.5;
-                    const k = Math.floor(t / P), p = t / P - k, e = smooth(p * 1.7);
-                    const x0 = w * 0.6, y = h * 0.6 - s / 2, cell = s / 4.6;
-                    c.lineWidth = 2;
-                    for (let i = 7; i >= -1; i--) {
-                        const x = x0 - (i + e) * step;
-                        if (x < -s) continue;
-                        const a = clamp((x + s * 0.4) / (w * 0.26));
-                        c.strokeStyle = col(0.45 * a);
-                        c.beginPath(); c.moveTo(x - step + s, y + s / 2); c.lineTo(x, y + s / 2); c.stroke();
-                        const mined = i > -1;
-                        rr(c, x, y, s, s, s * 0.16);
-                        c.fillStyle = mined ? `rgba(255,255,255,${0.9 * a})` : 'rgba(255,255,255,0.45)';
-                        c.fill();
-                        if (!mined) c.setLineDash([5, 5]);
-                        c.strokeStyle = col((mined ? 0.95 : 0.6) * a);
-                        c.stroke();
-                        c.setLineDash([]);
-                        for (let j = 0; j < 9; j++) {
-                            if (!mined && p < (j + 1) / 10) continue;
-                            const v = hash(k - i, j, 5);
-                            c.fillStyle = col((0.2 + v * 0.75) * a);
-                            rr(c, x + s * 0.17 + (j % 3) * cell * 1.1, y + s * 0.17 + ((j / 3) | 0) * cell * 1.1, cell * 0.85, cell * 0.85, 2);
-                            c.fill();
-                        }
-                        if (i === 0 && p < 0.35) {
-                            const q = p / 0.35;
-                            rr(c, x - q * 12, y - q * 12, s + q * 24, s + q * 24, s * 0.16 + q * 8);
-                            c.strokeStyle = col(0.7 * (1 - q)); c.stroke();
-                        }
-                    }
-                    // unconfirmed transactions drifting above the next block
-                    const cx = x0 + step * (1 - e) + s / 2;
-                    for (let j = 0; j < 16; j++) {
-                        const r = 2 + hash(j, 3) * 2.6;
-                        const px = cx + Math.sin(t * (0.35 + hash(j, 1) * 0.5) + j * 2.1) * w * 0.17;
-                        const py = h * 0.18 + Math.cos(t * (0.3 + hash(j, 2) * 0.5) + j * 1.3) * h * 0.1;
-                        dot(c, px, py, r); c.fillStyle = col(0.25 + hash(j, 4) * 0.5); c.fill();
-                    }
-                },
-
-                // five receivers run a new set of routes every snap
-                fantasy(c, w, h, t, col) {
-                    const P = 3.8, k = Math.floor(t / P), p = t / P - k;
-                    const run = smooth(p / 0.62), fade = p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
-                    const los = w * 0.17;
-                    c.lineWidth = 1;
-                    for (let i = 0; i < 8; i++) {
-                        const x = los + (i * (w - los)) / 6.4;
-                        c.strokeStyle = col(i ? 0.13 : 0.4);
-                        c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
-                        c.strokeStyle = col(0.2);
-                        for (let j = 1; j < 4; j++) {
-                            const hx = x + (j * (w - los)) / 25.6;
-                            c.beginPath(); c.moveTo(hx, h * 0.46); c.lineTo(hx, h * 0.49); c.moveTo(hx, h * 0.51); c.lineTo(hx, h * 0.54); c.stroke();
-                        }
-                    }
-                    const routes = [
-                        (d) => [[0, 0], [0.66, 0]],
-                        (d) => [[0, 0], [0.12, 0], [0.5, 0.27 * d]],
-                        (d) => [[0, 0], [0.34, 0], [0.5, -0.2 * d]],
-                        (d) => [[0, 0], [0.3, 0], [0.62, 0.24 * d]],
-                        (d) => [[0, 0], [0.42, 0], [0.34, 0.08 * d]],
-                    ];
-                    c.lineJoin = 'round'; c.lineCap = 'round';
-                    for (let i = 0; i < 5; i++) {
-                        const y0 = h * (0.14 + i * 0.18);
-                        const d = i < 2 ? 1 : i > 2 ? -1 : hash(k, 9) < 0.5 ? 1 : -1;
-                        const pts = routes[(hash(k, i) * routes.length) | 0](d).map(([px, py]) => [los + px * w, y0 + py * h]);
-                        const part = walk(pts, lengthOf(pts) * run);
-                        poly(c, part);
-                        c.strokeStyle = col(0.85 * fade); c.lineWidth = 2.2; c.stroke();
-                        const [hx, hy] = part[part.length - 1];
-                        dot(c, hx, hy, 4.5); c.fillStyle = col(fade); c.fill();
-                        dot(c, los, y0, 6.5);
-                        c.fillStyle = '#fff'; c.fill();
-                        c.strokeStyle = col(0.9); c.lineWidth = 2; c.stroke();
-                    }
-                },
-
-                // a pair of dice thrown, tumbling, settling on a new roll
-                casino(c, w, h, t, col) {
-                    const P = 3.1, k = Math.floor(t / P), p = t / P - k;
-                    const roll = clamp(p / 0.42), e = 1 - (1 - roll) ** 3;
-                    const s = Math.min(w * 0.24, h * 0.34), floor = h * 0.56;
-                    const pips = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-                    for (let d = 0; d < 2; d++) {
-                        const side = d ? 1 : -1;
-                        const lift = Math.abs(Math.sin(roll * Math.PI * 2.5)) * (1 - roll) * h * 0.3;
-                        const cx = w * 0.5 + side * (s * 0.72 + (1 - e) * w * 0.16);
-                        const cy = floor - lift;
-                        const rot = (1 - e) * -side * TAU * 1.2 + (hash(k, d, 7) - 0.5) * 0.5;
-                        const face = 1 + ((hash(roll < 1 ? Math.floor(t * 13) : k, d, 2) * 6) | 0);
-                        c.save();
-                        c.translate(cx, floor + s * 0.66);
-                        c.scale(1, 0.22);
-                        dot(c, 0, 0, s * (0.62 - lift / h * 0.6)); c.fillStyle = col(0.2 - lift / h * 0.3); c.fill();
-                        c.restore();
-                        c.save();
-                        c.translate(cx, cy); c.rotate(rot);
-                        rr(c, -s / 2, -s / 2, s, s, s * 0.2);
-                        c.fillStyle = '#fff'; c.fill();
-                        c.strokeStyle = col(0.95); c.lineWidth = 2.2; c.stroke();
-                        c.fillStyle = col(1);
-                        for (const i of pips[face]) {
-                            dot(c, ((i % 3) - 1) * s * 0.26, (((i / 3) | 0) - 1) * s * 0.26, s * 0.085);
-                            c.fill();
-                        }
-                        c.restore();
-                    }
-                },
-
-                // people and the ideas clustered around them
-                gifts(c, w, h, t, col, m) {
-                    const hubs = [[0.27, 0.4, 4], [0.7, 0.33, 5], [0.54, 0.74, 3]];
-                    const push = ([x, y]) => {
-                        if (!m.on) return [x, y];
-                        const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy) || 1;
-                        const f = (1 - clamp(d / (w * 0.4))) ** 2 * 26;
-                        return [x + (dx / d) * f, y + (dy / d) * f];
-                    };
-                    const centers = hubs.map(([x, y], i) => push([
-                        x * w + Math.sin(t * 0.5 + i * 2.2) * w * 0.025,
-                        y * h + Math.cos(t * 0.42 + i * 1.7) * h * 0.035,
-                    ]));
-                    c.lineWidth = 1.4;
-                    centers.forEach((a, i) => {
-                        const b = centers[(i + 1) % 3];
-                        c.strokeStyle = col(0.3);
-                        c.setLineDash([3, 6]);
-                        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
-                        c.setLineDash([]);
-                        const q = (t / 2.6 + i / 3) % 1;
-                        dot(c, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, 3);
-                        c.fillStyle = col(0.75 * Math.sin(q * Math.PI)); c.fill();
-                    });
-                    hubs.forEach(([, , count], i) => {
-                        const [cx, cy] = centers[i];
-                        for (let j = 0; j < count; j++) {
-                            const ang = (j / count) * TAU + i * 1.1 + Math.sin(t * 0.35 + j * 1.9 + i) * 0.3 + t * 0.06;
-                            const rad = Math.min(w, h) * (0.17 + hash(i, j) * 0.09) * (1 + Math.sin(t * 0.8 + j * 2.4 + i) * 0.07);
-                            const [lx, ly] = push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 0.9]);
-                            c.strokeStyle = col(0.42);
-                            c.beginPath(); c.moveTo(cx, cy); c.lineTo(lx, ly); c.stroke();
-                            const given = hash(i, j, 3) < 0.4;
-                            dot(c, lx, ly, 5 + hash(i, j, 8) * 2.5);
-                            c.fillStyle = given ? col(0.7) : '#fff'; c.fill();
-                            c.strokeStyle = col(0.9); c.stroke();
-                        }
-                        dot(c, cx, cy, 15 + Math.sin(t * 1.3 + i * 2) * 1.5); c.fillStyle = col(0.18); c.fill();
-                        dot(c, cx, cy, 9); c.fillStyle = col(1); c.fill();
-                    });
-                },
-
-                // the horde walks the road while towers pick them off
-                castle(c, w, h, t, col) {
-                    const rows = 8, cell = (h * 0.88) / rows, cols = Math.max(8, Math.floor((w * 0.94) / cell));
-                    const ox = (w - cols * cell) / 2 + cell / 2, oy = (h - rows * cell) / 2 + cell / 2;
-                    const at = (gx, gy) => [ox + gx * cell, oy + gy * cell];
-                    for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx < cols; gx++) {
-                        const [x, y] = at(gx, gy);
-                        dot(c, x, y, 1.6); c.fillStyle = col(0.22); c.fill();
-                    }
-                    const road = [[-1, 1], [cols - 2, 1], [cols - 2, 4], [1, 4], [1, 6], [cols - 2, 6]].map(([x, y]) => at(x, y));
-                    c.lineJoin = 'round'; c.lineCap = 'round';
-                    poly(c, road); c.strokeStyle = col(0.16); c.lineWidth = cell * 0.72; c.stroke();
-                    const len = lengthOf(road), walkers = [];
-                    for (let j = 0; j < 11; j++) {
-                        const dist = (t * cell * 1.15 + j * (len / 11) + hash(j, 6) * cell) % len;
-                        const part = walk(road, dist);
-                        const pt = part[part.length - 1];
-                        const edge = Math.min(1, dist / cell, (len - dist) / cell);
-                        walkers.push(pt);
-                        dot(c, pt[0], pt[1] + Math.sin(t * 9 + j) * 1.2, cell * 0.17); c.fillStyle = col(0.85 * edge); c.fill();
-                    }
-                    const [kx, ky] = at(cols - 1, 6), ks = cell * 0.82;
-                    rr(c, kx - ks / 2, ky - ks / 2, ks, ks, 4); c.fillStyle = col(1); c.fill();
-                    c.fillStyle = '#fff';
-                    for (let i = 0; i < 2; i++) c.fillRect(kx - ks * 0.28 + i * ks * 0.36, ky - ks / 2 - 1, ks * 0.2, ks * 0.24);
-                    const towers = [[3, 2.5], [cols - 4, 2.5], [Math.floor(cols / 2), 5], [3, 5]].map(([x, y], i) => [...at(x, y), i]);
-                    for (const [tx, ty, i] of towers) {
-                        const range = cell * 2.05;
-                        dot(c, tx, ty, range * (0.94 + Math.sin(t * 1.6 + i) * 0.05));
-                        c.strokeStyle = col(0.2); c.lineWidth = 1; c.setLineDash([2, 5]); c.stroke(); c.setLineDash([]);
-                        let best = null, bd = range;
-                        for (const p of walkers) { const d = Math.hypot(p[0] - tx, p[1] - ty); if (d < bd) { bd = d; best = p; } }
-                        if (best && hash(Math.floor(t * 7), i) > 0.35) {
-                            c.strokeStyle = col(0.9); c.lineWidth = 1.6;
-                            c.beginPath(); c.moveTo(tx, ty); c.lineTo(best[0], best[1]); c.stroke();
-                            dot(c, best[0], best[1], cell * 0.3); c.strokeStyle = col(0.6); c.stroke();
-                        }
-                        const ts = cell * 0.62;
-                        rr(c, tx - ts / 2, ty - ts / 2, ts, ts, 4);
-                        c.fillStyle = '#fff'; c.fill();
-                        c.strokeStyle = col(1); c.lineWidth = 2; c.stroke();
-                        dot(c, tx, ty, ts * 0.17); c.fillStyle = col(1); c.fill();
-                    }
-                },
-            };
-
-            const tiles = [...document.querySelectorAll('.tile')].map((el, i) => {
-                const cv = el.querySelector('.motif');
-                const accent = rgbOf(PALETTE[{ stock: 'sky', btc: 'clay', fantasy: 'plum', casino: 'sage', gifts: 'rose', castle: 'ochre' }[el.dataset.m]]);
-                const tile = {
-                    el, cv, c: cv.getContext('2d'), draw: motifs[el.dataset.m],
-                    col: (a) => `rgba(${accent},${clamp(a).toFixed(3)})`,
-                    t: 2 + i * 1.37, rate: 1, hover: false, visible: false, w: 0, h: 0,
-                    m: { x: 0, y: 0, on: false },
-                };
-                el.addEventListener('pointerenter', () => { tile.hover = true; });
-                el.addEventListener('pointerleave', () => { tile.hover = false; tile.m.on = false; });
-                el.addEventListener('pointermove', (e) => {
-                    const r = cv.getBoundingClientRect();
-                    tile.m.x = e.clientX - r.left; tile.m.y = e.clientY - r.top;
-                    tile.m.on = e.pointerType !== 'touch' && tile.m.y < r.height;
-                });
-                return tile;
-            });
-
-            /* ---------- cards with something real on them ---------- */
-            const tileOf = (id) => tiles.find((x) => x.el.dataset.m === id);
-            const load = (src) => new Promise((resolve, reject) => {
-                const el = document.createElement('script');
-                el.src = src; el.onload = resolve; el.onerror = reject;
-                document.head.append(el);
-            });
-
-            // Castle Defense plays today's real map, on the game's own engine.
-            // The generic drawing stays if the scripts don't arrive.
-            tileOf('castle').arrive = async () => {
-                const tile = tileOf('castle');
-                try {
-                    await load('/castle-defense/castleDefenseGame.js?v=13');
-                    await load('/castle-defense/castleDefenseDraw.js?v=1');
-                    const G = window.CastleDefenseGame, map = G.dailyMap(G.localDateString());
-                    const board = document.createElement('canvas'), view = window.CastleDefenseDraw.create(board);
-                    // three towers by the road: enough to fight, not a hint at a good run
-                    const defend = () => {
-                        const game = G.createGame(map), types = Object.keys(map.allotment).filter((k) => G.DEFENSES[k].kind === 'tower' && map.allotment[k]);
-                        for (let i = 0; i < 3; i++) {
-                            const type = types[i % types.length], [px, py] = map.path[Math.floor(map.path.length * (0.25 + i * 0.22))];
-                            const spot = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([x, y]) => [px + x, py + y]).find(([x, y]) => G.canPlace(game, type, x, y));
-                            if (spot) G.place(game, type, spot[0], spot[1]);
-                        }
-                        G.startRun(game);
-                        return game;
-                    };
-                    let game = defend(), last = tile.t, size = 0;
-                    view.setMap(map);
-                    tile.draw = (c, w, h, t, col) => {
-                        const side = Math.round(h * 0.88);
-                        if (side !== size) { size = side; view.resize(side); }
-                        for (let ahead = Math.min(t - last, 0.25); ahead > 0; ahead -= G.STEP) G.step(game, G.STEP);
-                        last = t;
-                        G.drainEvents(game);
-                        if (game.phase !== 'running') game = defend();
-                        view.scene(game, game.time);
-                        const x = w - side - (h - side) / 2, y = (h - side) / 2, mid = x / 2;
-                        c.save();
-                        rr(c, x, y, side, side, 12); c.clip();
-                        c.drawImage(board, x, y, side, side);
-                        c.restore();
-                        c.fillStyle = col(1); c.textAlign = 'center';
-                        c.font = '600 12px "Plus Jakarta Sans", sans-serif'; c.fillText('Day', mid, h / 2 - 18);
-                        c.font = `700 ${Math.min(34, x * 0.42)}px "Plus Jakarta Sans", sans-serif`; c.fillText(map.day, mid, h / 2 + 14);
-                    };
-                    document.getElementById('castle-day').textContent = `Today's map · day ${map.day}`;
-                    if (reduced) paint(tile);
-                } catch { /* keeps the generic drawing */ }
-            };
-
-            tileOf('fantasy').arrive = async () => {
-                try {
-                    const res = await fetch('/api/fantasy/season-fantasy-movers?days=7&limit=1');
-                    if (!res.ok) return;
-                    const { gainers, baseline_as_of: since } = await res.json();
-                    if (!gainers?.length || !since) return;
-                    const line = document.getElementById('riser'), gain = document.createElement('b');
-                    gain.textContent = `+${gainers[0].delta.toFixed(1)}`;
-                    line.append(`Biggest riser since ${new Date(since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${gainers[0].player.name} `, gain);
-                    line.hidden = false;
-                } catch { /* stays hidden */ }
-            };
-
-            function paint(tile) {
-                if (!tile.w) return;
-                const c = tile.c;
-                c.setTransform(DPR, 0, 0, DPR, 0, 0);
-                c.clearRect(0, 0, tile.w, tile.h);
-                c.save();
-                tile.draw(c, tile.w, tile.h, tile.t, tile.col, tile.m);
-                c.restore();
-            }
-
-            const sizer = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    const tile = tiles.find((x) => x.cv === entry.target);
-                    const { width, height } = entry.contentRect;
-                    if (!tile || !width) continue;
-                    tile.w = width; tile.h = height;
-                    tile.cv.width = Math.round(width * DPR);
-                    tile.cv.height = Math.round(height * DPR);
-                    paint(tile);
-                }
-            });
-            tiles.forEach((tile) => sizer.observe(tile.cv));
-
-            const seen = new IntersectionObserver((entries) => {
-                for (const entry of entries) {
-                    if (entry.target === hero) { heroVisible = entry.isIntersecting; continue; }
-                    const tile = tiles.find((x) => x.el === entry.target);
-                    tile.visible = entry.isIntersecting;
-                    if (entry.isIntersecting) { tile.arrive?.(); tile.arrive = null; }
-                    if (entry.isIntersecting && !tile.el.classList.contains('in')) {
-                        tile.el.classList.add('in');
-                        setTimeout(() => tile.el.classList.add('settled'), 1100);
-                    }
-                }
-            }, { rootMargin: '0px 0px -6% 0px' });
-            seen.observe(hero);
-            tiles.forEach((tile) => seen.observe(tile.el));
 
             /* ---------- one loop for everything ---------- */
             let time = 0;
@@ -1522,68 +910,13 @@
                 const ms = Math.min(now - last, 50);
                 last = now;
                 time += ms / 1000;
-                if (heroVisible) {
-                    lean.x += (lean.to - lean.x) * 0.05;
-                    for (const m of landmarks) m.lit += ((m.on ? 1 : 0) - m.lit) * 0.16;
-                    drawScene(time);
-                }
-                for (const tile of tiles) {
-                    if (!tile.visible) continue;
-                    tile.rate += ((tile.hover ? 2.4 : 1) - tile.rate) * 0.08;
-                    tile.t += (ms / 1000) * tile.rate;
-                    paint(tile);
-                }
+                lean.x += (lean.to - lean.x) * 0.05;
+                // a right call lights every landmark while the fireworks last
+                for (const m of landmarks) m.lit += ((m.on || partying() ? 1 : 0) - m.lit) * 0.16;
+                drawScene(time);
                 requestAnimationFrame(frame);
             }
             requestAnimationFrame((now) => { last = now; frame(now); });
-        })();
-    </script>
-    <script>
-        (() => {
-            const root = document.getElementById('live-stats');
-            if (!root) return;
-            const fmt = new Intl.NumberFormat('en-US');
-            const shown = {};
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-            function animate(el, from, to) {
-                if (reduced || from === to) { el.textContent = fmt.format(to); return; }
-                const start = performance.now();
-                const duration = from === 0 ? 1200 : 600;
-                const step = (now) => {
-                    const t = Math.min(1, (now - start) / duration);
-                    const eased = 1 - Math.pow(1 - t, 3);
-                    el.textContent = fmt.format(Math.round(from + (to - from) * eased));
-                    if (t < 1) requestAnimationFrame(step);
-                };
-                requestAnimationFrame(step);
-            }
-
-            async function refresh() {
-                try {
-                    const res = await fetch('/api/analytics/stats', { cache: 'no-store' });
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    root.querySelectorAll('[data-stat]').forEach((el) => {
-                        const key = el.dataset.stat;
-                        const next = Number(data[key]);
-                        if (!Number.isFinite(next)) return;
-                        const prev = shown[key] ?? 0;
-                        if (key in shown && next > prev) {
-                            const stat = el.closest('.stat');
-                            stat.classList.add('bump');
-                            setTimeout(() => stat.classList.remove('bump'), 900);
-                        }
-                        animate(el, prev, next);
-                        shown[key] = next;
-                    });
-                    root.classList.add('is-ready');
-                } catch { /* stays hidden */ }
-            }
-
-            refresh();
-            setInterval(() => { if (!document.hidden) refresh(); }, 15000);
-            document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
         })();
     </script>
 </body>

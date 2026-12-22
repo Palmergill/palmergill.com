@@ -8,8 +8,8 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - project index: a landscape at the visitor's own hour whose landmarks open the projects. Drag the sun to change the time; `?sky=dawn|day|dusk|night` and `?snow=0|1` force a look
-- `/about/` - professional background and selected project context
+- `/` - landing page: a landscape at the visitor's own hour whose landmarks open the projects, with a coin to call. Drag the sun to change the time; `?sky=dawn|day|dusk|night` and `?snow=0|1` force a look
+- `/about/` - professional background, contact, live site stats and a card for every project
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in
 - `/portfolio/` - the portfolio tracker, with stock research at `/portfolio/research/`

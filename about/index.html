@@ -26,6 +26,8 @@
     <style>
         :root {
             --plum: #8a6d8a;
+            --rose: #b5677a;
+            --ochre: #8c6a26;
             --radius: 18px;
             --radius-sm: 12px;
             --max: 1060px;
@@ -319,30 +321,60 @@
             .resume-frame, .resume-frame iframe { min-height: 600px; }
         }
 
-        /* ---- project links ---- */
-        .ls { display: flex; flex-wrap: wrap; gap: 10px; }
-        .ls a {
+        /* ---- projects ---- */
+        .projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        .projects .card { position: relative; gap: 6px; border-top: 4px solid var(--ac); }
+        .projects h3 a { text-decoration: none; }
+        .projects h3 a::after { content: ""; position: absolute; inset: 0; }
+        .projects .card:hover h3 { color: var(--ac); }
+        .projects h3 a:focus-visible { outline: none; }
+        .projects .card:has(h3 a:focus-visible) { outline: 2px solid var(--ac); outline-offset: 3px; }
+        /* above the stretched title link so each sub-page stays clickable */
+        .subs { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .subs a { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--soft); font-size: 0.79rem; font-weight: 500; text-decoration: none; }
+        .subs a:hover, .subs a:focus-visible { border-color: var(--ac); color: var(--ac); outline: none; }
+
+        .live-stats { margin-top: 26px; }
+        .live-stats:not(.is-ready) { visibility: hidden; }
+        .live-stats {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 22px;
+        }
+        .live-stats > * { opacity: 0; transition: opacity 0.5s ease; }
+        .live-stats.is-ready > * { opacity: 1; }
+        .live-stats .live {
             display: inline-flex;
             align-items: center;
-            gap: 9px;
-            padding: 11px 18px;
-            border: 1px solid var(--line);
-            border-radius: 999px;
-            background: var(--card);
-            color: var(--ink);
-            text-decoration: none;
-            font-size: 0.88rem;
-            font-weight: 500;
-            transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
-        }
-        .ls a svg { width: 15px; height: 15px; transition: transform 0.16s ease; }
-        .ls a:hover, .ls a:focus-visible {
-            border-color: var(--sage);
+            gap: 7px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
             color: var(--sage);
-            transform: translateY(-2px);
-            outline: none;
         }
-        .ls a:hover svg, .ls a:focus-visible svg { transform: translateX(3px); }
+        .live-stats .live::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--sage);
+            animation: live-pulse 2s ease-out infinite;
+        }
+        .live-stats .stat { display: flex; align-items: baseline; gap: 7px; }
+        .live-stats .stat b {
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+        .live-stats .stat span { font-size: 0.86rem; color: var(--muted); }
+        .live-stats .stat.bump b { color: var(--sage); transition: color 0.2s ease; }
+        @keyframes live-pulse {
+            0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sage) 55%, transparent); }
+            70%, 100% { box-shadow: 0 0 0 8px transparent; }
+        }
 
         /* ---- footer ---- */
         footer { border-top: 1px solid var(--line); margin-top: clamp(54px, 7vw, 84px); }
@@ -391,7 +423,7 @@
         .reveal.is-reveal-ready > *.is-visible { opacity: 1; transform: translateY(0); }
 
         @media (max-width: 760px) {
-            .cards { grid-template-columns: 1fr; }
+            .cards, .projects { grid-template-columns: 1fr; }
             .job { grid-template-columns: 1fr; gap: 10px; }
             .job-when { margin-left: 17px; }
         }
@@ -421,15 +453,20 @@
                 <p class="eyebrow">About</p>
                 <h1 class="name">Palmer Gill</h1>
                 <p class="role">Backend-leaning full-stack engineer · identity &amp; access @ H-E-B</p>
-                <p class="lede">I am a backend-leaning full-stack software engineer based in <em>Austin</em>, currently working on <em>user identity and access management</em> for H-E-B's digital security organization. This site extends that background into personal tools across markets, Bitcoin, and browser games.</p>
+                <p class="lede">I am a backend-leaning full-stack software engineer based in <em>Austin</em>, currently working on <em>user identity and access management</em> for H-E-B's digital security organization. This site extends that background into personal tools across markets, Bitcoin, and browser games. Questions or feedback are welcome at <a href="mailto:jamespalmergill@gmail.com">jamespalmergill@gmail.com</a>.</p>
 
                 <div class="cta">
-                    <a class="btn solid" href="/#work">
+                    <a class="btn solid" href="#projects">
                         View projects
                         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </a>
                     <a class="btn ghost" href="/assets/Resume2026.pdf" target="_blank" rel="noopener noreferrer">Résumé</a>
                     <a class="btn ghost" href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                </div>
+                <div class="live-stats" id="live-stats">
+                    <span class="live">Live</span>
+                    <span class="stat"><b data-stat="games_played">0</b><span>games played</span></span>
+                    <span class="stat"><b data-stat="page_views">0</b><span>page views</span></span>
                 </div>
             </div>
 
@@ -453,6 +490,61 @@
         </header>
 
         <main>
+            <!-- Projects -->
+            <section class="section" id="projects" aria-labelledby="projects-title">
+                <div class="sec-head">
+                    <p class="eyebrow">On this site</p>
+                    <h2 class="sec-title" id="projects-title">Things I've built</h2>
+                </div>
+
+                <div class="projects reveal">
+                    <article class="card" style="--ac: var(--ochre)">
+                        <h3><a href="/castle-defense/">Castle Defense</a></h3>
+                        <p>A daily tower defense puzzle with one map for everyone, and Siege, a full game of 30 waves.</p>
+                        <div class="subs">
+                            <a href="/castle-defense/">Daily puzzle</a>
+                            <a href="/castle-defense/siege/">Siege</a>
+                        </div>
+                    </article>
+                    <article class="card" style="--ac: var(--sage)">
+                        <h3><a href="/casino/">Casino</a></h3>
+                        <p>Hold'em, craps, blackjack and High Card Flush on Vegas rules.</p>
+                        <div class="subs">
+                            <a href="/poker/">Poker</a>
+                            <a href="/craps/">Craps</a>
+                            <a href="/blackjack/">Blackjack</a>
+                            <a href="/high-card-flush/">High Card Flush</a>
+                            <a href="/craps-strategy/">Strategy Sim</a>
+                        </div>
+                    </article>
+                    <article class="card" style="--ac: var(--plum)">
+                        <h3><a href="/fantasy/market/">Fantasy Football</a></h3>
+                        <p>What betting markets think a player is worth, a draft board and a league hub.</p>
+                        <div class="subs">
+                            <a href="/fantasy/market/">Implied Value</a>
+                            <a href="/fantasy/rankings/">My Rankings</a>
+                            <a href="/fantasy/">League Hub</a>
+                            <a href="/fantasy/draft-order/">Draft Order</a>
+                        </div>
+                    </article>
+                    <article class="card" style="--ac: var(--clay)">
+                        <h3><a href="/bitcoin-chat/">Bitcoin Dashboard</a></h3>
+                        <p>Price, fees, mempool and blocks, with supply charted against US M2. Sample data until you sign in.</p>
+                    </article>
+                    <article class="card" style="--ac: var(--sky)">
+                        <h3><a href="/portfolio/">Portfolio</a></h3>
+                        <p>Performance against the S&amp;P 500, dividends and tax lots. Sign in to track yours; research is open to everyone.</p>
+                        <div class="subs">
+                            <a href="/portfolio/research/">Stock Research</a>
+                        </div>
+                    </article>
+                    <article class="card" style="--ac: var(--rose)">
+                        <h3><a href="/gifts/">Gift Board</a></h3>
+                        <p>Gift ideas filed by person, and a wishlist friends can browse. Sign in to start a board.</p>
+                    </article>
+                </div>
+            </section>
+
             <!-- Focus -->
             <section class="section" aria-labelledby="focus-title">
                 <div class="sec-head">
@@ -571,30 +663,6 @@
                     </div>
                 </div>
             </section>
-
-            <!-- Projects -->
-            <section class="section" aria-labelledby="projects-title">
-                <div class="sec-head">
-                    <p class="eyebrow">On this site</p>
-                    <h2 class="sec-title" id="projects-title">Projects</h2>
-                    <p class="sec-copy">The live work on this site applies that engineering background to tools and experiments — stock research, a Bitcoin explorer, and browser table games.</p>
-                </div>
-
-                <div class="ls reveal">
-                    <a href="/portfolio/">stock research
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </a>
-                    <a href="/bitcoin-chat/">bitcoin dashboard
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </a>
-                    <a href="/casino/">casino
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </a>
-                    <a href="/docs/">docs
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </a>
-                </div>
-            </section>
         </main>
 
         <footer>
@@ -614,7 +682,7 @@
         </footer>
     </div>
 
-    <script src="/shared/site-nav.js?v=23"></script>
+    <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script>
         (() => {
@@ -637,6 +705,54 @@
                 group.classList.add('is-reveal-ready');
                 observer.observe(group);
             });
+        })();
+    </script>
+    <script>
+        (() => {
+            const root = document.getElementById('live-stats');
+            if (!root) return;
+            const fmt = new Intl.NumberFormat('en-US');
+            const shown = {};
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            function animate(el, from, to) {
+                if (reduced || from === to) { el.textContent = fmt.format(to); return; }
+                const start = performance.now();
+                const duration = from === 0 ? 1200 : 600;
+                const step = (now) => {
+                    const t = Math.min(1, (now - start) / duration);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    el.textContent = fmt.format(Math.round(from + (to - from) * eased));
+                    if (t < 1) requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            }
+
+            async function refresh() {
+                try {
+                    const res = await fetch('/api/analytics/stats', { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    root.querySelectorAll('[data-stat]').forEach((el) => {
+                        const key = el.dataset.stat;
+                        const next = Number(data[key]);
+                        if (!Number.isFinite(next)) return;
+                        const prev = shown[key] ?? 0;
+                        if (key in shown && next > prev) {
+                            const stat = el.closest('.stat');
+                            stat.classList.add('bump');
+                            setTimeout(() => stat.classList.remove('bump'), 900);
+                        }
+                        animate(el, prev, next);
+                        shown[key] = next;
+                    });
+                    root.classList.add('is-ready');
+                } catch { /* stays hidden */ }
+            }
+
+            refresh();
+            setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
         })();
     </script>
 </body>
