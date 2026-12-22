@@ -24,6 +24,7 @@ const PAGES = [
 
 for (const [path, heading] of PAGES) {
     test(`${path} renders`, async ({ page }) => {
+        if (path === '/') await page.emulateMedia({ reducedMotion: 'reduce' }); // a playing film keeps the network busy
         await page.goto(path);
         await expect(page.getByRole('heading', { name: heading }).or(page.getByRole('button', { name: heading })).first()).toBeVisible();
         await page.waitForLoadState('networkidle');

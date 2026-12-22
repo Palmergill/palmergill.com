@@ -14,7 +14,7 @@ const reach = (i) => pose({ r: i / (REACH - 1) }), petting = (i) => pose({ r: 1,
 const save = (n, b) => fs.writeFileSync(path.join(WORK, n), b);
 async function trace() {
   const only = process.argv.slice(3), s = await open(0), run = async (n, p, r, spp = SPP) => { if (only.length && !only.some((o) => n.startsWith(o))) return; const [c, m] = await s.trace(p, r, spp); save(n + '.png', c); save(n + '-m.png', m); };
-  const t0 = Date.now(); await run('plate-wide', pose({}), null, SPP * 5); 
+  const t0 = Date.now(); await run('plate-wide', pose({}), null, SPP * 5);
   for (let i = 0; i < TYPE; i++) await run('type' + i, typing(i), UP); console.log('typing', (Date.now() - t0) / 1000 | 0); for (let i = 0; i < REACH; i++) await run('reach' + i, reach(i), ALL); for (let i = 0; i < PET; i++) await run('pet' + i, petting(i), ALL); await s.close(); console.log('traced', (Date.now() - t0) / 1000 | 0, 's');
 }
 // what is on screen in the browser: everything below runs in the page

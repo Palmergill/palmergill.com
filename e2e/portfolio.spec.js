@@ -266,9 +266,9 @@ test('a phone shows every trade and lot without scrolling sideways', async ({ pa
 test('a year of losses hangs below the zero line', async ({ page }) => {
     await uploadTrades(page);
     await page.goto('/portfolio/#gains');
-    const bar = (year) => page.locator(`.pf-year[data-year="${year}"] .pf-year__bar`);
     await expect(page.locator('.pf-year[data-year="2024"]')).toContainText('−$100');
-    const [gain, loss] = [await bar(2023).boundingBox(), await bar(2024).boundingBox()];
+    // both in one go: the page above may still be settling
+    const [gain, loss] = await page.evaluate(() => [2023, 2024].map((year) => document.querySelector(`.pf-year[data-year="${year}"] .pf-year__bar`).getBoundingClientRect().toJSON()));
     expect(gain.height).toBeGreaterThan(loss.height);
     expect(Math.abs(gain.y + gain.height - loss.y)).toBeLessThan(2);
 });
