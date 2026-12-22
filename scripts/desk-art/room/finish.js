@@ -1,0 +1,6 @@
+// The film's soft-edged outline and its first frame: node finish.js frame0.jpg
+const { chromium } = require('@playwright/test'), fs = require('fs'), path = require('path'), out = path.join(__dirname, '../../../assets/desk/');
+(async () => { const b = await chromium.launch(), p = await b.newPage(); console.log('h264:', await p.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"')));
+  const [m, f] = await p.evaluate(async (src) => { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 896; c.height = 928; q.filter = 'blur(6px)'; q.fillRect(14, 14, 630, 900); q.fillRect(14, 540, 866, 900 - 540 + 14); const m = c.toDataURL('image/webp', .9); if (!src) return [m];
+    const i = new Image(); i.src = src; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; k.getContext('2d').drawImage(i, 0, 0); return [m, k.toDataURL('image/webp', .82)]; }, process.argv[2] ? 'data:image/jpeg;base64,' + fs.readFileSync(process.argv[2]).toString('base64') : '');
+  const save = (n, u) => { if (u) { const d = Buffer.from(u.split(',')[1], 'base64'); fs.writeFileSync(out + n, d); console.log(n, d.length >> 10, 'KB'); } }; save('film-mask.webp', m); save('film-poster.webp', f); await b.close(); })();

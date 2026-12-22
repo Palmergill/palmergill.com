@@ -1,4 +1,4 @@
-// The home page: a desk whose objects open the projects, and can be thrown about.
+// The home page: a one-minute film of coding with the dog, and shelves whose objects open the projects.
 const { test, expect } = require('./helpers');
 
 // The box around an element's words, not the full-width block they sit in.
@@ -15,7 +15,7 @@ test('every object links to its project, clear of the others and the words', asy
     for (const viewport of [{ width: 1366, height: 800 }, { width: 1024, height: 700 }, { width: 820, height: 1100 }, { width: 390, height: 740 }, { width: 320, height: 568 }]) {
         await page.setViewportSize(viewport);
         await page.goto('/');
-        const map = page.getByRole('navigation', { name: 'Projects on the desk' });
+        const map = page.getByRole('navigation', { name: 'Projects on the shelves' });
         for (const [name, href] of Object.entries(LANDMARKS)) {
             await expect(map.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
         }
@@ -40,26 +40,21 @@ test('every object links to its project, clear of the others and the words', asy
     }
 });
 
-test('dragging an object moves it; clicking opens the project', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+test('clicking an object opens the project', async ({ page }) => {
     await page.goto('/');
-    const ball = page.locator('.thing', { hasText: 'Fantasy' });
-    const from = await ball.boundingBox();
-    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - 150, y + 120, { steps: 8 });
-    await page.mouse.up();
-    await expect(page).toHaveURL('/');
-    expect((await ball.boundingBox()).x).toBeLessThan(from.x - 60);
     await page.locator('.thing', { hasText: 'Castle Defense' }).click();
     await expect(page).toHaveURL(/\/castle-defense\/$/);
 });
 
-test('the husky likes a pat', async ({ page }) => {
+test('the film plays, pauses, and skips to petting the dog', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Pet the husky' }).click();
-    await expect(page.locator('#dog')).toHaveClass(/happy/);
+    const at = () => page.locator('.film').evaluate((v) => v.currentTime);
+    await expect.poll(at).toBeGreaterThan(0.2);
+    await page.getByRole('button', { name: 'Pet the dog' }).click();
+    await expect.poll(at).toBeGreaterThan(22);
+    await page.getByRole('button', { name: 'Pause the animation' }).click();
+    await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
+    expect(await page.locator('.film').evaluate((v) => v.paused && Math.round(v.duration))).toBe(60);
 });
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {

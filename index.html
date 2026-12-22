@@ -11,20 +11,18 @@
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=5">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=6">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=5">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=6">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=19">
-    <link rel="preload" as="image" href="/assets/desk/desk.webp">
-    <link rel="preload" as="image" href="/assets/desk/husky.webp">
     <style>
         :root {
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -51,338 +49,206 @@
 
         a { color: inherit; }
 
-        /* ---- a desk with the projects on it, and a husky at the far edge ---- */
+        /* ---- a room in metres: --s is pixels per metre, x runs from the chair, y up from the floor.
+           The still and the film are ray traced: scripts/desk-art/room ---- */
         .hero {
-            --edge: 190px;
-            --night: 0;
             position: relative;
-            min-height: max(560px, calc(100vh - var(--site-nav-height)));
-            min-height: max(560px, calc(100svh - var(--site-nav-height)));
+            height: max(440px, calc(100vh - var(--site-nav-height)));
+            height: max(440px, calc(100svh - var(--site-nav-height)));
             overflow: hidden;
-            background: #2a1f17;
-            -webkit-user-select: none;
-            user-select: none;
+            container-type: size;
+            background: #4f665c;
         }
-        /* the pictures are ray traced: scripts/desk-art */
-        .floor {
-            position: absolute;
-            inset: -12px -12px auto;
-            height: calc(var(--edge) + 24px);
-            filter: blur(5px);
-            background: linear-gradient(rgba(16, 10, 6, 0.1), rgba(12, 7, 4, 0.72)), url("/assets/desk/floor.webp") center / cover;
-        }
-        .desk {
-            position: absolute;
-            inset: var(--edge) 0 0;
-            background: linear-gradient(100deg, rgba(30, 12, 4, 0.06), rgba(24, 9, 3, 0.42)), url("/assets/desk/desk.webp") 30% 0 / cover #5d3a22;
-            box-shadow: inset 0 1px 0 rgba(255, 214, 165, 0.55), inset 0 3px 3px rgba(255, 196, 135, 0.22), 0 -10px 26px rgba(0, 0, 0, 0.5);
-        }
-        h1.name {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            line-height: 0;
-            pointer-events: none;
-        }
-        h1.name img { display: block; margin: 0 auto; filter: drop-shadow(1px 4px 3px rgba(20, 8, 2, 0.5)); }
-
-        #dog {
-            position: absolute;
-            left: 50%;
-            z-index: 1;
-            border: 0;
-            background: none;
-            cursor: pointer;
-            transform: translateX(-50%);
-            -webkit-tap-highlight-color: transparent;
-        }
-        #dog i, #dog img { position: absolute; display: block; }
-        #dog .head { inset: 0; transform-origin: 50% 82%; transition: transform 0.35s cubic-bezier(0.2, 1, 0.3, 1); filter: drop-shadow(1px 5px 4px rgba(15, 6, 2, 0.55)); animation: breathe 4.5s ease-in-out infinite; }
-        #dog .head > img { inset: 0; width: 100%; height: 100%; }
-        #dog .eye { width: 11%; aspect-ratio: 1; top: 56.6%; transform: translateY(-50%); border-radius: 50%; overflow: hidden; background: #cfd2d4; }
-        #dog .eye.l { left: 32.9%; }
-        #dog .eye.r { left: 56.1%; }
-        #dog .eye img { inset: 9%; width: 82%; height: 82%; }
-        #dog .head > .tongue { inset: auto; left: 46.6%; top: 75%; width: 6.8%; height: auto; transform-origin: 50% 0; }
-        @keyframes breathe { 50% { transform: scale(1.008, 1.014); } }
-        #dog:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 40px; }
-        #dog .shut, #dog .tongue { opacity: 0; }
-        #dog.blink .shut, #dog.asleep .shut, #dog.happy .shut, #dog.happy .tongue { opacity: 1; }
-        #dog.happy .head { animation: wiggle 0.36s ease-in-out 3; }
-        @keyframes wiggle { 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
-        #dog .z { position: absolute; left: 80%; top: 14%; opacity: 0; font: 700 20px var(--sans); color: #fff; }
-        #dog.asleep .z { animation: doze 3.6s ease-out infinite; }
-        #dog.asleep .z + .z { animation-delay: 1.2s; }
-        @keyframes doze { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translate(26px, -46px) scale(1.2); } }
-        .heart { position: absolute; z-index: 60; width: 22px; pointer-events: none; animation: float 1.3s ease-out forwards; }
-        @keyframes float { from { opacity: 1; transform: translate(-50%, 0) scale(0.5); } to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -90px) scale(1.2); } }
-
-        .thing {
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 2;
-            color: var(--ink);
-            text-decoration: none;
-            cursor: grab;
-            touch-action: none;
-            -webkit-touch-callout: none;
-            -webkit-tap-highlight-color: transparent;
-            will-change: transform;
-        }
-        .thing:focus-visible { outline: none; }
-        .thing i {
+        .room {
+            --s: max(min(100cqw / 4.72, 100cqh / 2.82), 100cqw / 7, 100cqh / 4.866);
+            --cx: 0;
             position: absolute;
             inset: 0;
-            /* the light comes from the window, however the thing has spun */
-            filter: drop-shadow(3px 5px 4px rgba(18, 7, 1, 0.5));
-            transition: transform 0.25s cubic-bezier(0.2, 1, 0.3, 1), filter 0.25s ease;
         }
-        .thing img { position: absolute; left: 50%; top: 50%; max-width: none; }
-        .thing:hover i, .thing:focus-visible i { transform: scale(1.05); }
-        .thing.held { cursor: grabbing; }
-        .thing.held i { transform: scale(1.12); filter: drop-shadow(16px 30px 14px rgba(18, 7, 1, 0.42)); }
+        .plate, .film, .thing, .name, #dog {
+            position: absolute;
+            left: calc(50cqw + (var(--x) - var(--cx)) * var(--s));
+            bottom: calc((var(--y) + 0.866) * var(--s));
+            width: calc(var(--w) * var(--s));
+        }
+        .plate {
+            --x: -3.5; --y: -0.866; --w: 7;
+            aspect-ratio: 7 / 4.866;
+            background: url("/assets/desk/room-wide.webp") 0 0 / 100% 100%;
+        }
+        .film {
+            --x: -0.7204; --y: -0.8459; --w: 2.2857;
+            height: auto;
+            aspect-ratio: 896 / 928;
+            -webkit-mask: url("/assets/desk/film-mask.webp") 0 0 / 100% 100%;
+            mask: url("/assets/desk/film-mask.webp") 0 0 / 100% 100%;
+        }
+        .name { --x: -0.52; --y: 1.565; --w: 1.04; line-height: 0; }
+        .name img { width: 100%; height: auto; filter: drop-shadow(0.02em 0.1em 0.1em rgba(10, 20, 16, 0.4)); }
+
+        .thing {
+            aspect-ratio: var(--r);
+            color: #fff;
+            text-decoration: none;
+            outline: none;
+        }
+        .thing i { display: block; height: 100%; transform-origin: 50% 100%; transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+        .thing img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; max-width: none; }
         .thing span {
             position: absolute;
-            top: calc(100% + 6px);
+            z-index: 1; /* readable over the lamplight */
             left: 50%;
-            padding: 3px 11px;
-            transform: translateX(-50%);
-            border-radius: 999px;
-            background: rgba(255, 250, 240, 0.94);
-            box-shadow: 0 1px 3px rgba(20, 8, 2, 0.4);
-            font-size: 0.78rem;
-            font-weight: 700;
-            line-height: 1.5;
+            top: calc(100% + var(--drop, 0.055) * var(--s));
+            translate: -50% 0;
+            padding: 2px 9px;
+            border-radius: 99px;
+            background: rgba(20, 32, 27, 0.62);
+            font-size: clamp(11px, calc(0.05 * var(--s)), 15px);
+            font-weight: 650;
+            line-height: 1.45;
             white-space: nowrap;
-            transition: background 0.2s ease, color 0.2s ease;
+            transition: background 0.2s;
         }
-        .thing:hover span, .thing:focus-visible span { background: var(--ink); color: var(--bg); }
-        .thing:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+        .thing:hover i, .thing:focus-visible i { transform: translateY(-4%) rotate(-2.5deg) scale(1.07); }
+        .thing:hover span, .thing:focus-visible span { background: #17251f; }
+        .thing:focus-visible span { box-shadow: 0 0 0 3px #ffd98a; }
+        [data-t="castle"] { --x: -2.12; --drop: 0.028; --y: 1.295; --w: 0.34; --r: 143 / 153; }
+        [data-t="btc"] { --x: -1.55; --y: 1.322; --w: 0.27; --r: 1; }
+        [data-t="stock"] { --x: -1.92; --y: 0.765; --w: 0.41; --r: 214 / 162; }
+        [data-t="casino"] { --x: 1.28; --y: 1.322; --w: 0.30; --r: 160 / 169; }
+        [data-t="stadium"] { --x: 1.77; --y: 1.322; --w: 0.38; --r: 180 / 104; }
+        [data-t="gifts"] { --x: 1.57; --y: 0.765; --w: 0.29; --r: 1; }
 
-        /* after dark the room dims to a pool of lamplight */
+        #dog {
+            --x: 0.44; --y: -0.75; --w: 1.03;
+            aspect-ratio: 1.03 / 0.65;
+            border: 0;
+            border-radius: 40% 50% 35% 40%;
+            background: none;
+            outline: none;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #dog:focus-visible { box-shadow: 0 0 0 3px #ffd98a; }
+        .heart {
+            position: absolute;
+            left: 14%;
+            top: 0;
+            font-size: calc(0.09 * var(--s));
+            line-height: 1;
+            color: #e2566a;
+            pointer-events: none;
+        }
+
+        /* lamplight, by the visitor's clock */
         .dim {
             position: absolute;
             inset: 0;
-            z-index: 50;
             pointer-events: none;
-            opacity: var(--night);
-            background: radial-gradient(ellipse 62% 70% at 50% 48%, rgba(255, 190, 100, 0.12), rgba(14, 14, 44, 0.66));
+            opacity: var(--night, 0);
+            mix-blend-mode: multiply;
+            background:
+                radial-gradient(circle at calc(50cqw + (0.82 - var(--cx)) * var(--s)) calc(100cqh - 1.94 * var(--s)), #fff 0, #f3d3a4 calc(0.35 * var(--s)), rgba(150, 118, 96, 0.75) calc(1.1 * var(--s)), transparent calc(2.3 * var(--s))),
+                radial-gradient(ellipse calc(1.1 * var(--s)) calc(0.75 * var(--s)) at calc(50cqw - var(--cx) * var(--s)) calc(100cqh - 2.05 * var(--s)), #dfe6ff 0, #c9d3f5 45%, transparent),
+                #3b4566;
         }
+        .pause {
+            position: absolute;
+            left: 14px;
+            bottom: 14px;
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(20, 26, 22, 0.5);
+            color: #fff;
+            cursor: pointer;
+        }
+        .pause:hover { background: rgba(20, 26, 22, 0.85); }
+        .pause:focus-visible { outline: 3px solid #ffd98a; }
+        .pause svg { display: block; margin: auto; width: 14px; fill: currentColor; }
+        .pause .play, .paused .pause .stop { display: none; }
+        .paused .pause .play { display: block; }
 
-        @media (prefers-reduced-motion: reduce) {
-            html { scroll-behavior: auto; }
-            *, *::before, *::after {
-                transition-duration: 0.01ms !important;
-                animation-duration: 0.01ms !important;
-                animation-delay: 0s !important;
-            }
+        /* phones and tall windows: the shelves move up over the desk */
+        @container (max-aspect-ratio: 1) {
+            .room { --s: max(min(100cqw / 1.94, 100cqh / 3.68), 100cqw / 4.44, 100cqh / 4.866); --cx: 0.52; }
+            .plate { --x: -1.7; --w: 4.44; aspect-ratio: 4.44 / 4.866; background-image: url("/assets/desk/room-tall.webp"); }
+            .thing span { padding: 1px min(9px, 1.7cqw); font-size: clamp(10px, calc(0.058 * var(--s)), 15px); }
+            .name { --x: 0.05; --y: 2.52; --w: 0.94; }
+            [data-t="castle"] { --x: -0.12; --y: 2.108; --w: 0.33; }
+            [data-t="stadium"] { --x: 0.345; --y: 2.135; --w: 0.37; }
+            [data-t="casino"] { --x: 0.86; --y: 2.135; --w: 0.31; }
+            [data-t="stock"] { --x: -0.15; --y: 1.58; --w: 0.40; }
+            [data-t="btc"] { --x: 0.40; --y: 1.58; --w: 0.26; }
+            [data-t="gifts"] { --x: 0.88; --y: 1.58; --w: 0.27; }
         }
+        @media (prefers-reduced-motion: reduce) { .thing i { transition: none; } }
     </style>
 </head>
 <body>
     <main class="hero">
-        <div class="floor"></div>
-        <div class="desk"></div>
-        <h1 class="name"><img src="/assets/desk/name.webp" width="1500" height="332" alt="Palmer Gill"></h1>
-        <button id="dog" type="button" aria-label="Pet the husky">
-            <i class="head">
-                <i class="eye l"><img src="/assets/desk/husky-iris.webp" alt=""></i><i class="eye r"><img src="/assets/desk/husky-iris.webp" alt=""></i>
-                <img src="/assets/desk/husky.webp" alt=""><img class="shut" src="/assets/desk/husky-shut.webp" alt=""><img class="tongue" src="/assets/desk/husky-tongue.webp" alt="">
-            </i>
-            <b class="z" aria-hidden="true">z</b><b class="z" aria-hidden="true">z</b>
-        </button>
-        <nav aria-label="Projects on the desk">
-            <a class="thing" data-t="stock" data-w="214" data-h="162" href="/portfolio/" draggable="false"><i><img src="/assets/desk/stock.webp" width="760" height="602" style="width:117.6%;height:auto" alt="" draggable="false"></i><span>Portfolio</span></a>
-            <a class="thing" data-t="casino" data-w="160" data-h="169" href="/casino/" draggable="false"><i><img src="/assets/desk/casino.webp" width="640" height="533" style="width:137.9%;height:auto" alt="" draggable="false"></i><span>Casino</span></a>
-            <a class="thing" data-t="stadium" data-w="180" data-h="104" href="/fantasy/market/" draggable="false"><i><img src="/assets/desk/stadium.webp" width="680" height="461" style="width:121.7%;height:auto" alt="" draggable="false"></i><span>Fantasy</span></a>
-            <a class="thing" data-t="btc" data-w="116" data-h="116" href="/bitcoin-chat/" draggable="false"><i><img src="/assets/desk/btc.webp" width="420" height="420" style="width:120.5%;height:auto" alt="" draggable="false"></i><span>Bitcoin</span></a>
-            <a class="thing" data-t="castle" data-w="143" data-h="153" href="/castle-defense/" draggable="false"><i><img src="/assets/desk/castle.webp" width="540" height="551" style="width:117.6%;height:auto" alt="" draggable="false"></i><span>Castle Defense</span></a>
-            <a class="thing" data-t="gifts" data-w="131" data-h="131" href="/gifts/" draggable="false"><i><img src="/assets/desk/gifts.webp" width="600" height="600" style="width:147.4%;height:auto" alt="" draggable="false"></i><span>Gifts</span></a>
-        </nav>
-        <div class="dim"></div>
+        <div class="room">
+            <div class="plate"></div>
+            <video class="film" src="/assets/desk/coding.mp4?v=1" poster="/assets/desk/film-poster.webp" width="1344" height="1392" muted loop playsinline preload="auto" aria-label="Palmer, seen from behind, writing code at a desk, then reaching down to pet the dog"></video>
+            <h1 class="name"><img src="/assets/desk/name.webp" width="1500" height="332" alt="Palmer Gill"></h1>
+            <nav aria-label="Projects on the shelves">
+                <a class="thing" data-t="castle" href="/castle-defense/"><i><img src="/assets/desk/castle.webp" width="540" height="551" style="width:117.6%;height:auto" alt=""></i><span>Castle Defense</span></a>
+                <a class="thing" data-t="stadium" href="/fantasy/market/"><i><img src="/assets/desk/stadium.webp" width="680" height="461" style="width:121.7%;height:auto" alt=""></i><span>Fantasy</span></a>
+                <a class="thing" data-t="casino" href="/casino/"><i><img src="/assets/desk/casino.webp" width="640" height="533" style="width:137.9%;height:auto" alt=""></i><span>Casino</span></a>
+                <a class="thing" data-t="stock" href="/portfolio/"><i><img src="/assets/desk/stock.webp" width="760" height="602" style="width:117.6%;height:auto" alt=""></i><span>Portfolio</span></a>
+                <a class="thing" data-t="btc" href="/bitcoin-chat/"><i><img src="/assets/desk/btc.webp" width="420" height="420" style="width:120.5%;height:auto" alt=""></i><span>Bitcoin</span></a>
+                <a class="thing" data-t="gifts" href="/gifts/"><i><img src="/assets/desk/gifts.webp" width="600" height="600" style="width:147.4%;height:auto" alt=""></i><span>Gifts</span></a>
+            </nav>
+            <div class="dim"></div>
+            <button id="dog" type="button" aria-label="Pet the dog"></button>
+        </div>
+        <button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="stop" d="M2 1h3.5v12H2zM8.500 1H12v12H8.500z"/><path class="play" d="M3 1l9.500 6L3 13z"/></svg></button>
     </main>
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script>
         (() => {
-            const hero = document.querySelector('.hero'), dog = document.getElementById('dog'), eyes = document.querySelectorAll('.eye img'), title = document.querySelector('.name'), plate = title.firstElementChild;
+            const hero = document.querySelector('.hero'), film = document.querySelector('.film'), dog = document.getElementById('dog'), pause = document.querySelector('.pause');
             const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = (a, b) => a + Math.random() * (b - a);
+            const REACH = 22.3, HAND_ON = 24, HAND_OFF = 34.4; // seconds into the film
 
             // lamplight follows the visitor's clock (?sky=day|dusk|night picks a time)
             const picked = { day: 12, dusk: 19, night: 23 }[new URLSearchParams(location.search).get('sky')];
             const light = () => {
-                const d = new Date(), h = picked ?? d.getHours() + d.getMinutes() / 60;
-                hero.style.setProperty('--night', (h < 12 ? clamp((7.5 - h) / 2, 0, 1) : clamp((h - 17) / 4, 0, 1)).toFixed(2));
+                const now = new Date(), h = picked ?? now.getHours() + now.getMinutes() / 60, clamp = (v) => Math.max(0, Math.min(1, v));
+                hero.style.setProperty('--night', (h < 12 ? clamp((7.5 - h) / 2) : clamp((h - 17) / 4)).toFixed(2));
             };
             light();
             setInterval(light, 60000);
 
-            // home spots, as [x, y, tilt], y measured down the desk
-            const SPOTS = {
-                stock: [[0.14, 0.24, -7], [0.27, 0.315, -6]], stadium: [[0.85, 0.24, 6], [0.74, 0.32, 4]],
-                castle: [[0.13, 0.74, 5], [0.26, 0.585, -4]], casino: [[0.38, 0.745, -3], [0.74, 0.585, 5]],
-                btc: [[0.61, 0.765, 0], [0.26, 0.85, 0]], gifts: [[0.86, 0.74, -9], [0.74, 0.85, 8]],
-            };
-            const things = [...document.querySelectorAll('.thing')].map((el) => ({ el, art: el.querySelector('img'), id: el.dataset.t, bw: +el.dataset.w, bh: +el.dataset.h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, held: false }));
-            let W, H, edge, top = 10;
+            const play = () => film.play().catch(() => {});
+            const sync = () => { hero.classList.toggle('paused', film.paused); pause.setAttribute('aria-label', film.paused ? 'Play the animation' : 'Pause the animation'); };
+            film.addEventListener('play', sync);
+            film.addEventListener('pause', sync);
+            pause.addEventListener('click', () => (film.paused ? play() : film.pause()));
+            sync();
+            if (!reduced) play();
 
-            function place() {
-                const r = hero.getBoundingClientRect(), narrow = r.width < 700;
-                W = r.width; H = r.height;
-                const s = narrow ? clamp(Math.min(W / 390, H / 688), 0.78, 1.7) * (H < 620 ? 0.56 : 0.66) : clamp(Math.min(W / 1366, H / 748), 0.68, 1.6);
-                const dw = narrow ? 196 * clamp(H / 688, 0.8, 1.5) : 310 * s, dh = dw * 2.5 / 2.8;
-                edge = dh * 0.824;
-                hero.style.setProperty('--edge', `${edge}px`);
-                Object.assign(dog.style, { width: `${dw}px`, height: `${dh}px`, top: '0px' });
-                plate.style.width = `${narrow ? Math.min(W * 0.92, 560) : Math.min(W * 0.5, H * 1.05)}px`; plate.style.height = 'auto';
-                title.style.transform = `translateY(${edge + (H - edge) * (narrow ? 0.055 : 0.235)}px)`;
-                for (const t of things) {
-                    const [x, y, a] = SPOTS[t.id][narrow ? 1 : 0];
-                    Object.assign(t, { w: t.bw * s, h: t.bh * s, x: x * W, y: edge + y * (H - edge), a, vx: 0, vy: 0, va: 0 });
-                    t.r = Math.min(t.w, t.h) * 0.52;
-                    t.el.style.width = `${t.w}px`; t.el.style.height = `${t.h}px`;
-                    draw(t);
-                }
-            }
-            function draw(t) {
-                t.el.style.transform = `translate(${(t.x - t.w / 2).toFixed(1)}px, ${(t.y - t.h / 2).toFixed(1)}px)`;
-                t.art.style.transform = `translate(-50%, -50%) rotate(${t.a.toFixed(1)}deg)`;
-            }
-
-            /* pick up, throw, or just click to open */
-            let running = false;
-            const wake = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); } };
-            for (const t of things) {
-                let grab = null, dragged = false;
-                t.el.addEventListener('dragstart', (e) => e.preventDefault());
-                t.el.addEventListener('pointerdown', (e) => {
-                    if (e.button) return;
-                    dragged = false;
-                    grab = { id: e.pointerId, dx: t.x - e.clientX, dy: t.y - e.clientY, x: e.clientX, y: e.clientY, at: e.timeStamp };
-                });
-                t.el.addEventListener('pointermove', (e) => {
-                    if (!grab || e.pointerId !== grab.id) return;
-                    if (!dragged) {
-                        if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 7) return;
-                        dragged = t.held = true;
-                        t.el.setPointerCapture(e.pointerId);
-                        t.el.classList.add('held');
-                        t.el.style.zIndex = ++top > 45 ? (top = 45) : top;
-                        t.vx = t.vy = t.va = 0;
-                    }
-                    const nx = clamp(e.clientX + grab.dx, 0, W), ny = clamp(e.clientY + grab.dy, 0, H), dt = Math.max(e.timeStamp - grab.at, 4) / 1000;
-                    t.vx += ((nx - t.x) / dt - t.vx) * 0.4; t.vy += ((ny - t.y) / dt - t.vy) * 0.4;
-                    grab.at = e.timeStamp;
-                    t.x = nx; t.y = ny;
-                    t.a += clamp(t.vx * 0.0015, -2, 2);
-                    draw(t); wake();
-                });
-                const drop = (e) => {
-                    if (!grab) return;
-                    // held still before letting go: put down, not thrown
-                    if (e.timeStamp - grab.at > 90) t.vx = t.vy = 0;
-                    grab = null;
-                    if (!t.held) return;
-                    t.held = false;
-                    t.vx = clamp(t.vx, -2600, 2600); t.vy = clamp(t.vy, -2600, 2600);
-                    t.va = clamp(t.vx * 0.25, -420, 420);
-                    t.el.classList.remove('held');
-                    wake();
-                };
-                t.el.addEventListener('pointerup', drop);
-                t.el.addEventListener('pointercancel', drop);
-                t.el.addEventListener('click', (e) => { if (dragged) { e.preventDefault(); dragged = false; } });
-            }
-
-            let last = 0;
-            function step(now) {
-                const dt = Math.min(now - last, 32) / 1000, slow = Math.exp(-3.2 * dt);
-                last = now;
-                let moving = false;
-                for (const t of things) {
-                    if (t.held) { moving = true; continue; }
-                    t.x += t.vx * dt; t.y += t.vy * dt; t.a += t.va * dt;
-                    t.vx *= slow; t.vy *= slow; t.va *= slow;
-                    const x0 = t.w / 2, x1 = W - x0, y0 = edge + t.h / 2 + 6, y1 = H - t.h / 2 - 34;
-                    if (t.x < x0 || t.x > x1) { t.x = clamp(t.x, x0, x1); t.vx *= -0.55; t.va *= -0.6; }
-                    if (t.y < y0 || t.y > y1) {
-                        // thrown to the dog: good catch
-                        if (t.y < y0 && Math.abs(t.x - W / 2) < dog.offsetWidth * 0.6) pet();
-                        t.y = clamp(t.y, y0, y1); t.vy *= -0.55; t.va *= -0.6;
-                    }
-                }
-                things.forEach((p, i) => things.slice(i + 1).forEach((q) => {
-                    if (p.held || q.held) return;
-                    let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
-                    const over = p.r + q.r - d;
-                    if (over <= 0) return;
-                    dx /= d; dy /= d;
-                    p.x -= dx * over / 2; p.y -= dy * over / 2; q.x += dx * over / 2; q.y += dy * over / 2;
-                    const hit = (p.vx - q.vx) * dx + (p.vy - q.vy) * dy;
-                    if (hit > 0) {
-                        p.vx -= hit * dx * 0.8; p.vy -= hit * dy * 0.8; q.vx += hit * dx * 0.8; q.vy += hit * dy * 0.8;
-                        q.va += hit * 0.12; p.va -= hit * 0.08;
-                    }
-                }));
-                for (const t of things) { draw(t); if (Math.hypot(t.vx, t.vy) > 4 || Math.abs(t.va) > 2) moving = true; }
-                if (moving) requestAnimationFrame(step); else running = false;
-            }
-
-            /* the husky watches the cursor, dozes off when nothing happens, likes a pat */
-            const flash = (name, ms) => { dog.classList.add(name); clearTimeout(flash[name]); flash[name] = setTimeout(() => dog.classList.remove(name), ms); };
-            let nap;
-            function stir() {
-                dog.classList.remove('asleep');
-                clearTimeout(nap);
-                nap = setTimeout(() => dog.classList.add('asleep'), 14000);
-            }
-            function look(e) {
-                stir();
-                const r = dog.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.55), d = Math.hypot(dx, dy) || 1, far = Math.min(d / 120, 1);
-                for (const eye of eyes) eye.style.transform = `translate(${(dx / d * 13 * far).toFixed(1)}%, ${(dy / d * 9 * far).toFixed(1)}%)`;
-            }
-            function pet() {
-                stir();
-                if (dog.classList.contains('happy')) return;
-                flash('happy', 1300);
+            const hearts = () => {
                 if (reduced) return;
-                const r = dog.getBoundingClientRect(), h = hero.getBoundingClientRect();
                 for (let i = 0; i < 6; i++) {
-                    const el = document.createElement('div');
-                    el.className = 'heart';
-                    el.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21C-6 9 2-3 9 1c2 1 3 3 3 4 0-1 1-3 3-4 7-4 15 8-3 20z" fill="#e8566d"/></svg>';
-                    el.style.cssText = `left:${r.left - h.left + r.width * rand(0.15, 0.85)}px;top:${r.top - h.top + r.height * rand(0.3, 0.7)}px;--dx:${rand(-40, 40)}px;animation-delay:${i * 0.07}s`;
-                    el.addEventListener('animationend', () => el.remove());
-                    hero.append(el);
+                    const h = document.createElement('b');
+                    h.className = 'heart'; h.textContent = '\u2665'; dog.append(h);
+                    h.animate([{ transform: 'translate(0, 0) scale(0.3)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${(Math.random() - 0.3) * 260}%, ${-170 - Math.random() * 230}%) scale(${0.7 + Math.random() * 0.6}) rotate(${(Math.random() - 0.5) * 50}deg)`, opacity: 0 }],
+                        { duration: 1500 + Math.random() * 700, delay: i * 110, easing: 'ease-out', fill: 'both' }).onfinish = () => h.remove();
                 }
-            }
-            dog.addEventListener('click', pet);
-            addEventListener('pointermove', look, { passive: true });
-            addEventListener('pointerdown', look, { passive: true });
-            addEventListener('keydown', stir);
-            stir();
-            if (!reduced) (function idle() {
-                setTimeout(() => { if (!document.hidden) flash('blink', 140); idle(); }, rand(1800, 5000));
-            })();
-
-            place();
-            let timer;
-            addEventListener('resize', () => {
-                clearTimeout(timer);
-                timer = setTimeout(() => {
-                    const r = hero.getBoundingClientRect();
-                    // mobile browsers resize on every scroll as the toolbar hides: only a real change resets the desk
-                    if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 120) place();
-                }, 150);
+            };
+            // asking for a pet skips the film to the good part
+            let owed = false;
+            dog.addEventListener('click', () => {
+                const t = film.currentTime;
+                if (t >= HAND_ON && t < HAND_OFF) hearts();
+                else if (t < REACH || t >= HAND_OFF) { film.currentTime = REACH; owed = true; } else owed = true;
+                if (film.paused) play();
             });
-            // everything slides onto the desk
-            if (!reduced) things.forEach((t, i) => t.el.animate(
-                [{ translate: `${t.x < W / 2 ? -W * 0.5 : W * 0.5}px 60px`, opacity: 0 }, { translate: '0 0', opacity: 1 }],
-                { duration: 750, delay: i * 70, easing: 'cubic-bezier(0.2, 1, 0.3, 1)', fill: 'backwards' }));
+            film.addEventListener('timeupdate', () => { if (owed && film.currentTime >= HAND_ON && film.currentTime < HAND_OFF) { owed = false; hearts(); } });
         })();
     </script>
 </body>
