@@ -58,6 +58,19 @@ test('with reduced motion the picture is drawn and holds still, and the dog stil
     await expect(hero).toHaveAttribute('data-petting', 'false');
 });
 
+test('a sharper screen shows the same picture', async ({ browser, baseURL }) => {
+    const looks = [];
+    for (const deviceScaleFactor of [1, 1.5, 2, 3]) {
+        const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 800 }, deviceScaleFactor, reducedMotion: 'reduce' });
+        await page.goto('/');
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(200);
+        looks.push(await page.locator('.view').evaluate((v) => { const s = document.createElement('canvas'); s.width = 32; s.height = 20; const c = s.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(v, 0, 0, 32, 20); return [...c.getImageData(0, 0, 32, 20).data]; }));
+        await page.close();
+    }
+    for (const look of looks.slice(1)) expect(look.reduce((sum, v, i) => sum + Math.abs(v - looks[0][i]), 0) / look.length).toBeLessThan(5);
+});
+
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {
     await page.goto('/about/');
     await expect(page.locator('.projects h3 a')).toHaveText(['Castle Defense', 'Casino', 'Fantasy Football', 'Bitcoin Dashboard', 'Portfolio', 'Gift Board']);

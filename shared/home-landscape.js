@@ -201,7 +201,7 @@
         const t = clock, since = t - petAt, joy = ss(0, 0.35, since) * (1 - ss(2.6, 3.2, since)), drift = Math.sin(t * 0.012) * (spare - 2);
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         // the clouds creep, so the view is put together twice a second; the lake mirrors that copy, as a canvas drawn onto itself is slow
-        if (!(Math.abs(t - viewAt) < 0.5)) { viewAt = t; const v = view.getContext('2d'); v.drawImage(sky, 0, 0); v.drawImage(clouds, Math.round((drift - spare) * dpr * 4) / 4, 0); v.drawImage(land, 0, 0); }
+        if (!(Math.abs(t - viewAt) < 0.5)) { viewAt = t; const v = view.getContext('2d'); v.setTransform(1, 0, 0, 1, 0, 0); v.drawImage(sky, 0, 0); v.drawImage(clouds, Math.round((drift - spare) * dpr * 4) / 4, 0); v.drawImage(land, 0, 0); }
         c.drawImage(view, 0, 0, W, H); birds(t); smoke(t); mist(t);
         paintLake(t); c.drawImage(front, 0, 0, W, H); paintGrass(t); drawDog(t, joy);
         hero.dataset.petting = joy > 0.05;
