@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - landing page: a mountain lake at sunset, and the name and six project icons set in the dark foreground. The picture is flat shapes drawn on one canvas by `shared/home-landscape.js`, with no image files: what holds still is painted once per screen size, and each frame adds the reflections, sun glitter and grass
+- `/` - landing page: a mountain lake under the visitor's own hour (sunrise, day, sunset, twilight, night; `?hour=21.5` shows another), and the name and six project icons set in the dark foreground. The picture is flat shapes drawn on one canvas by `shared/home-landscape.js`, with no image files: what holds still is painted once per screen size and again every two minutes as the light changes, and each frame adds the reflections, sun glitter and grass
 - `/about/` - professional background, contact, live site stats and every project. Its drawings in `assets/about/` come from `scripts/draw-about-scenes.mjs`
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in

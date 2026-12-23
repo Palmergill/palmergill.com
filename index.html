@@ -24,7 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=21">
     <style>
-        /* the bar floats on the sky, so it takes the evening's colours */
+        /* the bar floats on the sky, so it is cream at every hour */
         :root {
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
             --cream: #fdf0d5;
@@ -39,7 +39,7 @@
             --site-nav-hover-bg: rgba(8, 36, 48, 0.45);
             --site-nav-hover-line: transparent;
             --site-nav-active-bg: rgba(8, 36, 48, 0.45);
-            --site-nav-active-line: transparent;
+            --site-nav-active-line: rgba(253, 240, 213, 0.28);
             --site-nav-control-bg: rgba(8, 36, 48, 0.45);
             --site-nav-control-hover-bg: rgba(8, 36, 48, 0.7);
             --site-nav-mobile-bg: transparent;
@@ -66,7 +66,7 @@
             min-height: 100svh;
             padding-top: 240px;
             overflow: hidden;
-            background: linear-gradient(#1d5470, #8fb8b0 38%, #fabd7c 58%, #0f3038 76%);
+            background: #0f3038;
         }
         .view { position: absolute; inset: 0; width: 100%; height: 100%; }
         .words { position: relative; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 clamp(20px, 3vw, 44px); padding: 30px clamp(20px, 4.5vw, 72px) clamp(26px, 4vh, 44px); }
@@ -100,7 +100,7 @@
 </head>
 <body>
     <main class="hero">
-        <canvas class="view" role="img" aria-label="A mountain lake at sunset, with snowy peaks and a lit cabin on the far shore"></canvas>
+        <canvas class="view" role="img" aria-label="A mountain lake, with snowy peaks and a cabin on the far shore"></canvas>
         <div class="words">
             <h1>Palmer Gill</h1>
             <ul class="projects" aria-label="Projects">
@@ -117,6 +117,6 @@
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="/shared/home-landscape.js?v=4"></script>
+    <script src="/shared/home-landscape.js?v=5"></script>
 </body>
 </html>

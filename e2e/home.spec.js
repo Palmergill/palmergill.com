@@ -1,4 +1,4 @@
-// The home page: a lake at sunset drawn on one canvas, and the projects in the foreground.
+// The home page: a lake drawn on one canvas under the visitor's own hour, and the projects in the foreground.
 const { test, expect } = require('./helpers');
 
 const PROJECTS = {
@@ -87,6 +87,47 @@ test('a sharper screen shows the same picture', async ({ browser, baseURL }) => 
         await page.close();
     }
     for (const look of looks.slice(1)) expect(look.reduce((sum, v, i) => sum + Math.abs(v - looks[0][i]), 0) / look.length).toBeLessThan(5);
+});
+
+test.describe('the light', () => {
+    test.use({ timezoneId: 'America/Chicago', reducedMotion: 'reduce' });
+    const view = (page, when) => expect(page.locator('.view')).toHaveAttribute('aria-label', new RegExp(when));
+
+    test('follows the visitor\'s clock and the season', async ({ page }) => {
+        for (const [time, when] of [['2026-12-23T02:00:00', 'at night'], ['2026-12-23T08:00:00', 'at sunrise'], ['2026-12-23T12:30:00', 'by day'], ['2026-12-23T16:45:00', 'at sunset'], ['2026-12-23T19:00:00', 'at night'], ['2026-06-21T19:00:00', 'at sunset'], ['2026-06-21T23:30:00', 'at night']]) {
+            await page.clock.setFixedTime(new Date(`${time}${time.includes('-06-') ? '-05:00' : '-06:00'}`));
+            await page.goto('/');
+            await view(page, when);
+        }
+        await page.goto('/?hour=12.5');
+        await view(page, 'by day');
+    });
+
+    test('moves on while the page is open', async ({ page }) => {
+        await page.clock.install({ time: new Date('2026-12-23T11:00:00-06:00') });
+        await page.goto('/');
+        await view(page, 'by day');
+        const noon = await picture(page);
+        await page.clock.fastForward('10:00:00');
+        await view(page, 'at night');
+        expect(await picture(page) === noon).toBe(false);
+    });
+
+    test('leaves the menu and the name readable at every hour', async ({ page }) => {
+        await page.setViewportSize({ width: 1366, height: 800 });
+        const low = [];
+        for (let hour = 0; hour < 24; hour += 0.5) {
+            await page.goto(`/?hour=${hour}`);
+            // the brightest of what lies behind the words, against their cream
+            const worst = await page.locator('.view').evaluate((v) => {
+                const c = v.getContext('2d'), k = v.width / v.clientWidth, light = (r, g, b) => [r, g, b].map((n) => { const s = n / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0);
+                let most = 0; for (const el of document.querySelectorAll('.site-nav__link, h1')) { const b = el.getBoundingClientRect(); if (!b.width) continue; const { data } = c.getImageData(b.left * k, b.top * k, b.width * k, b.height * k); for (let i = 0; i < data.length; i += 44) most = Math.max(most, light(data[i], data[i + 1], data[i + 2])); }
+                return (light(253, 240, 213) + 0.05) / (most + 0.05);
+            });
+            if (worst < 4.5) low.push(`${hour}: ${worst.toFixed(2)}`);
+        }
+        expect(low).toEqual([]);
+    });
 });
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {
