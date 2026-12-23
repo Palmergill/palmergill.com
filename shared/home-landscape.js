@@ -210,7 +210,7 @@
     // ---- fitting it to the screen: the bank rises to meet the words, and the lake lies between it and the hills
     const fit = () => {
         W = hero.clientWidth; H = hero.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-        bank = words.offsetTop - 6; water = bank * 0.755; ky = water / LINE; kx = Math.max(W / 1280, ky * 0.72); u = clamp(ky, 0.62, 1.7); spare = Math.ceil(46 * kx);
+        bank = words.offsetTop - 6; water = bank * 0.755; ky = water / LINE; kx = Math.max(W / 1280, ky * 0.64); u = clamp(ky, 0.62, 1.7); spare = Math.ceil(46 * kx);
         const half = W / 2 / kx; fx = half * 2 >= 1279 ? 640 : clamp(640, half, 1280 - half);
         const k = clamp(bank * 0.0018, 0.66, 1.6); dog = { k, x: W < 700 ? W * 0.72 : W * 0.755, wide: 100 * k, lift: 22 * k }; dog.y = crest(dog.x) + 5 * k;
         dogButton.style.cssText = `left:${dog.x - 46 * k}px;top:${dog.y - 120 * k}px;width:${100 * k}px;height:${124 * k}px`;

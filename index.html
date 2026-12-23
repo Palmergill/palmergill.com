@@ -69,28 +69,37 @@
             background: linear-gradient(#1d5470, #8fb8b0 38%, #fabd7c 58%, #0f3038 76%);
         }
         .view { position: absolute; inset: 0; width: 100%; height: 100%; }
-        .words { position: relative; padding: 26px clamp(20px, 4.5vw, 72px) clamp(24px, 4vh, 44px); }
-        h1 { font-size: clamp(44px, 5.6vw, 88px); font-weight: 700; line-height: 1; letter-spacing: -0.035em; }
-        .projects { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: 0 24px; max-width: 1360px; margin-top: clamp(16px, 2.6vh, 28px); list-style: none; }
-        .projects a { display: block; padding: 6px 0; color: inherit; text-decoration: none; border-radius: 4px; }
-        .projects b { font-size: 16px; font-weight: 650; text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 2px; transition: text-decoration-color 0.2s; }
-        .projects span { display: block; font-size: 14px; color: #b5c9c6; }
-        .projects a:hover b { text-decoration-color: #f4a261; }
-        .projects a:focus-visible, .pause:focus-visible { outline: 3px solid #ffd98a; outline-offset: 4px; }
+        .words { position: relative; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0 clamp(20px, 3vw, 44px); padding: 30px clamp(20px, 4.5vw, 72px) clamp(26px, 4vh, 44px); }
+        h1 { font-size: clamp(44px, 5.6vw, 88px); font-weight: 700; line-height: 1; letter-spacing: -0.035em; white-space: nowrap; }
+        /* each project is a picture; its name shows underneath on hover or focus */
+        .projects { display: flex; gap: clamp(8px, 1.5vw, 24px); list-style: none; }
+        .projects a { position: relative; display: block; padding: 6px; color: inherit; text-decoration: none; border-radius: 12px; }
+        .projects svg { display: block; width: clamp(48px, 4.6vw, 68px); overflow: visible; transition: translate 0.2s; }
+        .projects span { position: absolute; left: 50%; top: 100%; translate: -50% 0; font-size: 14px; font-weight: 600; line-height: 1.4; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .projects a:hover svg, .projects a:focus-visible svg { translate: 0 -4px; }
+        .projects a:hover span, .projects a:focus-visible span { opacity: 1; }
+        .projects a:focus-visible, .pause:focus-visible { outline: 3px solid #ffd98a; }
+        .projects a:focus-visible span { margin-top: 4px; }
 
         #dog { position: absolute; border: 0; border-radius: 45%; background: none; outline: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         #dog:focus-visible { box-shadow: 0 0 0 3px #ffd98a; }
         .heart { position: absolute; left: 32%; top: 0; font-size: 20px; font-style: normal; line-height: 1; color: #ff8577; pointer-events: none; }
 
-        .pause { position: absolute; right: clamp(20px, 4.5vw, 72px); top: 34px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(253, 240, 213, 0.12); color: var(--cream); cursor: pointer; }
+        .pause { width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(253, 240, 213, 0.12); color: var(--cream); cursor: pointer; }
         .pause:hover { background: rgba(253, 240, 213, 0.24); }
         .pause svg { display: block; margin: auto; width: 12px; fill: currentColor; }
         .pause .play, .paused .pause .stop { display: none; }
         .paused .pause .play { display: block; }
 
-        @media (max-width: 1100px) { .projects { grid-template-columns: repeat(3, auto); row-gap: 10px; } }
-        @media (max-width: 640px) { .projects { grid-template-columns: 1fr 1fr; gap: 6px 18px; } .projects b { font-size: 15px; } .projects span { font-size: 13px; line-height: 1.35; } }
-        @media (prefers-reduced-motion: reduce) { .projects b { transition: none; } }
+        @media (max-width: 800px) {
+            .words { grid-template-columns: 1fr auto; row-gap: 18px; padding-bottom: 34px; }
+            .projects { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 0; margin: 0 -6px; }
+            .projects a { padding: 6px clamp(2px, 1vw, 6px); }
+            .projects svg { width: clamp(40px, 12vw, 64px); }
+            .projects li:first-child span { left: 6px; translate: none; }
+            .projects li:last-child span { left: auto; right: 6px; translate: none; }
+        }
+        @media (prefers-reduced-motion: reduce) { .projects svg, .projects span { transition: none; } }
     </style>
 </head>
 <body>
@@ -100,12 +109,12 @@
         <div class="words">
             <h1>Palmer Gill</h1>
             <ul class="projects" aria-label="Projects">
-                <li><a href="/castle-defense/"><b>Castle Defense</b><span>A daily tower puzzle</span></a></li>
-                <li><a href="/fantasy/market/"><b>Fantasy Football</b><span>Player values from betting odds</span></a></li>
-                <li><a href="/casino/"><b>Casino</b><span>Four games on Vegas rules</span></a></li>
-                <li><a href="/portfolio/"><b>Portfolio</b><span>Your stocks against the S&amp;P 500</span></a></li>
-                <li><a href="/bitcoin-chat/"><b>Bitcoin</b><span>Price, fees and blocks</span></a></li>
-                <li><a href="/gifts/"><b>Gifts</b><span>Ideas filed by person</span></a></li>
+                <li><a href="/castle-defense/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13V3" stroke="#fdf0d5" stroke-width="2" stroke-linecap="round"/><path d="M33 3l11 3.5-11 3.5z" fill="#f7c35f"/><path d="M21 16h5v4h4v-4h4v4h4v-4h5v44H21z" fill="#d8b98e"/><path d="M6 24h16v36H6z" fill="#fde3bd"/><path d="M42 24h16v36H42z" fill="#fde3bd"/><path d="M15 24h7v36h-7zM51 24h7v36h-7z" fill="#cfae86"/><path d="M3 25L14 7l11 18zM39 25L50 7l11 18z" fill="#f28b6b"/><path d="M14 7l11 18H15zM50 7l11 18H51z" fill="#c4604b"/><path d="M12 32h4v7h-4zM48 32h4v7h-4z" fill="#5a3b34"/><path d="M25 60V48a7 7 0 0 1 14 0v12z" fill="#5a3b34"/></svg><span>Castle Defense</span></a></li>
+                <li><a href="/fantasy/market/"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-35 32 32)"><path d="M2 32C13 12 51 12 62 32 51 52 13 52 2 32z" fill="#c8683f"/><path d="M2 32c11 9 49 9 60 0C51 52 13 52 2 32z" fill="#9c4a30"/><path d="M13.5 21.8c4 6 4 14.4 0 20.4l4.5 2.2c4.5-7 4.5-17.8 0-24.8zM50.5 21.8c-4 6-4 14.4 0 20.4L46 44.4c-4.5-7-4.5-17.8 0-24.8z" fill="#fdf0d5"/><path d="M23 29h18M26 25.5v7M32 25.5v7M38 25.5v7" stroke="#fdf0d5" stroke-width="2.6" stroke-linecap="round"/></g></svg><span>Fantasy Football</span></a></li>
+                <li><a href="/casino/"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-13 22 34)"><rect x="6" y="9" width="32" height="45" rx="4" fill="#fdf0d5"/><path d="M22 20c3 5 10 8 10 14 0 5-6 6-8.5 2.5 0 3 1 5 2.5 6.5h-8c1.5-1.5 2.5-3.5 2.5-6.5C18 40 12 39 12 34c0-6 7-9 10-14z" fill="#22303c"/></g><g transform="rotate(12 42 34)"><rect x="27" y="11" width="32" height="45" rx="4" fill="#22303c" opacity=".35"/><rect x="28" y="10" width="32" height="45" rx="4" fill="#fff8e8"/><path d="M44 44c-4-5-11-9-11-15.5 0-7 8.5-8 11-2 2.5-6 11-5 11 2C55 35 48 39 44 44z" fill="#e0604f"/></g></svg><span>Casino</span></a></li>
+                <li><a href="/portfolio/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 42h11v18H5z" fill="#7f9fb9"/><path d="M20 33h11v27H20z" fill="#8fb8b0"/><path d="M35 37h11v23H35z" fill="#7f9fb9"/><path d="M50 22h11v38H50z" fill="#8fb8b0"/><path d="M11 42h5v18h-5zM26 33h5v27h-5zM41 37h5v23h-5zM56 22h5v38h-5z" fill="#0f3038" opacity=".22"/><path d="M5 32L24 17l13 8L56 7" fill="none" stroke="#f7c35f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 4h15v15z" fill="#f7c35f"/></svg><span>Portfolio</span></a></li>
+                <li><a href="/bitcoin-chat/"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#d98a26"/><circle cx="31" cy="31" r="27" fill="#f7b944"/><circle cx="32" cy="32" r="21.5" fill="#e89d2c"/><g transform="rotate(12 32 32)" fill="none" stroke="#fff4d3" stroke-width="4.6"><path d="M22 21h12.5a5.5 5.5 0 0 1 0 11H26.5M34.5 32h1.5a5.7 5.7 0 0 1 0 11.5H22M26.5 21v22.5M29 16.5V21M35 16.5V21M29 43.5V48M35 43.5V48"/></g></svg><span>Bitcoin</span></a></li>
+                <li><a href="/gifts/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30h48v30H8z" fill="#e0604f"/><path d="M40 30h16v30H40z" fill="#b8453d"/><path d="M4 20h56v12H4z" fill="#f28b6b"/><path d="M40 20h20v12H40z" fill="#cf5a49"/><path d="M27 20h10v40H27z" fill="#fde3bd"/><path d="M32 20C25 3 9 4 12 13c1.5 5 11 7 20 7zM32 20C39 3 55 4 52 13c-1.5 5-11 7-20 7z" fill="#fde3bd"/><path d="M29 17.5c-4-7.5-12-9-12-5.5 0 3 6 5 12 5.5zM35 17.5c4-7.5 12-9 12-5.5 0 3-6 5-12 5.5z" fill="#cfae86"/></svg><span>Gifts</span></a></li>
             </ul>
             <button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="stop" d="M2 1h3.5v12H2zM8.500 1H12v12H8.500z"/><path class="play" d="M3 1l9.500 6L3 13z"/></svg></button>
         </div>
@@ -113,6 +122,6 @@
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="/shared/home-landscape.js?v=2"></script>
+    <script src="/shared/home-landscape.js?v=3"></script>
 </body>
 </html>

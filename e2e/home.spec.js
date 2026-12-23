@@ -25,6 +25,30 @@ test('the name and every project fit the screen, clear of the dog and each other
     }
 });
 
+test('the projects are icons, named on hover and focus without running off the screen', async ({ page }) => {
+    for (const width of [1366, 390, 320]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.goto('/');
+        await page.evaluate(() => document.fonts.ready);
+        for (const name of Object.keys(PROJECTS)) {
+            const link = page.getByRole('list', { name: 'Projects' }).getByRole('link', { name, exact: true }), label = link.locator('span');
+            await expect(link.locator('svg')).toBeVisible();
+            await expect(label).toHaveCSS('opacity', '0');
+            await link.hover();
+            await expect(label).toHaveCSS('opacity', '1');
+            const box = await label.boundingBox(), size = await link.boundingBox();
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            expect(box.y + box.height).toBeLessThanOrEqual(740);
+            expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+            await page.mouse.move(5, 300);
+        }
+        await page.getByRole('link', { name: 'Gifts', exact: true }).last().focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.locator('.projects a:focus-visible span')).toHaveCSS('opacity', '1');
+    }
+});
+
 test('a project opens from the foreground', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('list', { name: 'Projects' }).getByRole('link', { name: 'Castle Defense' }).click();
