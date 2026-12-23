@@ -4,7 +4,7 @@ const { test, expect } = require('./helpers');
 
 const PAGES = [
     ['/', /Palmer Gill/],
-    ['/about/', /How I got here/],
+    ['/about/', /^History$/],
     ['/casino/', /Games/],
     ['/poker/', /Texas Hold'em/],
     ['/craps/', /Pass Line/],
