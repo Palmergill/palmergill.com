@@ -79,6 +79,7 @@ for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 740 
             await expect(place).toHaveCSS('opacity', '1');
             await expect(place.getByRole('link').first()).toHaveAttribute('href', href);
             await place.getByRole('link').first().click({ trial: true });
+            expect(await page.locator('.view').evaluate((v) => v.style.transform)).toBe(''); // no scene comes to rest half turned over
         }
         expect(await page.locator('.film').evaluate((v) => v.paused)).toBe(true); // out of sight, at rest
         await page.getByRole('link', { name: 'Start again' }).click();

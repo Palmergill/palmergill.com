@@ -184,6 +184,9 @@
 
         /* ---- the places past the desk, drawn by /shared/home-tour.js ---- */
         .view { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .back { position: absolute; inset: 0; background: radial-gradient(circle, #23262f, #0b0c10 75%); display: none; } /* the table a turning scene is turned over on */
+        .lens { transition: opacity 0.4s; }
+        .out .lens { opacity: 0; }
         .thing, .name { transition: opacity 0.25s; }
         .away .thing { opacity: 0; pointer-events: none; }
         .away #dog { pointer-events: none; }
@@ -197,7 +200,7 @@
             position: absolute;
             inset: 0;
             padding: 0 clamp(20px, 5cqw, 84px) clamp(28px, 7cqh, 72px);
-            background: linear-gradient(to top right, rgba(8, 10, 16, 0.92), rgba(8, 10, 16, 0.66) 26%, transparent 54%);
+            background: linear-gradient(var(--from, to top right), rgb(var(--shade, 8 10 16) / 0.92), rgb(var(--shade, 8 10 16) / 0.66) 26%, transparent 54%);
             color: #fff;
             opacity: 0;
             pointer-events: none;
@@ -209,6 +212,18 @@
         .links a:hover { text-decoration-color: #fff; }
         .links a:first-child { padding: 11px 22px; border-radius: 99px; background: #fff; color: #14171d; text-decoration: none; }
         .links a:first-child:hover { background: #ffe3ab; }
+        [data-place="castle"] { --shade: 6 34 14; }
+        [data-place="stadium"] { --shade: 3 22 12; }
+        [data-place="casino"] { --shade: 48 2 8; }
+        [data-place="skyline"] { --shade: 22 18 58; }
+        [data-place="gifts"] { --shade: 250 245 236; }
+        .touring [data-place="gifts"], [data-place="gifts"] p { color: #33231a; }
+        [data-place="gifts"] .links a:first-child { background: #b3242c; color: #fff; }
+        [data-place="gifts"] .links a:first-child:hover { background: #941b22; }
+        @container (min-aspect-ratio: 1) {
+            .touring [data-place="skyline"] { --from: to bottom right; justify-content: flex-start; padding-top: clamp(28px, 10cqh, 100px); }
+            .touring [data-place="bitcoin"] { --from: to left; justify-content: center; padding-left: 62cqw; }
+        }
         .place.on .links a { pointer-events: auto; }
         .place a:focus-visible, .dots a:focus-visible, .cue:focus-visible { outline: 3px solid #ffd98a; outline-offset: 3px; border-radius: 99px; }
         .touring .dots { display: flex; flex-direction: column; position: absolute; right: 8px; top: 50%; translate: 0 -50%; }
@@ -233,7 +248,7 @@
             [data-t="stock"] { --x: -0.15; --y: 1.58; --w: 0.40; }
             [data-t="btc"] { --x: 0.40; --y: 1.58; --w: 0.26; }
             [data-t="gifts"] { --x: 0.88; --y: 1.58; --w: 0.27; }
-            .touring .place { padding-bottom: 62px; background: linear-gradient(to top, rgba(8, 10, 16, 0.92), rgba(8, 10, 16, 0.66) 26%, transparent 50%); }
+            .touring .place { padding-bottom: 62px; background: linear-gradient(to top, rgb(var(--shade, 8 10 16) / 0.92), rgb(var(--shade, 8 10 16) / 0.66) 26%, transparent 50%); }
             .touring .dots { right: 0; }
         }
         @media (prefers-reduced-motion: reduce) { .thing i { transition: none; } .lens::before { animation: none; } }
@@ -246,6 +261,7 @@
         <div class="room">
             <div class="plate"></div>
             <video class="film" src="/assets/desk/evening.mp4?v=1" poster="/assets/desk/evening-poster.webp?v=1" width="1366" height="1328" muted loop playsinline preload="none" aria-label="Palmer, seen from behind, writing code at a lamplit desk, then reaching down to pet the dog"></video>
+            <div class="back"></div>
             <canvas class="view" aria-hidden="true"></canvas>
             <h1 class="name">Palmer Gill</h1>
             <nav aria-label="Projects on the shelves">
@@ -275,7 +291,7 @@
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="/assets/tour/scenes.js?v=1"></script>
+    <script src="/assets/tour/scenes.js?v=2"></script>
     <script>
         (() => {
             const hero = document.querySelector('.hero'), film = document.querySelector('.film'), dog = document.getElementById('dog'), pause = document.querySelector('.pause');
@@ -313,6 +329,6 @@
             film.addEventListener('timeupdate', () => { if (owed && film.currentTime >= HAND_ON && film.currentTime < HAND_OFF) { owed = false; hearts(); } });
         })();
     </script>
-    <script src="/shared/home-tour.js?v=1"></script>
+    <script src="/shared/home-tour.js?v=2"></script>
 </body>
 </html>

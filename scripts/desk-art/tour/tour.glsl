@@ -1,6 +1,6 @@
 #version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uAcc,uTex; uniform vec2 uRes,uOff; uniform vec3 uCam; uniform vec4 uWin; uniform float uLens,uFocus; uniform int uFrame,uTall,uLayer,uBare;
+uniform sampler2D uAcc,uTex; uniform vec2 uRes,uOff; uniform vec3 uCam; uniform mat3 uAim; uniform vec4 uWin; uniform float uLens,uFocus; uniform int uFrame,uTall,uLayer,uBare;
 out vec4 o;
 #define PI 3.14159265
 uint st; float rnd(){ st=st*747796405u+2891336453u; uint w=((st>>((st>>28u)+4u))^st)*277803737u; w=(w>>22u)^w; return float(w)/4294967295.0; }
@@ -30,8 +30,8 @@ float march(vec3 ro,vec3 rd,out float id){ float t=0.; id=-1.; for(int i=0;i<200
 vec3 ball(){ float a=2.*PI*rnd(),z=2.*rnd()-1.,r=sqrt(1.-z*z); return vec3(r*cos(a),r*sin(a),z)*pow(rnd(),.333); }
 vec3 sph(){ float a=2.*PI*rnd(),z=2.*rnd()-1.,r=sqrt(1.-z*z); return vec3(r*cos(a),r*sin(a),z); }
 void main(){ vec2 fc=gl_FragCoord.xy+uOff; st=uint(fc.x)*1973u+uint(fc.y)*9277u+uint(uFrame)*26699u+1u; rnd();rnd(); vec4 prev=texelFetch(uAcc,ivec2(gl_FragCoord.xy),0);
-  vec2 uv=(fc+vec2(rnd(),rnd())-.5)/uRes; vec3 ro=uCam,rd=vec3(mix(uWin.xy,uWin.zw,uv),-1.);
-  { vec3 fp=ro+rd*uFocus; float a=2.*PI*rnd(),l=uLens*sqrt(rnd()); ro.xy+=vec2(cos(a),sin(a))*l; rd=normalize(fp-ro); }
+  vec2 uv=(fc+vec2(rnd(),rnd())-.5)/uRes; vec3 ro=uCam,rd=vec3(mix(uWin.xy,uWin.zw,uv),1.);
+  { vec3 fp; float a=2.*PI*rnd(),l=uLens*sqrt(rnd()); fp=uAim*(rd*uFocus); ro+=uAim*vec3(cos(a)*l,sin(a)*l,0.); rd=normalize(uCam+fp-ro); }
   float id,t; gL=uLayer; t=march(ro,rd,id);
   if(uLayer>0){ float k; gL=0; float h=march(ro,rd,k); if(t<0.||(h>0.&&h<t)){ o=prev; return; } } else if(t<0.){ o=prev+vec4(min(bg(rd),vec3(6)),1.); return; }
   gL=-1; vec3 thr=vec3(1),L=vec3(0); float mirror=1.;
