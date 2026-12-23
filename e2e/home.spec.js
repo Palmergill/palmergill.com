@@ -124,3 +124,20 @@ test('a browser that can\'t offer passkeys unprompted says nothing', async ({ pa
     await page.getByRole('button', { name: /passkey/ }).click();
     await expect(page.locator('#loginStatus')).toHaveText('Unable to sign in with a passkey.');
 });
+
+test('the menu scrolls to its last link on a short screen, and leaves the page still', async ({ page }) => {
+    for (const [width, height] of [[390, 500], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/about/');
+        await page.locator('.site-nav__toggle').click();
+        const last = page.locator('.site-nav__panel').getByRole('link', { name: 'Login' });
+        await expect(page.locator('.site-nav__panel').getByRole('link', { name: 'Home' })).toBeInViewport({ ratio: 1 }); // it has slid in
+        await expect(last).not.toBeInViewport();
+        await page.mouse.move(100, height - 80);
+        await page.mouse.wheel(0, 900);
+        await expect(last).toBeInViewport({ ratio: 1 });
+        await page.mouse.wheel(0, 900); // past the end
+        await page.waitForTimeout(200);
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+    }
+});

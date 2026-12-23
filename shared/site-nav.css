@@ -492,7 +492,12 @@ button.site-nav__link:disabled,
         flex-direction: column;
         align-items: stretch;
         gap: 6px;
-        padding: max(64px, calc(var(--site-nav-height) + env(safe-area-inset-top) + 10px)) 14px 18px;
+        /* A short screen scrolls the menu, not the page behind it. The top border is the strip
+           beside the close button: content scrolls out below it, never under the button. */
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-top: var(--site-nav-height) solid var(--site-nav-panel-bg);
+        padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 18px);
         background: var(--site-nav-panel-bg);
         border-right: 1px solid var(--site-nav-line);
         /* Closed: no shadow and hidden, so the offscreen panel's blur
