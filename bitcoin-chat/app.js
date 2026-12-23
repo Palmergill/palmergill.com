@@ -286,6 +286,10 @@ const SUPPLY_M2_COLOR = '#5b7152';
 
 const SUPPLY_RANGE_STORAGE_KEY = 'bitcoinDashSupplyRange';
 const SUPPLY_RANGE_YEARS = { '1y': 1, '5y': 5, '10y': 10, all: null };
+// Percent change needs a real starting supply: measured from the first 50 coins
+// in January 2009, Bitcoin's line runs to +40,000,000% and flattens M2. "All"
+// starts a year in, once about 1.6M BTC existed.
+const SUPPLY_ALL_START = Date.UTC(2010, 0, 1);
 const supplyRangeSwitch = document.getElementById('supplyRangeSwitch');
 let supplyPayload = null;
 let activeSupplyRange = readStoredSupplyRange();
@@ -316,17 +320,15 @@ const formatBtcAdded = (value, digits) => formatSigned(value, '', ' BTC', digits
 const formatUsdAdded = (value, digits) => formatSigned(value, '$', '', digits);
 
 // Slice the monthly series to the range and re-base both lines so each
-// starts at zero: the values become "added since the start of the range".
+// starts at zero: amounts added, and percent change, since the range start.
 function supplyWindow(points, range) {
     const years = SUPPLY_RANGE_YEARS[range];
-    let start = 0;
-    if (years) {
-        const now = new Date();
-        const cutoff = new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), 1));
-        const found = points.findIndex((point) => point.t * 1000 >= cutoff.getTime());
-        start = found === -1 ? 0 : found;
-    }
-    const slice = points.slice(start);
+    const now = new Date();
+    const cutoff = years
+        ? Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), 1)
+        : SUPPLY_ALL_START;
+    const found = points.findIndex((point) => point.t * 1000 >= cutoff);
+    const slice = points.slice(found === -1 ? 0 : found);
     const btcBase = slice[0]?.btc ?? 0;
     const m2Base = slice.find((point) => point.m2_usd !== null)?.m2_usd ?? null;
     const pct = (delta, base) => (delta === null || !base ? null : (delta / base) * 100);
@@ -337,13 +339,11 @@ function supplyWindow(points, range) {
     });
 }
 
-// Bitcoin's "All" range starts from the first 50 coins, where percent change
-// runs into the millions; leave those off rather than print a silly number.
-function formatPctChange(value) {
+function formatPctChange(value, digits = Math.abs(value) < 10 ? 1 : 0) {
     const n = Number(value);
-    if (value === null || !Number.isFinite(n) || Math.abs(n) >= 10000) return '';
+    if (value === null || !Number.isFinite(n)) return '';
     const sign = n > 0 ? '+' : n < 0 ? '−' : '';
-    return `${sign}${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0)}%`;
+    return `${sign}${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: digits })}%`;
 }
 
 function setSupplyLegendValue(id, amount, pct) {
@@ -365,23 +365,14 @@ function lastValue(points, key) {
     return null;
 }
 
-// Pick axis bounds so both zero lines sit at the same height, even when
-// one series dips below its starting value.
-function alignedZeroBounds(btcValues, m2Values) {
-    const extent = (values) => {
-        const finite = values.filter((v) => v !== null && Number.isFinite(v));
-        return { min: Math.min(0, ...finite), max: Math.max(0, ...finite) || 1 };
-    };
-    const btc = extent(btcValues);
-    const m2 = extent(m2Values);
-    const below = Math.max(-btc.min / btc.max, -m2.min / m2.max);
-    return {
-        btc: { min: -below * btc.max, max: btc.max },
-        m2: { min: -below * m2.max, max: m2.max },
-    };
+// Both lines share one percent axis, so its bounds cover both and always
+// include zero.
+function sharedPctBounds(points) {
+    const values = points.flatMap((p) => [p.btcPct, p.m2Pct]).filter((v) => v !== null);
+    return { min: Math.min(0, ...values), max: Math.max(0, ...values) || 1 };
 }
 
-// Bounds from alignedZeroBounds are rarely round numbers, so place ticks
+// Bounds from sharedPctBounds are rarely round numbers, so place ticks
 // ourselves on a round step (1, 2, 2.5 or 5 x 10^n) that includes zero.
 function roundStepTicks(axis) {
     const target = (axis.max - axis.min) / 4;
@@ -395,22 +386,6 @@ function roundStepTicks(axis) {
         ticks.push({ value: k * step });
     }
     axis.ticks = ticks;
-}
-
-function supplyAxis(position, color, callback, gridColor, bounds) {
-    return {
-        position,
-        ...bounds,
-        afterBuildTicks: roundStepTicks,
-        grid: gridColor ? { color: gridColor } : { display: false },
-        border: { display: false },
-        ticks: {
-            color,
-            font: { family: MONO_STACK, size: 10 },
-            autoSkip: false,
-            callback,
-        },
-    };
 }
 
 function renderSupplyChart(payload, range) {
@@ -427,7 +402,6 @@ function renderSupplyChart(payload, range) {
 
     if (supplyChartInstance) supplyChartInstance.destroy();
     const narrow = (canvas.parentElement.clientWidth || 600) < 500;
-    const bounds = alignedZeroBounds(points.map((p) => p.btc), points.map((p) => p.m2));
     const monthly = range === '1y';
     const label = (t) => new Date(t * 1000).toLocaleDateString('en-US', monthly
         ? { month: 'short', year: '2-digit', timeZone: 'UTC' }
@@ -449,8 +423,7 @@ function renderSupplyChart(payload, range) {
             datasets: [
                 {
                     label: 'Bitcoin supply',
-                    data: points.map((point) => point.btc),
-                    yAxisID: 'btc',
+                    data: points.map((point) => point.btcPct),
                     borderColor: SUPPLY_BTC_COLOR,
                     borderWidth: 2,
                     tension: 0.2,
@@ -461,8 +434,7 @@ function renderSupplyChart(payload, range) {
                 },
                 {
                     label: 'US M2',
-                    data: points.map((point) => point.m2),
-                    yAxisID: 'm2',
+                    data: points.map((point) => point.m2Pct),
                     borderColor: SUPPLY_M2_COLOR,
                     borderWidth: 2,
                     tension: 0.2,
@@ -495,10 +467,10 @@ function renderSupplyChart(payload, range) {
                             .toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
                         label: (item) => {
                             const point = points[item.dataIndex];
-                            const isBtc = item.dataset.yAxisID === 'btc';
-                            const amount = isBtc ? formatBtcAdded(item.parsed.y) : `${formatUsdAdded(item.parsed.y)} M2`;
-                            const pctText = formatPctChange(isBtc ? point.btcPct : point.m2Pct);
-                            return ` ${amount}${pctText ? ` (${pctText})` : ''}`;
+                            const amount = item.datasetIndex === 0
+                                ? formatBtcAdded(point.btc)
+                                : `${formatUsdAdded(point.m2)} M2`;
+                            return ` ${formatPctChange(item.parsed.y)} (${amount})`;
                         },
                     },
                 },
@@ -516,8 +488,18 @@ function renderSupplyChart(payload, range) {
                             : { autoSkip: false, callback: yearTick }),
                     },
                 },
-                btc: supplyAxis('left', SUPPLY_BTC_COLOR, (value) => formatSigned(value, '', '', 1), '#eee8da', bounds.btc),
-                m2: supplyAxis('right', SUPPLY_M2_COLOR, (value) => formatUsdAdded(value, 1), null, bounds.m2),
+                y: {
+                    ...sharedPctBounds(points),
+                    afterBuildTicks: roundStepTicks,
+                    grid: { color: '#eee8da' },
+                    border: { display: false },
+                    ticks: {
+                        color: '#a39a87',
+                        font: { family: MONO_STACK, size: 10 },
+                        autoSkip: false,
+                        callback: (value) => formatPctChange(value, 2),
+                    },
+                },
             },
         },
     });
