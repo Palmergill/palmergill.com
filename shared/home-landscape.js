@@ -2,7 +2,7 @@
 // nothing to download. What holds still is painted once per size (sky, land, bank); each frame lays those down, mirrors them
 // into the water in thin strips, and draws the few things that move.
 (() => {
-    const hero = document.querySelector('.hero'), words = document.querySelector('.words'), canvas = document.querySelector('.view'), dogButton = document.getElementById('dog'), pause = document.querySelector('.pause');
+    const hero = document.querySelector('.hero'), words = document.querySelector('.words'), canvas = document.querySelector('.view'), pause = document.querySelector('.pause');
     const main = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
     const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
     const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -11,13 +11,12 @@
     // The land is laid out on a sheet 1280 wide with the waterline at 430. X and Y put a point of it on the screen; u is the
     // size of things that must not stretch, such as trees.
     const LINE = 430, SUN = [452, 338];
-    let W, H, dpr, spare, water, bank, kx, ky, fx, u, sky, clouds, land, view, viewAt, front, dog, grass, c = main;
+    let W, H, dpr, spare, water, bank, kx, ky, fx, u, sky, clouds, land, view, viewAt, front, grass, c = main;
     const X = (x) => W / 2 + (x - fx) * kx, Y = (y) => water - (LINE - y) * ky;
 
     // ---- the pen
     const shape = (pts, f) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.fill(); };
     const oval = (x, y, rx, ry, f, turn = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, turn, 0, TAU); c.fill(); };
-    const curve = (d, f) => { c.fillStyle = f; c.fill(new Path2D(d)); };
     const down = (y0, y1, stops) => { const g = c.createLinearGradient(0, y0, 0, y1); for (const [at, f] of stops) g.addColorStop(at, f); return g; };
     const glow = (x, y, r, stops) => { const g = c.createRadialGradient(x, y, 0, x, y, r); for (const [at, f] of stops) g.addColorStop(at, f); return g; };
     const layer = (paint, spare = 0) => { const s = document.createElement('canvas'); s.width = canvas.width + 2 * spare * dpr; s.height = canvas.height; c = s.getContext('2d'); c.scale(dpr, dpr); c.translate(spare, 0); paint(); c = main; return s; };
@@ -115,7 +114,7 @@
     const CABIN = 694;
 
     // ---- the near bank, with the trees that frame the view
-    const crest = (x) => { const t = x / W; return bank + (W < 700 ? 0.5 : 1) * (10 * Math.sin(t * 5 + 1.2) + 5 * Math.sin(t * 13)) - dog.lift * Math.exp(-(((x - dog.x) / dog.wide) ** 2)); };
+    const crest = (x) => { const t = x / W; return bank + (W < 700 ? 0.5 : 1) * (10 * Math.sin(t * 5 + 1.2) + 5 * Math.sin(t * 13)); };
     const FLOWERS = ['#f4a261', '#f7d488', '#8fa5e0', '#f28b7d', '#fdf0d5'];
     const fir = (seed, x, y, h, toSun) => { // near enough to see its boughs, each a frond with a ragged underside
         const r = dice(seed), n = 17, F = '#0f3038', LIT = '#2c5f58';
@@ -142,40 +141,6 @@
         }
     };
 
-    // ---- the husky, black and tan, 120 tall: she watches the sun go down, and looks round when she is patted
-    const TAN = '#e2a765', COAT = '#26262f', CREAM = '#f7dcb4', RIM = '#f0a873';
-    const drawDog = (t, joy) => {
-        const wag = Math.sin(t * (joy > 0.1 ? 15 : 1.7)) * (0.07 + 0.22 * joy), look = joy > 0.4, dark = '#1b1a20', breath = 1 + Math.sin(t * 1.9) * 0.006;
-        c.save(); c.translate(dog.x, dog.y); c.scale(dog.k, dog.k * breath);
-        oval(8, 0, 46, 5, 'rgba(6,20,26,.45)');
-        // a brush of a tail, curled up behind
-        c.save(); c.translate(27, -8); c.rotate(wag); curve('M-6 8C10 10 30 4 32 -16C33 -30 24 -40 12 -38C20 -32 20 -22 14 -15C9 -9 0 -8 -6 -6Z', COAT); curve('M12 -38C24 -40 33 -30 32 -16C31 -10 29 -6 26 -2C27 -16 25 -30 12 -38Z', '#3a3944'); curve('M12 -38C20 -32 21 -25 18 -19C25 -23 26 -33 12 -38Z', CREAM); c.restore();
-        // far foreleg, body, thigh, near foreleg
-        curve('M-25 -36L-14 -36L-15 0L-29 0C-30 -4 -26 -6 -24 -6Z', '#b9803f');
-        curve('M-6 -94C10 -88 18 -68 26 -46C35 -28 38 -8 31 0L-6 0L-12 -30C-28 -40 -28 -58 -22 -74Z', COAT);
-        curve('M-22 -76C-31 -60 -30 -40 -17 -28L-7 -26C-5 -42 -8 -58 -10 -74Z', TAN); curve('M-23 -72C-31 -58 -30 -42 -20 -31C-18 -44 -18 -58 -16 -72Z', CREAM);
-        curve('M-17 -38C-10 -42 -3 -38 -3 -30L-5 0L-20 0C-22 -4 -18 -6.5 -15 -7Z', TAN); curve('M-20 0C-22 -4 -18 -6.5 -14 -6.5L-6 -5L-5 0Z', CREAM);
-        curve('M2 0C-2 -20 10 -34 22 -30C36 -24 38 -8 31 0Z', '#32313c'); curve('M-1 0C-2 -5 3 -7.5 9 -7.5C18 -7.5 23 -4 23 0Z', TAN);
-        c.save(); c.translate(-6, -74); c.rotate(Math.sin(t * 0.55) * 0.035 + (look ? 0.13 * joy : 0));
-        if (!look) { // in profile, nose to the sun
-            c.translate(6, 74); shape([-21, -101, -17, -117, -8, -102], '#17171d');
-            curve('M8 -80C11 -97 -2 -107 -14 -105C-22 -103.5 -26 -98 -28 -92L-41 -88.5C-46 -87 -46 -80 -43 -78C-36 -74 -27 -73 -20 -70C-8 -64 6 -66 8 -80Z', COAT);
-            curve('M-45 -82C-42 -76 -33 -75 -23 -71C-12 -65 1 -68 3 -78C-4 -77 -9 -82 -13 -87C-18 -90 -24 -89 -29 -87C-35 -85 -41 -85 -45 -82Z', TAN); curve('M-45 -81C-42 -76 -33 -75 -23 -71C-18 -72 -18 -77 -24 -79C-31 -81 -39 -83 -45 -81Z', CREAM);
-            shape([-13, -101, -5, -122, 5, -95], COAT); shape([-9, -103, -5, -116, 0, -99], '#c98a6a'); shape([-13, -101, -5, -122, -6, -115, -10.5, -102], RIM);
-            oval(-43.5, -85.5, 3.4, 2.8, dark, -0.2); oval(-21, -99.5, 3.2, 1.9, TAN, -0.4); oval(-20.5, -93, 2.6, 2.9, dark); oval(-21.5, -94, 0.95, 0.95, '#fff');
-            c.strokeStyle = dark; c.lineWidth = 1.2; c.stroke(new Path2D('M-43 -80C-37 -75.5 -30 -75.5 -26 -80.5'));
-        } else {
-            c.translate(0, 68);
-            for (const s of [-1, 1]) { shape([s * 21, -76, s * 18, -107 + joy * 5, s * 2, -90], COAT); shape([s * 17.5, -82, s * 16, -100 + joy * 5, s * 7, -89], '#c98a6a'); }
-            curve('M0 -95C17 -95 25 -83 24 -71C22 -58 11 -50 0 -50C-11 -50 -22 -58 -24 -71C-25 -83 -17 -95 0 -95Z', COAT);
-            curve('M-23.5 -68C-18 -76 -10 -76 -5 -71C-3 -78 3 -78 5 -71C10 -76 18 -76 23.5 -68C21 -57 11 -50 0 -50C-11 -50 -21 -57 -23.5 -68Z', TAN); for (const s of [-1, 1]) oval(s * 8.5, -84, 3.6, 2.4, TAN, s * 0.4);
-            curve('M-4 -56H4V-49A4 4 0 0 1 -4 -49Z', '#f0788a'); oval(0, -60, 9.5, 6.5, CREAM); curve('M-4.5 -66C-4.5 -68.5 4.5 -68.5 4.5 -66C4.5 -63 1.5 -61.5 0 -61.5C-1.5 -61.5 -4.5 -63 -4.5 -66Z', dark);
-            c.strokeStyle = dark; c.lineWidth = 1.3; c.stroke(new Path2D('M-5 -57.5C-3 -55.5 -.5 -56 0 -59C.5 -56 3 -55.5 5 -57.5'));
-            for (const s of [-1, 1]) if (joy > 0.9) { c.lineWidth = 1.8; c.beginPath(); c.arc(s * 10, -72, 3, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } else { oval(s * 10, -73, 3, 3, dark); oval(s * 10 + 1, -74.2, 1, 1, '#fff'); }
-        }
-        c.restore(); c.restore();
-    };
-
     // ---- the lake: what stands above it, upside down, pulled about more the nearer it is
     let glints = [], ripples = [];
     const paintLake = (t) => {
@@ -196,15 +161,14 @@
     const mist = (t) => { for (const [x, y, w, v] of [[250, 424, 260, 1], [700, 421, 330, -0.7], [1080, 425, 280, 0.8]]) { const q = X(x + Math.sin(t * 0.05 * v + x) * 60), z = w * kx; c.save(); c.translate(q, Y(y)); c.scale(1, 0.045); c.fillStyle = glow(0, 0, z, [[0, 'rgba(255,232,204,.6)'], [1, 'rgba(255,226,196,0)']]); c.fillRect(-z, -z, z * 2, z * 2); c.restore(); } };
 
     // ---- one frame
-    let clock = 0, petAt = -9;
+    let clock = 0;
     const draw = () => {
-        const t = clock, since = t - petAt, joy = ss(0, 0.35, since) * (1 - ss(2.6, 3.2, since)), drift = Math.sin(t * 0.012) * (spare - 2);
+        const t = clock, drift = Math.sin(t * 0.012) * (spare - 2);
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         // the clouds creep, so the view is put together twice a second; the lake mirrors that copy, as a canvas drawn onto itself is slow
         if (!(Math.abs(t - viewAt) < 0.5)) { viewAt = t; const v = view.getContext('2d'); v.setTransform(1, 0, 0, 1, 0, 0); v.drawImage(sky, 0, 0); v.drawImage(clouds, Math.round((drift - spare) * dpr * 4) / 4, 0); v.drawImage(land, 0, 0); }
         c.drawImage(view, 0, 0, W, H); birds(t); smoke(t); mist(t);
-        paintLake(t); c.drawImage(front, 0, 0, W, H); paintGrass(t); drawDog(t, joy);
-        hero.dataset.petting = joy > 0.05;
+        paintLake(t); c.drawImage(front, 0, 0, W, H); paintGrass(t);
     };
 
     // ---- fitting it to the screen: the bank rises to meet the words, and the lake lies between it and the hills
@@ -212,8 +176,6 @@
         W = hero.clientWidth; H = hero.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
         bank = words.offsetTop - 6; water = bank * 0.755; ky = water / LINE; kx = Math.max(W / 1280, ky * 0.64); u = clamp(ky, 0.62, 1.7); spare = Math.ceil(46 * kx);
         const half = W / 2 / kx; fx = half * 2 >= 1279 ? 640 : clamp(640, half, 1280 - half);
-        const k = clamp(bank * 0.0018, 0.66, 1.6); dog = { k, x: W < 700 ? W * 0.72 : W * 0.755, wide: 100 * k, lift: 22 * k }; dog.y = crest(dog.x) + 5 * k;
-        dogButton.style.cssText = `left:${dog.x - 46 * k}px;top:${dog.y - 120 * k}px;width:${100 * k}px;height:${124 * k}px`;
         const r = dice(3); glints = Array.from({ length: 210 }, () => ({ n: r() ** 1.2, x: (r() + r() + r() - 1.5) * 0.95, l: 6 + r() * 20, v: 0.8 + r() * 1.8, p: r() * TAU })); ripples = Array.from({ length: 90 }, () => ({ n: 0.06 + 0.94 * r(), x: r() * 1.4, l: 14 + r() * 60, v: 0.3 + r() * 0.8, p: r() * TAU, f: r() < 0.5 ? '#f6cf9f' : '#0f4a60' })); grass = seedGrass();
         sky = layer(paintSky); clouds = layer(paintClouds, spare); land = layer(paintLand); view = layer(() => {}); viewAt = NaN; front = layer(paintBank); draw();
     };
@@ -226,10 +188,6 @@
     document.addEventListener('visibilitychange', wake); still.addEventListener('change', () => { pause.hidden = still.matches; wake(); });
     pause.hidden = still.matches;
     pause.addEventListener('click', () => { held = !held; hero.classList.toggle('paused', held); pause.setAttribute('aria-label', held ? 'Play the animation' : 'Pause the animation'); wake(); });
-    dogButton.addEventListener('click', () => {
-        petAt = clock; if (!running()) { petAt = clock - 1; draw(); setTimeout(() => { petAt = -9; if (!running()) draw(); }, 1600); } // held still, she looks round and back
-        for (let i = 0; i < 4 && !still.matches; i++) { const h = document.createElement('i'); h.className = 'heart'; h.textContent = '♥'; dogButton.append(h); h.animate([{ transform: 'scale(.3)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${(Math.random() - 0.4) * 260}%, ${-160 - Math.random() * 200}%) scale(${0.7 + Math.random() * 0.6})`, opacity: 0 }], { duration: 1500 + Math.random() * 600, delay: i * 110, easing: 'ease-out', fill: 'both' }).onfinish = () => h.remove(); }
-    });
 
     let was = ''; const refit = () => { const now = [hero.clientWidth, hero.clientHeight, words.offsetTop, devicePixelRatio].join(); if (now !== was) { was = now; fit(); } };
     new ResizeObserver(refit).observe(hero); new ResizeObserver(refit).observe(words); refit(); wake();

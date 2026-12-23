@@ -1,4 +1,4 @@
-// The home page: a lake at sunset drawn on one canvas, a dog to pat, and the projects in the foreground.
+// The home page: a lake at sunset drawn on one canvas, and the projects in the foreground.
 const { test, expect } = require('./helpers');
 
 const PROJECTS = {
@@ -6,7 +6,7 @@ const PROJECTS = {
     Portfolio: '/portfolio/', Bitcoin: '/bitcoin-chat/', Gifts: '/gifts/',
 };
 
-test('the name and every project fit the screen, clear of the dog and each other', async ({ page }) => {
+test('the name and every project fit the screen, clear of each other', async ({ page }) => {
     for (const viewport of [{ width: 1920, height: 1000 }, { width: 1366, height: 800 }, { width: 1024, height: 700 }, { width: 820, height: 1100 }, { width: 844, height: 390 }, { width: 390, height: 740 }, { width: 320, height: 568 }]) {
         await page.setViewportSize(viewport);
         await page.goto('/');
@@ -15,7 +15,7 @@ test('the name and every project fit the screen, clear of the dog and each other
         for (const [name, href] of Object.entries(PROJECTS)) await expect(list.getByRole('link', { name })).toHaveAttribute('href', href);
         await page.evaluate(() => document.fonts.ready);
         const wrong = await page.evaluate(() => {
-            const boxes = [...document.querySelectorAll('.site-nav, h1, .projects a, .pause, #dog')].map((el) => { const range = document.createRange(); range.selectNodeContents(el); return [el.textContent.trim().slice(0, 20) || el.id || el.className, (el.matches('h1') ? range : el).getBoundingClientRect()]; });
+            const boxes = [...document.querySelectorAll('.site-nav, h1, .projects a, .pause')].map((el) => { const range = document.createRange(); range.selectNodeContents(el); return [el.textContent.trim().slice(0, 20) || el.className, (el.matches('h1') ? range : el).getBoundingClientRect()]; });
             const out = boxes.filter(([, r]) => r.left < 0 || r.right > innerWidth || !r.width).map(([n]) => `${n} off screen`);
             boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`${a} / ${b}`); }));
             if (document.documentElement.scrollWidth > innerWidth) out.push('scrolls sideways');
@@ -59,27 +59,21 @@ test('a project opens from the foreground', async ({ page }) => {
 const picture = (page) => page.locator('.view').evaluate((v) => v.toDataURL('image/webp', 0.3));
 const holds = async (page) => { const held = await picture(page); await page.waitForTimeout(400); expect(await picture(page) === held).toBe(true); };
 
-test('the lake moves, pauses, and the dog gets her pat', async ({ page }) => {
+test('the lake moves, and pauses', async ({ page }) => {
     await page.goto('/');
     const first = await picture(page);
     await expect.poll(async () => (await picture(page)) === first).toBe(false);
-    await page.getByRole('button', { name: 'Pet the dog' }).click();
-    await expect(page.locator('.hero')).toHaveAttribute('data-petting', 'true');
     await page.getByRole('button', { name: 'Pause the animation' }).click();
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
     await holds(page);
 });
 
-test('with reduced motion the picture is drawn and holds still, and the dog still looks round', async ({ page }) => {
+test('with reduced motion the picture is drawn and holds still', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await expect(page.locator('.pause')).toBeHidden();
     expect(await page.locator('.view').evaluate((v) => [...v.getContext('2d').getImageData(v.width / 2, 10, 1, 1).data])).not.toEqual([0, 0, 0, 0]);
     await holds(page);
-    const hero = page.locator('.hero');
-    await page.getByRole('button', { name: 'Pet the dog' }).click();
-    await expect(hero).toHaveAttribute('data-petting', 'true');
-    await expect(hero).toHaveAttribute('data-petting', 'false');
 });
 
 test('a sharper screen shows the same picture', async ({ browser, baseURL }) => {
