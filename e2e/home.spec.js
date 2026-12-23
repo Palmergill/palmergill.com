@@ -97,6 +97,21 @@ test('About holds the projects, the contact email and the live counts', async ({
     await expect(page.locator('#live-stats')).toBeVisible();
 });
 
+test('About lines the drawn lake up with the photo at every width', async ({ page }) => {
+    for (const width of [390, 768, 1280, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/about/');
+        const { photo, shore, overflow } = await page.evaluate(() => {
+            const box = (s) => { const { left, top, height } = document.querySelector(s).getBoundingClientRect(); return { left, top, height }; };
+            return { photo: box('.scene img'), shore: box('.shore'), overflow: document.documentElement.scrollWidth - innerWidth };
+        });
+        expect(shore.top).toBeCloseTo(photo.top, 0);
+        expect(shore.height).toBeCloseTo(photo.height, 0);
+        expect(shore.left).toBeCloseTo(photo.height * 640 / 1024, 0); // shore.svg starts at the photo's 640th pixel
+        expect(overflow).toBe(0);
+    }
+});
+
 test('a browser that can\'t offer passkeys unprompted says nothing', async ({ page }) => {
     await page.addInitScript(() => {
         PublicKeyCredential.isConditionalMediationAvailable = async () => true;

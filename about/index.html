@@ -4,752 +4,309 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>About Palmer Gill</title>
-    <meta name="description" content="About Palmer Gill — backend-leaning full-stack engineer. Background, selected projects, and contact.">
+    <meta name="description" content="About Palmer Gill — backend-leaning full-stack engineer in Austin. Background, side projects, and contact.">
     <link rel="canonical" href="https://palmergill.com/about/">
-    <meta name="theme-color" content="#faf6f0">
+    <meta name="theme-color" content="#eef3f7">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://palmergill.com/about/">
     <meta property="og:title" content="About Palmer Gill">
-    <meta property="og:description" content="Backend-leaning full-stack engineer. Background, selected projects, and contact.">
-    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
-    <meta property="og:image:width" content="960">
-    <meta property="og:image:height" content="960">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:description" content="Backend-leaning full-stack engineer in Austin. Background, side projects, and contact.">
+    <meta property="og:image" content="https://palmergill.com/assets/about/preview.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="About Palmer Gill">
-    <meta name="twitter:description" content="Backend-leaning full-stack engineer. Background, selected projects, and contact.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta name="twitter:description" content="Backend-leaning full-stack engineer in Austin. Background, side projects, and contact.">
+    <meta name="twitter:image" content="https://palmergill.com/assets/about/preview.jpg">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=19">
     <style>
+        /* the colours come out of the photo: the shirt, the lake, the painted post */
         :root {
-            --plum: #8a6d8a;
-            --rose: #b5677a;
-            --ochre: #8c6a26;
-            --radius: 18px;
-            --radius-sm: 12px;
-            --max: 1060px;
+            --navy: #17213a;
+            --slate: #46536b;
+            --post: #c9a92c;
+            --night: #131c33;
+            --moon: #eaf0f8;
+            --haze: #aebbd0;
+            --bg: #eef3f7;
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+            --pad: clamp(20px, 5vw, 72px);
+            --wide: min(100vw - 2 * var(--pad), 1240px);
+            --site-nav-bg: rgba(238, 243, 247, 0.92);
+            --site-nav-line: transparent;
+            --site-nav-line-strong: #c3cfdb;
+            --site-nav-text: var(--slate);
+            --site-nav-muted: #5d6a80;
+            --site-nav-green: var(--navy);
+            --site-nav-green-dim: var(--slate);
+            --site-nav-hover-bg: #dbe5ee;
+            --site-nav-hover-line: transparent;
+            --site-nav-active-bg: #dbe5ee;
+            --site-nav-active-line: transparent;
+            --site-nav-control-bg: #dbe5ee;
+            --site-nav-control-hover-bg: #cbd9e6;
+            --site-nav-brand-color: var(--navy);
+            --focus-ring: 0 0 0 3px var(--post);
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { background: var(--bg); color-scheme: light; }
+        body { min-width: 320px; font-family: var(--sans); color: var(--navy); background: var(--bg); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+        a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+        a:hover { text-decoration-thickness: 2px; }
+        a:focus-visible { outline: 3px solid var(--post); outline-offset: 4px; border-radius: 3px; }
+        ul, ol { list-style: none; }
+        h1, h2 { font-weight: 700; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+        h2 { font-size: clamp(36px, 4.6vw, 64px); }
+        .wrap { width: var(--wide); margin: 0 auto; }
 
-        html {
-            background: var(--bg);
-            color-scheme: light;
-            scroll-behavior: smooth;
-        }
+        /* ---- the photo, and the lake drawn on from its edge. --ph is the photo's height; shore.svg is laid out in the
+           photo's pixels and starts at its 640th of 768, so both share a waterline at any size */
+        .hero { --ph: min(112vw, 640px); position: relative; }
+        .scene { position: relative; height: calc(var(--ph) + 24px); overflow: hidden; background: #a8c9e6; }
+        .scene::before, .scene::after { content: ""; position: absolute; left: 0; right: 0; z-index: 2; }
+        .scene::before { top: 0; height: 14px; background: linear-gradient(#d3b741, #b3982f 9px, #55574f 9px); } /* the boat's roof */
+        .scene::after { bottom: 0; height: 10px; background: linear-gradient(#dcc04a, #b3982f); } /* and its rail */
+        .scene img { position: absolute; top: 14px; left: 0; width: auto; height: var(--ph); -webkit-mask: linear-gradient(to right, #000 84%, transparent); mask: linear-gradient(to right, #000 84%, transparent); }
+        .shore { position: absolute; top: 14px; left: calc(var(--ph) * 0.625); right: 0; height: var(--ph); background: url("/assets/about/shore.svg") left top / auto 100% no-repeat; animation: draw 1.5s 0.15s cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+        @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
-        body {
-            min-width: 320px;
-            font-family: var(--sans);
-            color: var(--ink);
-            background: var(--bg);
-            line-height: 1.62;
-            -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
-        }
+        .words { padding: 32px var(--pad) 0; }
+        h1 { font-size: clamp(48px, 14vw, 84px); white-space: nowrap; }
+        .intro { max-width: 36em; margin-top: 16px; font-size: clamp(18px, 2.4vw, 21px); font-weight: 500; line-height: 1.5; text-wrap: pretty; }
+        .links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin-top: 26px; font-weight: 600; }
+        .links a { padding: 8px 0; }
+        .links .resume { padding: 12px 22px; border-radius: 8px; background: var(--navy); color: #fff; text-decoration: none; }
+        .links .resume:hover { background: #27355a; }
 
-        a { color: inherit; }
-        img, svg { display: block; max-width: 100%; }
-
-        .wrap {
-            width: min(100%, var(--max));
-            margin: 0 auto;
-            padding: 0 28px;
-        }
-
-        .sr-only {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
-
-        /* ---- hero ---- */
-        .hero { padding: clamp(36px, 5vw, 60px) 0 clamp(28px, 4vw, 40px); }
-        .eyebrow {
-            font-size: 0.78rem;
-            font-weight: 600;
-            letter-spacing: 0.16em;
-            text-transform: uppercase;
-            color: var(--sage);
-        }
-        h1.name {
-            margin: 16px 0 6px;
-            font-size: clamp(2.6rem, 6.5vw, 4.4rem);
-            line-height: 1.02;
-            letter-spacing: -0.03em;
-            font-weight: 700;
-        }
-        .role { color: var(--soft); font-size: clamp(1.05rem, 2.4vw, 1.2rem); font-weight: 500; }
-        .lede {
-            max-width: 66ch;
-            margin-top: 22px;
-            color: var(--soft);
-            font-size: clamp(0.98rem, 1.6vw, 1.05rem);
-        }
-        .lede em { color: var(--ink); font-style: normal; font-weight: 600; }
-
-        .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 9px;
-            min-height: 48px;
-            padding: 0 22px;
-            font-size: 0.92rem;
-            font-weight: 600;
-            text-decoration: none;
-            border-radius: var(--radius-sm);
-            transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
-        }
-        .btn svg { width: 16px; height: 16px; }
-        .btn.solid { background: var(--sage); color: #fff; }
-        .btn.solid:hover, .btn.solid:focus-visible { background: var(--sage-dim); transform: translateY(-2px); outline: none; }
-        .btn.ghost { background: var(--card); border: 1px solid var(--line); color: var(--ink); }
-        .btn.ghost:hover, .btn.ghost:focus-visible { border-color: var(--sage); color: var(--sage); transform: translateY(-2px); outline: none; }
-
-        /* ---- profile card ---- */
-        .profile {
-            margin-top: 8px;
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            background: var(--card);
-            overflow: hidden;
-            box-shadow: 0 20px 54px rgba(60, 50, 35, 0.07);
-        }
-        .profile-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: clamp(20px, 3vw, 34px);
-            padding: clamp(20px, 3vw, 30px);
-        }
-        .profile-photo {
-            width: 100%;
-            max-width: 300px;
-            aspect-ratio: 4 / 5;
-            border: 1px solid var(--line);
-            border-radius: var(--radius-sm);
-            object-fit: cover;
-            object-position: center 22%;
-        }
-        .facts {
-            display: grid;
-            align-content: center;
-            gap: 10px;
-            font-size: 0.92rem;
-            min-width: 0;
-        }
-        .fact {
-            display: grid;
-            grid-template-columns: 96px 1fr;
-            gap: 14px;
-            align-items: baseline;
-        }
-        .fact:nth-of-type(-n + 4) .val { font-weight: 600; }
-        .fact .k { color: var(--sage); font-weight: 600; }
-        .fact .val { color: var(--ink); min-width: 0; }
-        .fact .val a {
-            color: var(--sky);
-            font-weight: 500;
-            text-decoration: none;
-            border-bottom: 1px solid transparent;
-        }
-        .fact .val a:hover, .fact .val a:focus-visible { border-color: currentColor; outline: none; }
-        .facts-rule { margin: 6px 0; border: none; border-top: 1px solid var(--line); }
-
-        @media (min-width: 720px) {
-            .profile-grid {
-                grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
-                align-items: center;
-            }
+        @media (min-width: 860px) {
+            .hero { --ph: min(max(100vh - 76px, 540px), 61vw, 980px); --ph: min(max(100svh - 76px, 540px), 61vw, 980px); }
+            .words { position: absolute; z-index: 3; top: 14px; left: calc(var(--ph) * 0.75 + clamp(28px, 4.5vw, 80px)); right: var(--pad); height: var(--ph); padding: calc(var(--ph) * 0.07) 0 0; }
+            h1 { font-size: min(calc(var(--ph) * 0.13), 8vw); }
+            .intro { margin-top: calc(var(--ph) * 0.022); font-size: clamp(17px, calc(var(--ph) * 0.0285), 25px); }
+            .links { position: absolute; top: 66%; margin: 0; font-size: 17px; }
         }
 
-        /* Wide screens: hero text and profile card share the first viewport
-           instead of stacking with dead space right of the lede. */
-        @media (min-width: 1000px) {
-            header {
-                display: grid;
-                grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-                gap: clamp(28px, 4vw, 48px);
-                align-items: center;
-            }
+        /* ---- history. The columns are true to time, 105 units a year from mid-2015, and so is the drawing over them */
+        .history { padding: clamp(64px, 9vw, 120px) 0 clamp(72px, 9vw, 128px); overflow: hidden; }
+        .history h3 { font-size: 21px; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; }
+        .history li p { color: var(--slate); }
+        .place span { white-space: nowrap; }
+        .job .when { margin-bottom: 10px; font-weight: 600; color: var(--navy); }
+        .job { --bar: var(--navy); padding-top: 18px; border-top: 5px solid var(--bar); }
+        .job.now { --bar: var(--post); }
+        .place::before { content: ""; display: block; margin: 0 calc(-1 * var(--pad)) 18px; aspect-ratio: 400 / 258; background: url("/assets/about/journey.svg") no-repeat; background-size: 850% auto; }
+        .austin::before { background-position: 66.3% 100%; aspect-ratio: 400 / 128; }
+        .boulder::before { background-position: 40.5% 100%; }
+        .ohio::before { background-position: 26% 100%; aspect-ratio: 400 / 92; }
+        @media (min-width: 600px) {
+            .place::before { aspect-ratio: 400 / 148; background-size: 480% auto; }
+            .austin::before { background-position: 68% 100%; aspect-ratio: 400 / 74; }
+            .boulder::before { background-position: 41.8% 100%; }
+            .ohio::before { background-position: 17.9% 100%; aspect-ratio: 400 / 52; }
+        }
+        .land { display: none; }
+        .path { display: grid; gap: 34px; margin-top: 8px; }
+        .path .place:not(:first-child) { margin-top: 26px; }
 
-            .profile { margin-top: clamp(36px, 5vw, 60px); }
-
-            .profile-grid {
-                grid-template-columns: minmax(0, 1fr);
-            }
-
-            .profile-photo {
-                max-width: 100%;
-                aspect-ratio: 16 / 10;
-                object-position: center 30%;
-            }
-        }
-
-        /* ---- sections ---- */
-        .section { padding: clamp(48px, 7vw, 76px) 0 0; }
-        .sec-head { margin-bottom: 26px; }
-        .sec-title {
-            margin: 8px 0 12px;
-            font-size: clamp(1.6rem, 4vw, 2.2rem);
-            color: var(--ink);
-            font-weight: 700;
-            letter-spacing: -0.02em;
-        }
-        .sec-copy {
-            max-width: 72ch;
-            color: var(--soft);
-            font-size: 0.98rem;
-        }
-        .sec-copy em { color: var(--ink); font-style: normal; font-weight: 600; }
-
-        /* ---- focus cards ---- */
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 18px;
-        }
-        .card {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            padding: 24px;
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            background: var(--card);
-            transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(60, 50, 35, 0.10); }
-        .card-icon {
-            display: grid;
-            width: 46px;
-            height: 46px;
-            place-items: center;
-            border-radius: 11px;
-            background: color-mix(in srgb, var(--ac) 14%, #fff);
-            color: var(--ac);
-        }
-        .card-icon svg { width: 24px; height: 24px; }
-        .card h3 { font-size: 1.18rem; color: var(--ink); font-weight: 700; letter-spacing: -0.01em; margin-bottom: 6px; }
-        .card p { color: var(--soft); font-size: 0.9rem; }
-
-        .cards .card:nth-child(1) { --ac: var(--sage); }
-        .cards .card:nth-child(2) { --ac: var(--sky); }
-        .cards .card:nth-child(3) { --ac: var(--clay); }
-
-        /* ---- history ---- */
-        .joblog {
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            background: var(--card);
-            overflow: hidden;
-        }
-        .job {
-            display: grid;
-            grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
-            gap: clamp(14px, 3vw, 32px);
-            padding: 22px clamp(18px, 2.4vw, 26px);
-            border-top: 1px solid var(--line);
-        }
-        .job:first-child { border-top: none; }
-        .job-head { min-width: 0; }
-        .job-role {
-            display: flex;
-            align-items: baseline;
-            gap: 9px;
-            color: var(--ink);
-            font-weight: 700;
-            font-size: 0.98rem;
-        }
-        .job-role::before {
-            content: "";
-            flex: 0 0 8px;
-            width: 8px;
-            height: 8px;
-            margin-top: 1px;
-            border-radius: 50%;
-            background: var(--sage);
-            translate: 0 0.05em;
-        }
-        .job-when { display: block; margin: 8px 0 0 17px; color: var(--muted); font-size: 0.8rem; }
-        .job p { color: var(--soft); font-size: 0.92rem; }
-
-        /* ---- resume ---- */
-        .resume {
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            overflow: hidden;
-            background: var(--card);
-        }
-        .resume-body {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: clamp(18px, 2.5vw, 26px);
-            padding: clamp(20px, 3vw, 28px);
-        }
-        .resume-copy { display: flex; flex-direction: column; gap: 18px; }
-        .resume-copy h3 { font-size: clamp(1.3rem, 3vw, 1.7rem); color: var(--ink); font-weight: 700; letter-spacing: -0.01em; }
-        .resume-copy p { color: var(--soft); font-size: 0.94rem; }
-        .resume-copy .cta { margin-top: auto; }
-        .resume-frame {
-            border: 1px solid var(--line);
-            border-radius: var(--radius-sm);
-            overflow: hidden;
-            background: #fff;
-            min-height: 460px;
-        }
-        .resume-frame iframe {
-            display: block;
-            width: 100%;
-            height: 100%;
-            min-height: 460px;
-            border: 0;
-            background: #fff;
-        }
-        @media (min-width: 820px) {
-            .resume-body { grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.54fr); }
-            .resume-frame, .resume-frame iframe { min-height: 600px; }
+        @media (min-width: 960px) {
+            .path { --k: calc(var(--wide) / 1240); position: relative; grid-template-columns: 142fr 289fr 146fr 400fr 263fr; grid-template-rows: auto auto; gap: 0; margin-top: 0; }
+            .land { display: block; grid-area: 1 / 1 / 2 / -1; height: calc(var(--k) * 300); margin-top: clamp(40px, 5vw, 76px); position: relative; }
+            .land img { position: absolute; left: calc(var(--k) * -1080); bottom: 0; width: calc(var(--k) * 3400); max-width: none; height: auto; }
+            .place { position: absolute; }
+            .path .place:not(:first-child) { margin-top: 0; }
+            .place::before { display: none; }
+            /* each name rests on the skyline over its place */
+            .place h3 { font-size: 18px; }
+            .place { bottom: calc(100% - var(--k) * 300 - clamp(40px, 5vw, 76px)); }
+            .ohio { left: 0; width: 150px; translate: 0 calc(var(--k) * -112); }
+            .boulder { left: calc(var(--k) * 466); width: 340px; margin-left: -170px; text-align: center; translate: 0 calc(var(--k) * -270); }
+            .austin { left: calc(var(--k) * 1106); width: 200px; margin-left: -100px; text-align: center; translate: 0 calc(var(--k) * -136); }
+            .job { grid-row: 2; padding-right: 32px; }
+            .apple { grid-column: 2; }
+            .gm { grid-column: 4; }
+            .now { grid-column: 5; position: relative; padding-right: 0; }
+            .now::before { content: ""; position: absolute; top: -5px; left: 100%; width: 50vw; height: 5px; background: var(--bar); } /* still going */
         }
 
-        /* ---- projects ---- */
-        .projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-        .projects .card { position: relative; gap: 6px; border-top: 4px solid var(--ac); }
+        .tools { display: flex; flex-wrap: wrap; gap: 6px clamp(24px, 3.4vw, 48px); margin-top: clamp(44px, 5vw, 72px); font-size: clamp(18px, 1.8vw, 22px); font-weight: 500; }
+
+        /* ---- the same shore after dark */
+        .night { --view: max(820px, 34.5vw); position: relative; overflow: hidden; background: var(--night); color: var(--moon); }
+        .night::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--view) * -0.23); height: var(--view); background: url("/assets/about/night.svg") left top / auto 100% no-repeat; }
+        .night > * { position: relative; }
+        .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 14px 40px; padding-top: clamp(72px, 9vw, 128px); }
+        .stats { color: var(--haze); font-variant-numeric: tabular-nums; }
+        .stats:not(.is-ready) { visibility: hidden; }
+        .stats b { color: var(--moon); font-weight: 600; }
+        .projects { display: grid; gap: clamp(40px, 5vw, 64px) clamp(40px, 7vw, 104px); margin-top: clamp(44px, 5vw, 72px); }
+        .projects li { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: clamp(18px, 2.2vw, 30px); align-content: start; }
+        .projects svg { grid-row: 1 / span 3; width: 64px; overflow: visible; transition: translate 0.2s; }
+        .projects li:has(h3 a:hover) svg { translate: 0 -4px; }
+        .projects h3 { font-size: clamp(23px, 2.2vw, 28px); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
         .projects h3 a { text-decoration: none; }
-        .projects h3 a::after { content: ""; position: absolute; inset: 0; }
-        .projects .card:hover h3 { color: var(--ac); }
-        .projects h3 a:focus-visible { outline: none; }
-        .projects .card:has(h3 a:focus-visible) { outline: 2px solid var(--ac); outline-offset: 3px; }
-        /* above the stretched title link so each sub-page stays clickable */
-        .subs { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .subs a { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--soft); font-size: 0.79rem; font-weight: 500; text-decoration: none; }
-        .subs a:hover, .subs a:focus-visible { border-color: var(--ac); color: var(--ac); outline: none; }
+        .projects h3 a:hover { text-decoration: underline; }
+        .projects p { grid-column: 2; margin-top: 8px; color: var(--haze); text-wrap: pretty; }
+        .projects .subs { display: flex; flex-wrap: wrap; gap: 0 20px; color: var(--moon); font-weight: 500; }
+        .projects .subs a { padding: 5px 0; text-decoration-color: #5d6f90; }
+        .projects .subs a:hover { text-decoration-color: currentColor; }
+        @media (min-width: 860px) { .projects { grid-template-columns: 1fr 1fr; } }
 
-        .live-stats { margin-top: 26px; }
-        .live-stats:not(.is-ready) { visibility: hidden; }
-        .live-stats {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px 22px;
-        }
-        .live-stats > * { opacity: 0; transition: opacity 0.5s ease; }
-        .live-stats.is-ready > * { opacity: 1; }
-        .live-stats .live {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: var(--sage);
-        }
-        .live-stats .live::before {
-            content: "";
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--sage);
-            animation: live-pulse 2s ease-out infinite;
-        }
-        .live-stats .stat { display: flex; align-items: baseline; gap: 7px; }
-        .live-stats .stat b {
-            font-size: 1.3rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            font-variant-numeric: tabular-nums;
-        }
-        .live-stats .stat span { font-size: 0.86rem; color: var(--muted); }
-        .live-stats .stat.bump b { color: var(--sage); transition: color 0.2s ease; }
-        @keyframes live-pulse {
-            0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sage) 55%, transparent); }
-            70%, 100% { box-shadow: 0 0 0 8px transparent; }
-        }
+        .contact { padding-top: clamp(96px, 12vw, 176px); }
+        .contact h2, .email { text-shadow: 0 0 5px #17233f, 0 0 5px #17233f, 0 0 9px #17233f, 0 0 9px #17233f; } /* no stars among the letters */
+        .email { display: inline-block; margin-top: 20px; font-size: clamp(20px, 5.6vw, 40px); font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; text-decoration-color: var(--post); }
+        .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding: calc(var(--view) * 0.48) 0 36px; font-size: 15px; }
+        .foot a { margin-right: 24px; padding: 8px 0; }
 
-        /* ---- footer ---- */
-        footer { border-top: 1px solid var(--line); margin-top: clamp(54px, 7vw, 84px); }
-        footer .inner {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 16px;
-            padding: 30px 0 56px;
-            color: var(--muted);
-            font-size: 0.88rem;
-        }
-        .social { margin-left: auto; display: flex; gap: 10px; }
-        .social a {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 40px;
-            padding: 0 16px;
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            background: var(--card);
-            color: var(--soft);
-            text-decoration: none;
-            font-size: 0.86rem;
-            font-weight: 500;
-            transition: color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
-        }
-        .social a svg { width: 16px; height: 16px; fill: currentColor; }
-        .social a:hover, .social a:focus-visible {
-            color: var(--sage);
-            border-color: var(--sage);
-            transform: translateY(-2px);
-            outline: none;
-        }
-
-        /* ---- reveal ---- */
-        .reveal.is-reveal-ready > * {
-            opacity: 0;
-            transform: translateY(22px);
-            transition:
-                opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-                transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-            transition-delay: calc(var(--reveal-index, 0) * 80ms);
-        }
-        .reveal.is-reveal-ready > *.is-visible { opacity: 1; transform: translateY(0); }
-
-        @media (max-width: 760px) {
-            .cards, .projects { grid-template-columns: 1fr; }
-            .job { grid-template-columns: 1fr; gap: 10px; }
-            .job-when { margin-left: 17px; }
-        }
-
-        @media (max-width: 560px) {
-            .cta { flex-direction: column; align-items: stretch; }
-            .btn { justify-content: center; }
-            .fact { grid-template-columns: 80px 1fr; gap: 10px; }
-            .social { margin-left: 0; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            html { scroll-behavior: auto; }
-            *, *::before, *::after {
-                transition-duration: 0.01ms !important;
-                animation-duration: 0.01ms !important;
-            }
-            .reveal.is-reveal-ready > *,
-            .reveal.is-reveal-ready > *.is-visible { opacity: 1; transform: none; }
-        }
+        @media (prefers-reduced-motion: reduce) { .shore { animation: none; } .projects svg { transition: none; } }
     </style>
 </head>
 <body>
-    <div class="wrap">
-        <header>
-            <div class="hero">
-                <p class="eyebrow">About</p>
-                <h1 class="name">Palmer Gill</h1>
-                <p class="role">Backend-leaning full-stack engineer · identity &amp; access @ H-E-B</p>
-                <p class="lede">I am a backend-leaning full-stack software engineer based in <em>Austin</em>, currently working on <em>user identity and access management</em> for H-E-B's digital security organization. This site extends that background into personal tools across markets, Bitcoin, and browser games. Questions or feedback are welcome at <a href="mailto:jamespalmergill@gmail.com">jamespalmergill@gmail.com</a>.</p>
-
-                <div class="cta">
-                    <a class="btn solid" href="#projects">
-                        View projects
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </a>
-                    <a class="btn ghost" href="/assets/Resume2026.pdf" target="_blank" rel="noopener noreferrer">Résumé</a>
-                    <a class="btn ghost" href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-                </div>
-                <div class="live-stats" id="live-stats">
-                    <span class="live">Live</span>
-                    <span class="stat"><b data-stat="games_played">0</b><span>games played</span></span>
-                    <span class="stat"><b data-stat="page_views">0</b><span>page views</span></span>
-                </div>
+    <main>
+        <header class="hero">
+            <div class="scene">
+                <div class="shore"></div>
+                <img src="/assets/palmer-lake.jpeg" width="768" height="1024" alt="Palmer Gill smiling on a boat at sunset, in a bucket hat and sunglasses">
             </div>
-
-            <div class="profile">
-                <div class="profile-grid">
-                    <img class="profile-photo" src="/assets/palmer-lake.jpeg" alt="Palmer Gill" decoding="async">
-                    <dl class="facts">
-                        <div class="fact"><dt class="k">User</dt><dd class="val">Palmer Gill</dd></div>
-                        <div class="fact"><dt class="k">Role</dt><dd class="val">Software Engineer II</dd></div>
-                        <div class="fact"><dt class="k">Org</dt><dd class="val">H-E-B · Digital Security</dd></div>
-                        <div class="fact"><dt class="k">Team</dt><dd class="val">User Identity &amp; Access Management</dd></div>
-                        <div class="fact"><dt class="k">Scope</dt><dd class="val">150,000+ employee identities via Okta</dd></div>
-                        <hr class="facts-rule">
-                        <div class="fact"><dt class="k">Location</dt><dd class="val">Austin, TX</dd></div>
-                        <div class="fact"><dt class="k">Stack</dt><dd class="val">Python · Django · DRF · JavaScript · SQL · C/C++</dd></div>
-                        <div class="fact"><dt class="k">Education</dt><dd class="val">B.A. Computer Science — CU Boulder</dd></div>
-                        <div class="fact"><dt class="k">Links</dt><dd class="val"><a href="https://github.com/Palmergill" target="_blank" rel="noopener noreferrer">github</a> · <a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">linkedin</a></dd></div>
-                    </dl>
+            <div class="words">
+                <h1>Palmer Gill</h1>
+                <p class="intro">I'm a backend-leaning full-stack engineer in Austin. I work on identity and access management at H-E-B, and I build games, market tools and a fantasy football hub on the side.</p>
+                <div class="links">
+                    <a class="resume" href="/assets/Resume2026.pdf" target="_blank" rel="noopener noreferrer">Résumé</a>
+                    <a href="https://github.com/Palmergill" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    <a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                    <a href="#contact">Contact</a>
                 </div>
             </div>
         </header>
 
-        <main>
-            <!-- Projects -->
-            <section class="section" id="projects" aria-labelledby="projects-title">
-                <div class="sec-head">
-                    <p class="eyebrow">On this site</p>
-                    <h2 class="sec-title" id="projects-title">Things I've built</h2>
-                </div>
+        <section class="history" aria-labelledby="history-title">
+            <div class="wrap">
+                <h2 id="history-title">How I got here</h2>
+                <!-- newest first to read; on a wide screen the columns run the other way, through time -->
+                <ol class="path">
+                    <li class="land" aria-hidden="true"><img src="/assets/about/journey.svg" width="3400" height="300" alt=""></li>
+                    <li class="place austin"><h3>Austin, Texas</h3><p>Now</p></li>
+                    <li class="job now">
+                        <h3>H-E-B</h3>
+                        <p>Software Engineer II</p>
+                        <p class="when">Oct 2024 – present</p>
+                        <p>On the identity and access management team in Digital Security, using Okta to manage identities for more than 150,000 employees.</p>
+                    </li>
+                    <li class="job gm">
+                        <h3>General Motors</h3>
+                        <p>Software Engineer</p>
+                        <p class="when">Jan 2021 – Oct 2024</p>
+                        <p>Joined Storage Automation as a new college hire, working on the full stack of its internal tools. Promoted after two years, then led backup automation with Dell NetWorker and DataDomain on a team that backs up more than 30,000 servers a day.</p>
+                    </li>
+                    <li class="place boulder"><h3>University of Colorado Boulder</h3><p>B.A. Computer Science, <span>2017 – 2020</span></p></li>
+                    <li class="job apple">
+                        <h3>Apple Retail</h3>
+                        <p>Technical Expert</p>
+                        <p class="when">Nov 2016 – Aug 2019</p>
+                        <p>Part-time through college. Started on the sales floor, moved to the Genius Bar, then repaired devices.</p>
+                    </li>
+                    <li class="place ohio"><h3>Miami University</h3><p>Oxford, Ohio, <span>2015 – 2016</span></p></li>
+                </ol>
+                <ul class="tools" aria-label="Languages and tools">
+                    <li>Python</li><li>Django</li><li>Django REST Framework</li><li>JavaScript</li><li>SQL</li><li>C/C++</li><li>Okta</li>
+                </ul>
+            </div>
+        </section>
 
-                <div class="projects reveal">
-                    <article class="card" style="--ac: var(--ochre)">
+        <div class="night">
+            <section class="wrap" id="projects" aria-labelledby="projects-title">
+                <div class="top">
+                    <h2 id="projects-title">Side projects</h2>
+                    <p class="stats" id="live-stats"><b data-stat="games_played">0</b> games played, <b data-stat="page_views">0</b> page views</p>
+                </div>
+                <ul class="projects">
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 13V3" stroke="#fdf0d5" stroke-width="2" stroke-linecap="round"/><path d="M33 3l11 3.5-11 3.5z" fill="#f7c35f"/><path d="M21 16h5v4h4v-4h4v4h4v-4h5v44H21z" fill="#d8b98e"/><path d="M6 24h16v36H6z" fill="#fde3bd"/><path d="M42 24h16v36H42z" fill="#fde3bd"/><path d="M15 24h7v36h-7zM51 24h7v36h-7z" fill="#cfae86"/><path d="M3 25L14 7l11 18zM39 25L50 7l11 18z" fill="#f28b6b"/><path d="M14 7l11 18H15zM50 7l11 18H51z" fill="#c4604b"/><path d="M12 32h4v7h-4zM48 32h4v7h-4z" fill="#5a3b34"/><path d="M25 60V48a7 7 0 0 1 14 0v12z" fill="#5a3b34"/></svg>
                         <h3><a href="/castle-defense/">Castle Defense</a></h3>
                         <p>A daily tower defense puzzle with one map for everyone, and Siege, a full game of 30 waves.</p>
-                        <div class="subs">
+                        <p class="subs">
                             <a href="/castle-defense/">Daily puzzle</a>
                             <a href="/castle-defense/siege/">Siege</a>
-                        </div>
-                    </article>
-                    <article class="card" style="--ac: var(--sage)">
+                        </p>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-13 22 34)"><rect x="6" y="9" width="32" height="45" rx="4" fill="#fdf0d5"/><path d="M22 20c3 5 10 8 10 14 0 5-6 6-8.5 2.5 0 3 1 5 2.5 6.5h-8c1.5-1.5 2.5-3.5 2.5-6.5C18 40 12 39 12 34c0-6 7-9 10-14z" fill="#22303c"/></g><g transform="rotate(12 42 34)"><rect x="27" y="11" width="32" height="45" rx="4" fill="#22303c" opacity=".35"/><rect x="28" y="10" width="32" height="45" rx="4" fill="#fff8e8"/><path d="M44 44c-4-5-11-9-11-15.5 0-7 8.5-8 11-2 2.5-6 11-5 11 2C55 35 48 39 44 44z" fill="#e0604f"/></g></svg>
                         <h3><a href="/casino/">Casino</a></h3>
                         <p>Hold'em, craps, blackjack and High Card Flush on Vegas rules.</p>
-                        <div class="subs">
+                        <p class="subs">
                             <a href="/poker/">Poker</a>
                             <a href="/craps/">Craps</a>
                             <a href="/blackjack/">Blackjack</a>
                             <a href="/high-card-flush/">High Card Flush</a>
                             <a href="/craps-strategy/">Strategy Sim</a>
-                        </div>
-                    </article>
-                    <article class="card" style="--ac: var(--plum)">
+                        </p>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-35 32 32)"><path d="M2 32C13 12 51 12 62 32 51 52 13 52 2 32z" fill="#c8683f"/><path d="M2 32c11 9 49 9 60 0C51 52 13 52 2 32z" fill="#9c4a30"/><path d="M13.5 21.8c4 6 4 14.4 0 20.4l4.5 2.2c4.5-7 4.5-17.8 0-24.8zM50.5 21.8c-4 6-4 14.4 0 20.4L46 44.4c-4.5-7-4.5-17.8 0-24.8z" fill="#fdf0d5"/><path d="M23 29h18M26 25.5v7M32 25.5v7M38 25.5v7" stroke="#fdf0d5" stroke-width="2.6" stroke-linecap="round"/></g></svg>
                         <h3><a href="/fantasy/market/">Fantasy Football</a></h3>
                         <p>What betting markets think a player is worth, a draft board and a league hub.</p>
-                        <div class="subs">
+                        <p class="subs">
                             <a href="/fantasy/market/">Implied Value</a>
                             <a href="/fantasy/rankings/">My Rankings</a>
                             <a href="/fantasy/">League Hub</a>
                             <a href="/fantasy/draft-order/">Draft Order</a>
-                        </div>
-                    </article>
-                    <article class="card" style="--ac: var(--clay)">
+                        </p>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#d98a26"/><circle cx="31" cy="31" r="27" fill="#f7b944"/><circle cx="32" cy="32" r="21.5" fill="#e89d2c"/><g transform="rotate(12 32 32)" fill="none" stroke="#fff4d3" stroke-width="4.6"><path d="M22 21h12.5a5.5 5.5 0 0 1 0 11H26.5M34.5 32h1.5a5.7 5.7 0 0 1 0 11.5H22M26.5 21v22.5M29 16.5V21M35 16.5V21M29 43.5V48M35 43.5V48"/></g></svg>
                         <h3><a href="/bitcoin-chat/">Bitcoin Dashboard</a></h3>
                         <p>Price, fees, mempool and blocks, with supply charted against US M2. Sample data until you sign in.</p>
-                    </article>
-                    <article class="card" style="--ac: var(--sky)">
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 42h11v18H5z" fill="#7f9fb9"/><path d="M20 33h11v27H20z" fill="#8fb8b0"/><path d="M35 37h11v23H35z" fill="#7f9fb9"/><path d="M50 22h11v38H50z" fill="#8fb8b0"/><path d="M11 42h5v18h-5zM26 33h5v27h-5zM41 37h5v23h-5zM56 22h5v38h-5z" fill="#0f3038" opacity=".22"/><path d="M5 32L24 17l13 8L56 7" fill="none" stroke="#f7c35f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 4h15v15z" fill="#f7c35f"/></svg>
                         <h3><a href="/portfolio/">Portfolio</a></h3>
                         <p>Performance against the S&amp;P 500, dividends and tax lots. Sign in to track yours; research is open to everyone.</p>
-                        <div class="subs">
+                        <p class="subs">
                             <a href="/portfolio/research/">Stock Research</a>
-                        </div>
-                    </article>
-                    <article class="card" style="--ac: var(--rose)">
+                        </p>
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30h48v30H8z" fill="#e0604f"/><path d="M40 30h16v30H40z" fill="#b8453d"/><path d="M4 20h56v12H4z" fill="#f28b6b"/><path d="M40 20h20v12H40z" fill="#cf5a49"/><path d="M27 20h10v40H27z" fill="#fde3bd"/><path d="M32 20C25 3 9 4 12 13c1.5 5 11 7 20 7zM32 20C39 3 55 4 52 13c-1.5 5-11 7-20 7z" fill="#fde3bd"/><path d="M29 17.5c-4-7.5-12-9-12-5.5 0 3 6 5 12 5.5zM35 17.5c4-7.5 12-9 12-5.5 0 3-6 5-12 5.5z" fill="#cfae86"/></svg>
                         <h3><a href="/gifts/">Gift Board</a></h3>
                         <p>Gift ideas filed by person, and a wishlist friends can browse. Sign in to start a board.</p>
-                    </article>
-                </div>
+                    </li>
+                </ul>
             </section>
-
-            <!-- Focus -->
-            <section class="section" aria-labelledby="focus-title">
-                <div class="sec-head">
-                    <p class="eyebrow">Focus</p>
-                    <h2 class="sec-title" id="focus-title">What I bring</h2>
-                    <p class="sec-copy">My resume centers on full-stack engineering for large internal systems, cybersecurity identity platforms, and backend automation. This site extends that into personal tools for <em>markets</em>, <em>Bitcoin</em>, and <em>browser games</em>.</p>
-                </div>
-
-                <div class="cards reveal">
-                    <article class="card">
-                        <span class="card-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                        </span>
-                        <div>
-                            <h3>Identity &amp; Access Management</h3>
-                            <p>At H-E-B, I work on the user identity and access management team inside the Digital Security business unit, using Okta to manage identities for more than 150,000 employees.</p>
-                        </div>
-                    </article>
-
-                    <article class="card">
-                        <span class="card-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg>
-                        </span>
-                        <div>
-                            <h3>Backend Automation</h3>
-                            <p>At General Motors, I worked on backup automation using Dell NetWorker and DataDomain products for a team responsible for daily backups across more than 30,000 servers.</p>
-                        </div>
-                    </article>
-
-                    <article class="card">
-                        <span class="card-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg>
-                        </span>
-                        <div>
-                            <h3>Technical Support</h3>
-                            <p>Before full-time software engineering, I worked in Apple Retail as a product specialist, technical specialist, and technical expert handling support and repairs.</p>
-                        </div>
-                    </article>
-                </div>
+            <section class="wrap contact" id="contact" aria-labelledby="contact-title">
+                <h2 id="contact-title">Say hello</h2>
+                <a class="email" href="mailto:jamespalmergill@gmail.com">jamespalmergill@gmail.com</a>
             </section>
-
-            <!-- Background -->
-            <section class="section" aria-labelledby="history-title">
-                <div class="sec-head">
-                    <p class="eyebrow">Background</p>
-                    <h2 class="sec-title" id="history-title">History</h2>
-                </div>
-
-                <div class="joblog reveal">
-                    <div class="job">
-                        <div class="job-head">
-                            <span class="job-role">H-E-B — Software Engineer II</span>
-                            <span class="job-when">Oct 2024 — present</span>
-                        </div>
-                        <p>I work on the user identity and access management team, a cybersecurity team in H-E-B's Digital Security business unit that uses Okta to manage identities for more than 150,000 employees.</p>
-                    </div>
-                    <div class="job">
-                        <div class="job-head">
-                            <span class="job-role">General Motors — Software Engineer</span>
-                            <span class="job-when">Storage Automation</span>
-                        </div>
-                        <p>Promoted out of the new college hire program after two years, then continued on the same team with lead backup automation responsibilities.</p>
-                    </div>
-                    <div class="job">
-                        <div class="job-head">
-                            <span class="job-role">General Motors — New College Hire</span>
-                            <span class="job-when">Enterprise Technology Services</span>
-                        </div>
-                        <p>Placed on the Storage Automation team inside Enterprise Technology Services, working on the full stack of an internal storage automation frontend and backend.</p>
-                    </div>
-                    <div class="job">
-                        <div class="job-head">
-                            <span class="job-role">Apple Retail — Technical Roles</span>
-                            <span class="job-when">product → genius bar → expert</span>
-                        </div>
-                        <p>Started in product support, moved to Genius Bar technical support, and later repaired devices and assisted customers as a technical expert.</p>
-                    </div>
-                    <div class="job">
-                        <div class="job-head">
-                            <span class="job-role">Education — B.A. Computer Science</span>
-                            <span class="job-when">CU Boulder</span>
-                        </div>
-                        <p>Computer Science BA from the University of Colorado Boulder, after transferring from Miami University in Oxford, Ohio.</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Resume -->
-            <section class="section" aria-labelledby="resume-title">
-                <div class="sec-head">
-                    <p class="eyebrow">Résumé</p>
-                    <h2 class="sec-title" id="resume-title">Experience snapshot</h2>
-                </div>
-
-                <div class="resume reveal">
-                    <div class="resume-body">
-                        <div class="resume-copy">
-                            <div>
-                                <h3>Resume2026.pdf</h3>
-                                <p>A downloadable copy of my resume with engineering experience across identity and access management, backend automation, full-stack internal tools, and technical support.</p>
-                            </div>
-                            <div class="cta">
-                                <a class="btn solid" href="/assets/Resume2026.pdf" target="_blank" rel="noopener noreferrer">
-                                    Open résumé
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 3h6v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 14 21 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                </a>
-                                <a class="btn ghost" href="/assets/Resume2026.pdf" download>
-                                    Download PDF
-                                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m7 10 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 15V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                </a>
-                            </div>
-                        </div>
-                        <div class="resume-frame">
-                            <iframe src="/assets/Resume2026.pdf#view=FitH" title="Palmer Gill resume" loading="lazy"></iframe>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <footer>
-            <div class="inner">
-                <p>© 2026 Palmer Gill — built with care.</p>
-                <nav class="social" aria-label="Social links">
-                    <a href="https://github.com/Palmergill" target="_blank" rel="noopener noreferrer">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.72.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.34 9.34 0 0 1 12 6.99c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.94.68 1.9 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.1 10.1 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
-                        GitHub
-                    </a>
-                    <a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.95v5.66H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.61 0 4.27 2.38 4.27 5.47v6.27ZM5.32 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13Zm1.78 13.02H3.53V9H7.1v11.45ZM22.23 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.72V1.72C24 .77 23.21 0 22.23 0Z"/></svg>
-                        LinkedIn
-                    </a>
-                </nav>
-            </div>
-        </footer>
-    </div>
+            <footer class="wrap foot">
+                <p><a href="https://github.com/Palmergill" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.linkedin.com/in/palmer-gill-0081a7129/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="/assets/Resume2026.pdf" target="_blank" rel="noopener noreferrer">Résumé</a></p>
+                <p>© 2026 Palmer Gill</p>
+            </footer>
+        </div>
+    </main>
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script>
+        // live counts; the line stays hidden if they can't be read
         (() => {
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const groups = [...document.querySelectorAll('.reveal')];
-            if (groups.length === 0 || reduceMotion || !('IntersectionObserver' in window)) return;
-
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (!entry.isIntersecting) return;
-                    [...entry.target.children].forEach((child, index) => {
-                        child.style.setProperty('--reveal-index', String(index));
-                        child.classList.add('is-visible');
-                    });
-                    observer.unobserve(entry.target);
-                });
-            }, { rootMargin: '0px 0px -10% 0px', threshold: 0.12 });
-
-            groups.forEach((group) => {
-                group.classList.add('is-reveal-ready');
-                observer.observe(group);
-            });
-        })();
-    </script>
-    <script>
-        (() => {
-            const root = document.getElementById('live-stats');
-            if (!root) return;
-            const fmt = new Intl.NumberFormat('en-US');
-            const shown = {};
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-            function animate(el, from, to) {
-                if (reduced || from === to) { el.textContent = fmt.format(to); return; }
-                const start = performance.now();
-                const duration = from === 0 ? 1200 : 600;
-                const step = (now) => {
-                    const t = Math.min(1, (now - start) / duration);
-                    const eased = 1 - Math.pow(1 - t, 3);
-                    el.textContent = fmt.format(Math.round(from + (to - from) * eased));
-                    if (t < 1) requestAnimationFrame(step);
-                };
-                requestAnimationFrame(step);
-            }
-
-            async function refresh() {
+            const line = document.getElementById('live-stats'), fmt = new Intl.NumberFormat('en-US');
+            const refresh = async () => {
                 try {
                     const res = await fetch('/api/analytics/stats', { cache: 'no-store' });
                     if (!res.ok) return;
                     const data = await res.json();
-                    root.querySelectorAll('[data-stat]').forEach((el) => {
-                        const key = el.dataset.stat;
-                        const next = Number(data[key]);
+                    for (const el of line.querySelectorAll('[data-stat]')) {
+                        const next = Number(data[el.dataset.stat]);
                         if (!Number.isFinite(next)) return;
-                        const prev = shown[key] ?? 0;
-                        if (key in shown && next > prev) {
-                            const stat = el.closest('.stat');
-                            stat.classList.add('bump');
-                            setTimeout(() => stat.classList.remove('bump'), 900);
-                        }
-                        animate(el, prev, next);
-                        shown[key] = next;
-                    });
-                    root.classList.add('is-ready');
+                        el.textContent = fmt.format(next);
+                    }
+                    line.classList.add('is-ready');
                 } catch { /* stays hidden */ }
-            }
-
+            };
             refresh();
             setInterval(() => { if (!document.hidden) refresh(); }, 15000);
             document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
