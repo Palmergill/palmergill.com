@@ -1,4 +1,5 @@
-// The home page: a one-minute film of coding with the dog, and shelves whose objects open the projects.
+// The home page: a one-minute film of coding with the dog, shelves whose objects open the projects, and a scroll
+// that zooms through the monitor into one scene per project and back out at the desk.
 const { test, expect } = require('./helpers');
 
 // The box around an element's words, not the full-width block they sit in.
@@ -55,6 +56,61 @@ test('the film plays, pauses, and skips to petting the dog', async ({ page }) =>
     await page.getByRole('button', { name: 'Pause the animation' }).click();
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
     expect(await page.locator('.film').evaluate((v) => v.paused && Math.round(v.duration))).toBe(60);
+});
+
+const PLACES = [
+    ['#castle', 'Castle Defense', '/castle-defense/'], ['#stadium', 'Fantasy Football', '/fantasy/market/'], ['#casino', 'Casino', '/casino/'],
+    ['#skyline', 'Portfolio', '/portfolio/'], ['#bitcoin', 'Bitcoin Dashboard', '/bitcoin-chat/'], ['#gifts', 'Gift Board', '/gifts/'], ['#end', 'Back at the desk', '/about/'],
+];
+const scrollToPlace = (page, id) => page.evaluate((s) => scrollTo({ top: document.querySelector(s).getBoundingClientRect().top + scrollY, behavior: 'instant' }), id);
+
+for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 740 }]) {
+    test(`scrolling goes from the desk through every project, ${viewport.width}px`, async ({ page }) => {
+        const wrong = [];
+        page.on('pageerror', (e) => wrong.push(e.message));
+        page.on('response', (r) => { if (r.url().includes('/assets/tour/') && r.status() >= 400) wrong.push(r.url()); });
+        await page.setViewportSize(viewport);
+        await page.goto('/');
+        await expect(page.locator('.place.on')).toHaveCount(0);
+        for (const [id, title, href] of PLACES) {
+            await scrollToPlace(page, id);
+            const place = page.locator('.place.on');
+            await expect(place.getByRole('heading')).toHaveText(title);
+            await expect(place).toHaveCSS('opacity', '1');
+            await expect(place.getByRole('link').first()).toHaveAttribute('href', href);
+            await place.getByRole('link').first().click({ trial: true });
+        }
+        expect(await page.locator('.film').evaluate((v) => v.paused)).toBe(true); // out of sight, at rest
+        await page.getByRole('link', { name: 'Start again' }).click();
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+        await expect(page.locator('.place.on')).toHaveCount(0);
+        await expect.poll(() => page.locator('.film').evaluate((v) => v.paused)).toBe(false);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        expect(wrong).toEqual([]);
+    });
+}
+
+test('the dots jump to a scene, and tabbing brings its scene into view', async ({ page }) => {
+    await page.goto('/');
+    const dots = page.getByRole('navigation', { name: 'Scenes' });
+    await dots.getByRole('link', { name: 'Bitcoin' }).click();
+    await expect(page.locator('.place.on')).toContainText('Bitcoin Dashboard');
+    await expect(dots.getByRole('link', { name: 'Bitcoin' })).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('link', { name: 'Open the dashboard' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.place.on')).toContainText('Gift Board');
+    await page.locator('.place.on').getByRole('link', { name: 'Open the board' }).click();
+    await expect(page).toHaveURL(/\/gifts\/$/);
+});
+
+test('with reduced motion the scenes still change, without the zoom or the film', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await scrollToPlace(page, '#casino');
+    await expect(page.locator('.place.on')).toContainText('Casino');
+    await scrollToPlace(page, '#desk');
+    await expect(page.locator('.place.on')).toHaveCount(0);
+    expect(await page.locator('.film').evaluate((v) => v.paused)).toBe(true);
 });
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {
