@@ -99,13 +99,13 @@
         .job .when { margin-bottom: 10px; font-weight: 600; color: var(--navy); }
         .job { --bar: var(--navy); padding-top: 18px; border-top: 5px solid var(--bar); }
         .job.now { --bar: var(--post); }
-        .place::before { content: ""; display: block; margin: 0 calc(-1 * var(--pad)) 18px; aspect-ratio: 400 / 258; background: url("/assets/about/journey.svg") no-repeat; background-size: 850% auto; }
-        .austin::before { background-position: 66.3% 100%; aspect-ratio: 400 / 128; }
+        .place::before { content: ""; display: block; margin: 0 calc(-1 * var(--pad)) 18px; aspect-ratio: 400 / 258; background: url("/assets/about/journey.svg?v=2") no-repeat; background-size: 850% auto; }
+        .austin::before { background-position: 67% 100%; aspect-ratio: 400 / 212; }
         .boulder::before { background-position: 40.5% 100%; }
         .ohio::before { background-position: 26% 100%; aspect-ratio: 400 / 92; }
         @media (min-width: 600px) {
             .place::before { aspect-ratio: 400 / 148; background-size: 480% auto; }
-            .austin::before { background-position: 68% 100%; aspect-ratio: 400 / 74; }
+            .austin::before { background-position: 69% 100%; aspect-ratio: 400 / 120; }
             .boulder::before { background-position: 41.8% 100%; }
             .ohio::before { background-position: 17.9% 100%; aspect-ratio: 400 / 52; }
         }
@@ -125,7 +125,7 @@
             .place { bottom: calc(100% - var(--k) * 300 - clamp(40px, 5vw, 76px)); }
             .ohio { left: 0; width: 150px; translate: 0 calc(var(--k) * -112); }
             .boulder { left: calc(var(--k) * 466); width: 340px; margin-left: -170px; text-align: center; translate: 0 calc(var(--k) * -270); }
-            .austin { left: calc(var(--k) * 1106); width: 200px; margin-left: -100px; text-align: center; translate: 0 calc(var(--k) * -136); }
+            .austin { left: calc(var(--k) * 1106); width: 200px; margin-left: -100px; text-align: center; translate: 0 calc(var(--k) * -198); }
             .job { grid-row: 2; padding-right: 32px; }
             .apple { grid-column: 2; }
             .gm { grid-column: 4; }
@@ -189,7 +189,7 @@
                 <h2 id="history-title">History</h2>
                 <!-- newest first to read; on a wide screen the columns run the other way, through time -->
                 <ol class="path">
-                    <li class="land" aria-hidden="true"><img src="/assets/about/journey.svg" width="3400" height="300" alt=""></li>
+                    <li class="land" aria-hidden="true"><img src="/assets/about/journey.svg?v=2" width="3400" height="300" alt=""></li>
                     <li class="place austin"><h3>Austin, Texas</h3><p>Now</p></li>
                     <li class="job now">
                         <h3>H-E-B</h3>

@@ -154,16 +154,44 @@ const G = 300, A = -1080, B = 2320; { // G is the ground line
     out += land(596, 960, (x) => G - 11 * Math.sin(clamp((x - 596) / 364) * Math.PI), '#dcc98a');
     for (const [x, h, turn] of [[668, 104, 12], [724, 82, 50], [770, 118, 84], [822, 74, 30]]) { out += shape([x - 1.9, G - 4, x - 0.9, G - h, x + 0.9, G - h, x + 1.9, G - 4], '#fbfcfd') + shape([x + 0.2, G - 4, x + 0.2, G - h, x + 0.9, G - h, x + 1.9, G - 4], '#a9bccb'); for (let i = 0; i < 3; i++) out += `<path transform="translate(${x} ${G - h}) rotate(${turn + i * 120})" d="M-1.300 0L-.4 ${n(-h * 0.4)}H.5L1.800 -6z" fill="#fbfcfd" stroke="#a9bccb" stroke-width=".5"/>`; out += oval(x, G - h, 2, 2, '#8fa1b0'); }
 
-    // Austin: limestone hills, the lake, and the 360 bridge across it
-    out += canopy(dice(9), 826, B, (x) => G - 12 * clamp((x - 826) / 60) - 62 * bell(x, 940, 70) - 74 * bell(x, 1290, 90) - 40 * bell(x, 1600, 160) - 52 * bell(x, 2050, 200), 13, G, '#8aa886');
-    out += box(930, G - 12, 360, 12, put(down(G - 12, G, [[0, '#a9cde0'], [1, '#6fa3c0']])));
-    out += shape([874, G, 884, G - 46, 912, G - 53, 946, G - 48, 962, G - 26, 972, G], '#efe3cb') + shape([912, G - 53, 946, G - 48, 962, G - 26, 972, G, 934, G, 926, G - 24], '#d2bf9f') + stroke(`M880 ${G - 30}l46 -5 36 8M877 ${G - 14}l52 -4 40 6`, '#bda883', 1.4);
-    out += shape([1240, G, 1250, G - 28, 1268, G - 47, 1306, G - 51, 1334, G - 44, 1346, G], '#efe3cb') + shape([1306, G - 51, 1334, G - 44, 1346, G, 1296, G, 1292, G - 26], '#d2bf9f');
-    out += canopy(dice(10), 866, 958, (x) => G - 50 - 5 * Math.sin((x - 866) / 30), 11, G - 44, '#5f8a68') + canopy(dice(12), 1262, 1350, () => G - 47, 11, G - 41, '#5f8a68') + canopy(dice(19), 1318, B, (x) => G + 2 - clamp((x - 1318) / 90) * (15 + 13 * Math.abs(Math.sin(x / 130))), 13, G + 2, '#5f8a68');
-    const deck = G - 45, foot = G - 13, a0 = 962, a1 = 1250, arch = (x, h) => { const t = (x - a0) / (a1 - a0); return foot - 4 * h * t * (1 - t); }, rib = (h) => { const p = []; for (let i = 0; i <= 40; i++) { const x = lerp(a0, a1, i / 40); p.push(x, arch(x, h)); } return p; };
-    let hang = ''; for (let x = a0 + 16; x < a1 - 10; x += 14.6) if (arch(x, 104) < deck - 3) hang += `M${n(x)} ${n(arch(x, 104))}V${deck}`;
-    out += stroke(hang, '#8b5a46', 1.3) + shape([...rib(107), ...flip(rib(100).map((v, i) => (i % 2 ? v + 2 : v)))], '#a5583c') + stroke(line(rib(100)), '#74392a', 2.6) + box(936, deck, 340, 5, '#8c4a34') + box(936, deck + 5, 340, 2.4, '#5f2f25');
-    out += path([[1010, 4], [1070, 7], [1130, 3.5], [1190, 7], [1100, 10]].map(([x, y]) => lens(x, G - 12 + y, 22, 0.9)).join(''), '#e6f1f6');
-    out += canopy(dice(21), 838, 930, (x) => G + 1 - 17 * bell(x, 884, 26), 12, G, '#4b7558');
+    // Austin: downtown from the south shore of Lady Bird Lake, west to east. Heights are the towers' own, 0.16 units to a foot
+    const S = 258; // the far shore's waterline
+    out += canopy(dice(9), 826, B, (x) => G - 12 * clamp((x - 826) / 60) - 62 * bell(x, 920, 70) - 30 * bell(x, 1110, 120) - 74 * bell(x, 1330, 80) - 40 * bell(x, 1600, 160) - 52 * bell(x, 2050, 200), 13, G, '#8aa886');
+    let city = '';
+    const floors = (x, w, y0, y1, gap, f, a = 0.45) => { let d = ''; for (let y = y0 + gap; y < y1 - 1; y += gap) d += `M${n(x)} ${n(y)}h${n(w)}`; return stroke(d, f, 0.8, ` opacity="${a}"`); };
+    const block = (x, w, h, lit, dark, { foot = 0, gap = 4, turn = 0.64, rule = '#fff' } = {}) => box(x, S - h, w, h - foot, lit) + box(x + w * turn, S - h, w * (1 - turn), h - foot, dark) + floors(x, w, S - h, S - foot, gap, rule); // lit from the left
+    for (const [x, w, h] of [[930, 15, 40], [970, 18, 56], [996, 14, 48], [1036, 16, 72], [1078, 13, 60], [1120, 12, 66], [1158, 13, 34], [1182, 12, 54], [1210, 14, 62], [1240, 14, 74], [1290, 16, 50], [1306, 14, 34]]) city += box(x, S - h, w, h, '#bccbd6') + box(x + w * 0.62, S - h, w * 0.38, h, '#a9bbc9');
+    // the Independent: four blocks, stacked out of line, under an open crown
+    city += block(947, 25, 34, '#8fb0c6', '#64879f') + block(951, 25, 60, '#a5c2d4', '#7496ac', { foot: 34 }) + block(946, 25, 84, '#8fb0c6', '#64879f', { foot: 60 }) + block(951, 21, 102, '#a5c2d4', '#7496ac', { foot: 84 }) + stroke(`M953 ${S - 102}v-9h16v9M958.3 ${S - 111}v9M963.6 ${S - 111}v9`, '#64879f', 1.4);
+    // the 360: a rounded shoulder and a mast
+    city += path(`M982 ${S}V${S - 66}Q983 ${S - 78} 999 ${S - 80}V${S}z`, '#dfe3e2') + path(`M993 ${S}V${S - 78.5}Q996 ${S - 79.8} 999 ${S - 80}V${S}z`, '#a7b3ba') + floors(983, 16, S - 72, S, 4, '#7d93a2') + shape([994.5, S - 79, 995.4, S - 96, 996.3, S - 79], '#8798a4');
+    // the sail
+    city += path(`M1006 ${S}C1007 ${S - 44} 1016 ${S - 78} 1036 ${S - 96}V${S}z`, '#b9d6e2') + path(`M1027 ${S}V${S - 87}Q1031 ${S - 92} 1036 ${S - 96}V${S}z`, '#6d9ab2') + stroke([12, 24, 36, 48, 60, 72, 82].map((h) => `M${n(1006 + 30 * (h / 96) ** 2.2)} ${S - h}H1036`).join(''), '#fff', 0.9, ' opacity=".6"');
+    // Sixth and Guadalupe: steps up to a narrow top
+    city += block(1047, 31, 58, '#7fa3ba', '#547891') + block(1050, 25, 104, '#93b5c9', '#6388a0', { foot: 58 }) + block(1055, 20, 140, '#a9c6d6', '#7598ae', { foot: 104 });
+    // the Austonian: slim, pale, its crown cut on a curve
+    city += path(`M1094 ${S}V${S - 98}Q1104 ${S - 113} 1115 ${S - 109}V${S}z`, '#efe6d6') + path(`M1107 ${S}V${S - 109.3}Q1111 ${S - 110.2} 1115 ${S - 109}V${S}z`, '#c2b39d') + floors(1094, 21, S - 96, S, 4, '#8fa3ae', 0.6) + path(`M1094 ${S - 98}Q1104 ${S - 113} 1115 ${S - 109}V${S - 103}Q1104 ${S - 106} 1094 ${S - 92}z`, '#7fa3ba');
+    // the Capitol's dome, up Congress Avenue
+    city += box(1159, S - 24, 26, 24, '#d9a992') + box(1166, S - 33, 12, 10, '#e3b8a2') + box(1173, S - 33, 5, 10, '#bd8a75') + stroke(`M1168 ${S - 32}v8M1170.5 ${S - 32}v8M1173 ${S - 32}v8M1175.5 ${S - 32}v8`, '#bd8a75', 0.7) + path(`M1165.5 ${S - 33}C1166 ${S - 42} 1170 ${S - 44} 1172 ${S - 44}S1178 ${S - 42} 1178.5 ${S - 33}z`, '#e3b8a2') + path(`M1172 ${S - 44}C1174 ${S - 44} 1178 ${S - 42} 1178.5 ${S - 33}H1174z`, '#bd8a75') + box(1170.6, S - 48, 2.8, 4.5, '#e3b8a2') + box(1171.6, S - 51, 0.8, 3.5, '#bd8a75');
+    // Frost Bank: setbacks up to a crown of folded glass
+    city += block(1125, 33, 34, '#c3d3dc', '#8ba3b4') + block(1128, 27, 54, '#cfdde4', '#97aebd', { foot: 34 }) + block(1131, 21, 64, '#c3d3dc', '#8ba3b4', { foot: 54 });
+    city += shape([1129, S - 62, 1133, S - 78, 1137, S - 68, 1141.5, S - 86, 1146, S - 68, 1150, S - 78, 1154, S - 62], '#c2dce9') + shape([1133, S - 78, 1137, S - 68, 1136, S - 62, 1132.5, S - 62], '#93b6c9') + shape([1141.5, S - 86, 1146, S - 68, 1144.5, S - 62, 1141.5, S - 62], '#7ea3b8') + shape([1150, S - 78, 1154, S - 62, 1149.5, S - 62], '#668ba2');
+    // the Marriott, the Fairmont and its mast
+    city += block(1190, 23, 66, '#e9dcc6', '#bda98c', { rule: '#8f9da3', gap: 4.5 }) + block(1220, 24, 74, '#9dbccd', '#6a8da4') + box(1224, S - 80, 14, 6, '#7f9fb3') + shape([1230, S - 80, 1231, S - 97, 1232, S - 80], '#6a8da4');
+    // Waterline, the tallest in Texas
+    city += block(1250, 30, 46, '#86a9be', '#587c95') + block(1253, 25, 108, '#9cbdcf', '#6a8fa6', { foot: 46 }) + block(1256, 20, 156, '#b0ccda', '#7a9db2', { foot: 108 }) + shape([1256, S - 156, 1256, S - 164, 1269, S - 160, 1269, S - 156], '#b0ccda') + shape([1269, S - 160, 1276, S - 158, 1276, S - 156, 1269, S - 156], '#7a9db2');
+    city += canopy(dice(12), 880, 1370, (x) => S - 8 - 5 * Math.sin(x / 23) ** 2, 9, S, '#6f9a72') + canopy(dice(10), 880, 1370, (x) => S - 4 - 3 * Math.sin(x / 31 + 1) ** 2, 8, S, '#4f7d5f');
+    out += `<g id="city">${city}</g>`;
+    // the lake, holding all of it upside down
+    out += box(880, S, 490, G - S, put(down(S, G, [[0, '#b4d3e2'], [0.45, '#8fbad1'], [1, '#6397b7']])));
+    out += `<clipPath id="lake"><path d="M880 ${S}h490v${G - S}h-490z"/></clipPath><g clip-path="url(#lake)"><use href="#city" transform="matrix(1 0 0 -.3 0 ${n(S * 1.3)})" opacity=".4"/></g>` + box(880, S, 490, G - S, put(down(S, G, [[0.2, '#7fafc9', 0], [1, '#6397b7', 0.9]])));
+    const wet = dice(27), ripples = (count, f, a) => { let d = ''; for (let i = 0; i < count; i++) { const t = wet(), k = 0.4 + t; d += lens(890 + wet() * 470, S + 3 + t * (G - S - 5), (7 + wet() * 15) * k, (0.4 + wet() * 0.4) * k); } out += path(d, f, ` opacity="${a}"`); };
+    ripples(70, '#eaf4f8', 0.7); ripples(46, '#4f86a8', 0.4);
+    // a kayak and two paddleboards
+    out += path(lens(1192, 284, 17, 2.4), '#d9573f') + shape([1189, 283, 1190, 276, 1194, 276, 1195, 283], '#f7c35f') + oval(1192, 273.6, 2.1, 2.3, '#6b4636') + stroke('M1181 281L1203 274', '#46536b', 1) + path(lens(1192, 288, 15, 0.9), '#4f86a8', ' opacity=".6"');
+    for (const [x, y, k, shirt] of [[1026, 288, 1, '#c8683f'], [1072, 275, 0.7, '#27355a']]) out += `<g transform="translate(${x} ${y}) scale(${k})">${path(lens(0, 0, 15, 1.7), '#fdf0d5') + stroke('M-1.5 -.5L-1 -8M2 -.5L1 -8', '#6b4636', 1.7) + shape([-2.4, -7, -2, -15, 2.4, -15, 2.4, -7], shirt) + oval(0.2, -17.6, 2, 2.2, '#6b4636') + stroke('M1 -13.500L6 -11M7 -18L4.5 1', '#46536b', 1) + path(lens(0, 3.6, 13, 0.8), '#4f86a8', ' opacity=".6"')}</g>`;
+    // the near banks, closing the lake off at either side
+    out += canopy(dice(19), 1318, B, (x) => G + 2 - clamp((x - 1318) / 50) * (44 + 9 * Math.sin(x / 130) + 24 * bell(x, 1385, 55)), 13, G + 2, '#5f8a68');
+    out += canopy(dice(21), 826, 950, (x) => G + 2 - 50 * bell(x, 886, 27), 12, G + 1, '#4b7558');
     save('journey.svg', [A, 0, B - A, G], defs + out);
 }
