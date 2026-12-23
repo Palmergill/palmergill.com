@@ -138,15 +138,31 @@ const G = 300, A = -1080, B = 2320; { // G is the ground line
     out += land(90, 720, (x) => G - 24 * Math.sin(clamp((x - 90) / 630) * Math.PI) ** 0.8, '#a9c37f') + land(300, 720, (x) => G - 13 * Math.sin(clamp((x - 300) / 420) * Math.PI), '#bccf8c');
     const grove = dice(12); for (const [x, y, h] of [[156, 5, 34], [172, 7, 46], [188, 8, 36], [204, 10, 58], [219, 11, 42], [262, 15, 48], [275, 16, 34], [342, 19, 40], [356, 19, 56], [371, 19, 44], [440, 20, 42], [456, 19, 64], [470, 19, 48], [484, 18, 34], [548, 15, 38], [584, 12, 44], [598, 11, 62], [612, 10, 50], [626, 9, 58], [641, 8, 42], [656, 6, 52], [672, 5, 36], [318, 6, 24], [326, 5, 17], [412, 8, 27], [523, 5, 22]]) out += spruce(grove, x, G - y, h, grove() < 0.5 ? '#27514b' : '#33625a', '#6d9a80');
 
-    // Ohio: folded fields, a red barn, its silo
-    const ebb = (x) => clamp((170 - x) / 110) ** 2; // Ohio's fields run out under the mountain
+    // Ohio: Upham Hall and the Beta Bell Tower on Miami's lawn, drawn loosely after photographs
+    // (commons.wikimedia.org/wiki/File:Upham_Hall_Arch_Miami_University_Oxford_Ohio.jpg and File:Miami_Bell_Tower.JPG)
+    const ebb = (x) => clamp((170 - x) / 110) ** 2; // the lawn runs out under the mountain
     out += land(A, 176, (x) => G - ebb(x) * (30 + 15 * Math.sin(x / 118 + 1) + 5 * Math.sin(x / 40)), '#a9c48c');
-    out += land(A, 176, (x) => G - ebb(x) * (13 + 9 * Math.sin(x / 96 + 3.4)), '#e2c877');
-    let rows = ''; for (let i = -40; i < 3; i++) rows += `M${i * 27} ${G}q8 -9 22 -13`; out += stroke(rows, '#c9a94f', 2);
-    for (const [x, h] of [[-960, 52], [-905, 40], [-700, 58], [-640, 44], [-420, 50], [-300, 62], [-240, 44], [-150, 56], [-92, 40], [-34, 60], [14, 42], [126, 46]]) out += oak(r, x, G - 4, h, '#6d9468', '#8fb07b');
-    out += box(82, G - 78, 17, 78, '#dfe5ea') + box(91, G - 78, 8, 78, '#b9c5cf') + path(`M82 ${G - 78}a8.5 9 0 0 1 17 0z`, '#8fa1b0');
-    out += shape([34, G, 34, G - 34, 41, G - 51, 57, G - 61, 73, G - 51, 80, G - 34, 80, G], '#b8493a') + shape([30, G - 33, 38, G - 52, 57, G - 65, 76, G - 52, 84, G - 33, 79, G - 33, 72, G - 49, 57, G - 59, 42, G - 49, 35, G - 33], '#5d4b4d');
-    out += box(48, G - 25, 18, 25, '#8f3329') + stroke(`M48 ${G - 25}h18v25M48 ${G - 25}v25M48 ${G - 25}l18 25M66 ${G - 25}l-18 25`, '#f6e9dc', 1.6) + box(53, G - 46, 8, 8, '#f6e9dc');
+    for (const [x, h] of [[-1010, 58], [-905, 46], [-800, 60], [-690, 50], [-590, 62], [-480, 52], [-385, 64], [-300, 54], [-222, 66], [-150, 56], [-96, 68], [-30, 62], [4, 54], [62, 58], [92, 50]]) out += oak(r, x, G - 8, h, '#6d9468', '#8fb07b');
+    out += land(A, 176, (x) => G - ebb(x) * (9 + 3 * Math.sin(x / 96 + 3.4)), '#bdd394');
+    const BRICK = '#b9583f', DIM = '#8f3f30', STONE = '#f3e8d6', SHADE = '#d3c2a8', SLATE = '#66727f', DUSK = '#4d5863';
+    const panes = (xs, ys, w, h) => path(xs.flatMap((x) => ys.map((y) => `M${n(x - w / 2)} ${n(-y)}h${w}v${-h}h${-w}z`)).join(''), STONE) + path(xs.flatMap((x) => ys.map((y) => `M${n(x - w / 2 + 0.5)} ${n(-y - 0.5)}h${n(w - 1)}v${n(1 - h)}h${n(1 - w)}z`)).join(''), '#5d7486');
+    // each is drawn standing on 0, 0; the hall is the same on both sides of its arch
+    let hall = box(-64, -33, 128, 33, BRICK) + shape([-65, -33, -60, -43, 60, -43, 65, -33], SLATE) + [-52, -27, 27, 52].map((x) => box(x - 1.8, -50, 3.6, 9, BRICK) + box(x + 0.4, -50, 1.4, 9, DIM) + box(x - 2.3, -51, 4.6, 1.4, STONE)).join('');
+    hall += panes([-60.5, -36, -30.5, -25, 25, 30.5, 36, 60.5], [3, 13, 23.5], 3, 6);
+    for (const x of [-47, 47]) hall += box(x - 8, -34, 16, 34, BRICK) + box(x + 8, -34, 1.6, 34, DIM) + shape([x - 9.5, -34, x, -44, x + 9.5, -34], STONE) + shape([x - 6.5, -34.9, x, -42, x + 6.5, -34.9], BRICK) + oval(x, -37.4, 1.4, 1.4, STONE) + panes([x - 4.8, x, x + 4.8], [3, 13, 23.5], 2.8, 6);
+    hall += box(-65, -11.2, 130, 1, STONE) + box(-65, -33.6, 130, 1.4, STONE);
+    hall += box(-21, -40, 42, 40, BRICK) + box(21, -40, 1.8, 40, DIM) + shape([-22.5, -40, -8, -55, 8, -55, 22.5, -40], SLATE) + shape([8, -55, 22.5, -40, 9, -40, 3, -55], DUSK) + box(-22.5, -41.4, 45.5, 2, STONE) + box(-21, -13.6, 43.8, 1.2, STONE);
+    hall += panes([-16, -9.6, -3.2, 3.2, 9.6, 16], [17, 28], 3.2, 7) + panes([-15.5, 15.5], [3], 3.2, 7);
+    hall += path('M-8.5 0V-6.500A8.5 8.5 0 0 1 8.5 -6.500V0z', STONE) + path('M-6.3 0V-6.300A6.3 6.3 0 0 1 6.3 -6.300V0z', '#5a2f2a') + path('M-3.6 0V-5A3.6 3.6 0 0 1 3.6 -5V0z', '#bfd6dd') + path('M-3.6 0V-2.600H3.600V0z', '#a9c48c');
+    // the cupola: a railed deck, a square stage, an arched lantern, a small dome
+    hall += box(-9, -58, 18, 3, STONE) + box(-6, -63, 12, 5, '#fffaf0') + box(2.5, -63, 3.5, 5, SHADE) + box(-6.8, -64, 13.6, 1.3, STONE) + box(-4.6, -76, 9.2, 12, '#fffaf0') + box(2.2, -76, 2.4, 12, SHADE) + path('M-1.9 -65V-71A1.9 1.9 0 0 1 1.9 -71V-65z', '#7d93a2') + box(-5.6, -77.2, 11.2, 1.5, STONE) + path('M-4.6 -77.200C-4.6 -82 -1.5 -83.5 0 -84.500C1.5 -83.5 4.6 -82 4.6 -77.200z', '#8fa1b0') + box(-0.4, -90, 0.8, 6, DUSK);
+    out += `<g transform="translate(28 ${G - 7}) scale(1.06)">${hall}</g>`;
+    const tower = box(-6.5, -78, 13, 78, BRICK) + box(2.2, -78, 4.3, 78, DIM) + box(-8, -3, 16, 3, STONE) + panes([-2.2], [60], 3.4, 11) + box(-7.6, -80, 15.2, 2.4, STONE) + box(-6, -88, 12, 8, '#fffaf0') + box(2.2, -88, 3.8, 8, SHADE) + box(-7, -89.6, 14, 1.8, STONE) + box(-4.8, -102, 9.6, 12.6, '#fffaf0') + box(2, -102, 2.8, 12.6, SHADE) + path('M-2.3 -90V-97A2.3 2.3 0 0 1 2.3 -97V-90z', '#5d7486') + oval(0, -94, 1.3, 1.5, '#c9a92c') + box(-5.8, -103.4, 11.6, 1.6, STONE) + path('M-5 -103.400Q-3 -108 0 -109.500Q3 -108 5 -103.400z', '#8fa1b0') + box(-0.4, -114, 0.8, 5, DUSK);
+    out += `<g transform="translate(-57 ${G - 6})">${tower}</g>`;
+    // the walk up to the arch, then redbuds in flower and two near oaks
+    out += shape([22, G - 7, 34, G - 7, 48, G, 8, G], '#eadfca');
+    for (const [x, y, h] of [[-36, 4, 27], [-12, 3, 23], [70, 4, 26], [92, 3, 30], [-82, 3, 25], [-258, 4, 28], [-420, 4, 26]]) out += oak(r, x, G - y, h, '#c77f9f', '#e3a9bf');
+    for (const [x, h] of [[-126, 58], [-192, 50], [-340, 60], [-520, 56], [-650, 50], [-760, 58], [-960, 60]]) out += oak(r, x, G - 3, h, '#5f8a5d', '#83a870');
 
     // the plains between, and their wind
     out += land(596, 960, (x) => G - 11 * Math.sin(clamp((x - 596) / 364) * Math.PI), '#dcc98a');
