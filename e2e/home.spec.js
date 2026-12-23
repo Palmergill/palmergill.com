@@ -1,4 +1,4 @@
-// The home page: a one-minute film of coding with the dog, shelves whose objects open the projects, and a scroll
+// The home page: Palmer coding beside the dog, shelves whose objects open the projects, and a scroll
 // that zooms through the monitor into one scene per project and back out at the desk.
 const { test, expect } = require('./helpers');
 
@@ -47,15 +47,21 @@ test('clicking an object opens the project', async ({ page }) => {
     await expect(page).toHaveURL(/\/castle-defense\/$/);
 });
 
-test('the film plays, pauses, and skips to petting the dog', async ({ page }) => {
+// A few pixels of the picture, to tell whether it is moving.
+const picture = (page) => page.locator('.view').evaluate((v) => v.toDataURL('image/webp', 0.3));
+
+test('the desk moves, pauses, and the dog gets her pat', async ({ page }) => {
     await page.goto('/');
-    const at = () => page.locator('.film').evaluate((v) => v.currentTime);
-    await expect.poll(at).toBeGreaterThan(0.2);
+    const first = await picture(page);
+    await expect.poll(() => picture(page)).not.toBe(first);
     await page.getByRole('button', { name: 'Pet the dog' }).click();
-    await expect.poll(at).toBeGreaterThan(22);
+    await expect(page.locator('.hero')).toHaveAttribute('data-petting', 'true');
     await page.getByRole('button', { name: 'Pause the animation' }).click();
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
-    expect(await page.locator('.film').evaluate((v) => v.paused && Math.round(v.duration))).toBe(60);
+    await page.waitForTimeout(150);
+    const held = await picture(page);
+    await page.waitForTimeout(400);
+    expect(await picture(page)).toBe(held);
 });
 
 const PLACES = [
@@ -68,7 +74,6 @@ for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 740 
     test(`scrolling goes from the desk through every project, ${viewport.width}px`, async ({ page }) => {
         const wrong = [];
         page.on('pageerror', (e) => wrong.push(e.message));
-        page.on('response', (r) => { if (r.url().includes('/assets/tour/') && r.status() >= 400) wrong.push(r.url()); });
         await page.setViewportSize(viewport);
         await page.goto('/');
         await expect(page.locator('.place.on')).toHaveCount(0);
@@ -81,11 +86,9 @@ for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 740 
             await place.getByRole('link').first().click({ trial: true });
             expect(await page.locator('.view').evaluate((v) => v.style.transform)).toBe(''); // no scene comes to rest half turned over
         }
-        expect(await page.locator('.film').evaluate((v) => v.paused)).toBe(true); // out of sight, at rest
         await page.getByRole('link', { name: 'Start again' }).click();
         await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
         await expect(page.locator('.place.on')).toHaveCount(0);
-        await expect.poll(() => page.locator('.film').evaluate((v) => v.paused)).toBe(false);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
         expect(wrong).toEqual([]);
     });
@@ -103,14 +106,17 @@ test('the dots jump to a scene, and tabbing brings its scene into view', async (
     await page.locator('.place.on').getByRole('link', { name: 'Open the board' }).click({ trial: true }); // in reach; the board itself wants a sign-in
 });
 
-test('with reduced motion the scenes still change, without the zoom or the film', async ({ page }) => {
+test('with reduced motion the scenes still change, without the zoom, and nothing moves', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await scrollToPlace(page, '#casino');
     await expect(page.locator('.place.on')).toContainText('Casino');
     await scrollToPlace(page, '#desk');
     await expect(page.locator('.place.on')).toHaveCount(0);
-    expect(await page.locator('.film').evaluate((v) => v.paused)).toBe(true);
+    await page.waitForTimeout(150);
+    const held = await picture(page);
+    await page.waitForTimeout(400);
+    expect(await picture(page)).toBe(held);
 });
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {

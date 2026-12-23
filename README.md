@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - landing page: a one-minute looping film of coding at a desk and petting the dog (clicking her skips to that part), with objects on the shelves that open the projects. Scrolling zooms through a window on the monitor into one scene per project, each with its own viewpoint and its own way of changing into the next, and ends back at the desk (`shared/home-tour.js`; the scenes are traced by `node scripts/desk-art/tour/render.js` into `assets/tour`). The room and film are ray traced by `scripts/desk-art/room` (`cards.js`, then `film.js`, `smooth.js`, `encode.swift`)
+- `/` - landing page: Palmer coding at a desk with the dog beside him (click her for a pat), and objects on the shelves that open the projects. Scrolling zooms through a window on the monitor into one scene per project, each with its own viewpoint and its own way of changing into the next, and ends back at the desk. All of it is flat shapes drawn on one canvas, with no image files: `shared/home-scenes.js` holds the drawings, `shared/home-tour.js` the scroll
 - `/about/` - professional background, contact, live site stats and a card for every project
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in
