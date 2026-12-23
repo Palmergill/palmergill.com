@@ -97,19 +97,7 @@ save('night.svg', [X0, 0, X1 - X0, 1024], shore(
     [[0, '#131c33'], [0.45, '#1b2a4a'], [0.75, '#2c4367'], [0.92, '#4b6182'], [1, '#6d7488']],
     { far: '#2f4260', mid: '#203250', near: '#15223c', bank: '#1a2a45', rock: '#4a5a73', water: [[0, '#3f5575'], [0.1, '#2b4164'], [0.45, '#1b2b4a'], [1, '#131c33']], glint: '#a9bfe0', trough: '#0f182c', roof: '#33476a', eave: '#0f182c', post: '#4a5f82', deck: '#3a4d6e', hull: '#8494ae', glass: '#ffd676', sail: '#7f90ad', jib: '#66789a' }, true));
 
-// ---- mountains and spruce, drawn the way shared/home-landscape.js draws them
-const crooked = (r, x0, y0, x1, y1, k, amp) => { const out = [x0, y0]; for (let i = 1; i < k; i++) { const t = i / k, w = amp * Math.min(1, 4 * t * (1 - t) + 0.25); out.push(lerp(x0, x1, t) + (r() - 0.5) * w * 2, lerp(y0, y1, t) + (r() - 0.5) * w * 0.7); } out.push(x1, y1); return out; };
-const mountain = ({ seed, x, y, left, right, snow, ink, base }) => { // lit from the left
-    const r = dice(seed), h = base - y;
-    const side = (dir, w) => { const pts = [x, y]; for (let i = 1; i <= 18; i++) { const t = i / 18; pts.push(x + dir * w * (t ** 1.15 + (r() - 0.5) * 0.03), y + h * clamp(t ** 0.88 + (r() - 0.6) * 0.04)); } pts.push(x + dir * w, base); return pts; };
-    const L = side(-1, left), R = side(1, right), body = [...flip(L), ...R.slice(2)], spine = crooked(r, x, y, x + right * 0.18, base, 9, h * 0.05), shade = [[...spine, ...flip(R)]], light = [];
-    const spur = (px, py, len, tilt, fat) => { const ex = px + tilt * len, ey = Math.min(base, py + len); return [...crooked(r, px, py, ex, ey, 4, 2 + len * 0.03), ...flip(crooked(r, px + fat * 0.12, py + len * 0.06, ex + fat, ey, 4, 3 + len * 0.03))]; };
-    for (let i = 1; i < 8; i++) { const px = spine[i * 2], py = spine[i * 2 + 1], t = i / 9; shade.push(spur(px - 1, py - 3, h * (0.24 + r() * 0.25), -(0.45 + r() * 0.4), h * 0.05 + h * 0.13 * t)); if (i % 2) light.push(spur(px + 2, py, h * (0.18 + r() * 0.2), 0.5 + r() * 0.3, -h * (0.03 + 0.08 * t))); }
-    for (let i = 3; i < 15; i += 3) shade.push(spur(L[i * 2], L[i * 2 + 1] + 1, h * (0.14 + r() * 0.2), r() * 0.4 - 0.4, h * (0.04 + r() * 0.07)));
-    const id = `m${ids++}`, edge = []; for (let t = 0, tip = false; t < 1.06; t += tip ? 0.02 + r() * 0.02 : 0.03 + r() * 0.05, tip = !tip) edge.push(x - left + (left + right) * t, y + h * (snow + (t > 0.5 ? 0.1 : 0) + (tip ? 0.04 + 0.2 * r() : -0.06 * r())));
-    const all = (a, b, c) => shape(body, a) + shade.map((s) => shape(s, b)).join('') + light.map((s) => shape(s, c)).join('');
-    return `<clipPath id="${id}"><path d="${line(body)}z"/></clipPath><clipPath id="${id}s"><path d="${line([x - left, y - 9, ...edge, x + right, y - 9])}z"/></clipPath><g clip-path="url(#${id})">${all(ink.rock, ink.shade, ink.spur)}<g clip-path="url(#${id}s)">${all(ink.snow, ink.snowShade, ink.snowSpur)}</g></g>`;
-};
+// ---- spruce, drawn the way shared/home-landscape.js draws them, and oak
 const spruce = (r, x, y, h, f, lit) => {
     const k = Math.round(clamp(h / 6, 5, 11)), w = h * (0.17 + r() * 0.05), half = (s, m, inn) => { const pts = []; for (let i = 0; i < k; i++) { const t = (i + 1) / k, o = w * (0.08 + 0.92 * t ** 0.82) * (0.74 + r() * 0.42) * m; pts.push(x + s * o, y - h + h * 0.93 * t + o * 0.16, x + s * o * inn, y - h + h * 0.93 * t - h * 0.006); } return pts; };
     return box(x - h * 0.012, y - h * 0.2, h * 0.024, h * 0.2 + 1, f) + shape([x, y - h, ...half(1, 1, 0.42), ...flip(half(-1, 1, 0.42))], f) + (lit ? shape([x - w * 0.03, y - h * 0.97, ...half(-1, 0.86, 0.5), x - w * 0.3, y - h * 0.1], lit) : '');
@@ -124,30 +112,49 @@ const G = 300, A = -1080, B = 2320; { // G is the ground line
     let out = '', defs = ''; const r = dice(14), put = ([url, def]) => { defs += def; return url; };
     const bell = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
     const land = (x0, x1, y, f) => { const pts = [x0, G]; for (let x = x0; x <= x1; x += 8) pts.push(x, y(x)); pts.push(x1, G); return shape(pts, f); };
-    // far country: low in Ohio, the Rockies, low again across the plains, then hills
+    // far country: low in Ohio, low again across the plains, then hills
     out += land(A, 420, (x) => G - 44 - 16 * Math.sin(x / 150) - 8 * Math.sin(x / 61), '#c9dbd3');
-    const DAY = { rock: '#a9b4c0', shade: '#7b8fa5', spur: '#93a3b3', snow: '#ffffff', snowShade: '#b6c9dc', snowSpur: '#e6eef5' };
-    for (const m of [[7, 214, 138, 170, 190, 0.44], [23, 574, 122, 190, 210, 0.4], [31, 318, 84, 220, 210, 0.46], [52, 466, 44, 250, 260, 0.46]]) out += mountain({ seed: m[0], x: m[1], y: m[2], left: m[3], right: m[4], snow: m[5], ink: DAY, base: G });
     out += land(600, B, (x) => G - 24 - 30 * clamp((x - 820) / 200) * (0.9 + 0.5 * Math.sin(x / 120)) - 8 * clamp((x - 640) / 60) * Math.sin(x / 90), '#bccfd0');
 
+    // Boulder: the five Flatirons on Green Mountain, seen from Chautauqua. The outlines are traced from a photograph
+    // (commons.wikimedia.org/wiki/File:Flatirons_Winter_Sunrise_edit_2.jpg) in its pixels at 2600 wide; ph() sets them down here
+    const ph = (pts) => pts.map((v, i) => (i % 2 ? G - 20 - (720 - v) * 0.27 : 62 + v * 0.27));
+    const along = (pts) => { const p = ph(pts); return (x) => { let i = 0; while (i < p.length - 4 && x > p[i + 2]) i += 2; return lerp(p[i + 1], p[i + 3], clamp((x - p[i]) / (p[i + 2] - p[i]))); }; };
+    const firs = (q, x0, x1, y, size, f) => { let x = x0, d = `M${n(x0)} ${G}L${n(x0)} ${n(y(x0))}`; while (x < x1) { const w = size * (0.45 + 0.5 * q()), h = size * (0.6 + 1.1 * q()); d += `L${n(x + w / 2)} ${n(y(x + w / 2) - h)}L${n(x + w)} ${n(y(x + w))}`; x += w; } return path(`${d}L${n(x)} ${G}z`, f); };
+    const ridge = along([-110, 760, 60, 590, 130, 505, 200, 465, 290, 432, 350, 392, 420, 402, 520, 352, 600, 312, 720, 304, 830, 262, 900, 250, 1060, 260, 1180, 290, 1290, 246, 1440, 220, 1560, 130, 1690, 118, 1740, 156, 1800, 205, 1900, 262, 2000, 322, 2150, 388, 2270, 420, 2420, 500, 2600, 610, 2780, 800]);
+    const wood = dice(6); out += firs(wood, 36, 812, ridge, 6, '#5b7f72');
+    for (let i = 0; i < 560; i++) { const x = 90 + wood() * 660, top = ridge(x), y = lerp(top + 9, G - 14, wood()); if (y > top + 7) out += shape([x, y - 7 - wood() * 4, x + 2.3, y, x - 2.3, y], wood() < 0.5 ? '#50746a' : '#678d7e'); }
+    const plate = (seed, body, under, ledges = [], turned) => { // a lit face, the dark rock beneath its overhang, and cracks running up the tilt
+        const q = dice(seed), id = `f${ids++}`, p = ph(body), xs = p.filter((_, i) => !(i % 2)), ys = p.filter((_, i) => i % 2), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        let crack = '', light = ''; for (let c = x0 - (y1 - y0); c < x1; c += 3.2 + q() * 3.4) { let t = q() * 0.2; while (t < 1) { const l = 0.1 + q() * 0.28, h = (y1 - y0) * 1.05, seg = `M${n(c + h * t)} ${n(y1 - h * t)}L${n(c + h * (t + l))} ${n(y1 - h * (t + l) - 1)}`; if (q() < 0.62) crack += seg; else light += seg; t += l + 0.06 + q() * 0.2; } }
+        return `<clipPath id="${id}"><path d="${line(p)}z"/></clipPath>` + (under ? shape(ph(under), '#7f4537') : '') + shape(p, '#dc9f80') + `<g clip-path="url(#${id})">${turned ? shape(ph(turned), '#c98668') : ''}${stroke(light, '#efc3a6', 1.7)}${stroke(crack, '#b97358', 0.9)}${ledges.map((l) => shape(ph(l), '#8e4e3d')).join('')}</g>`;
+    };
+    out += plate(1, [126, 522, 145, 486, 186, 462, 180, 490, 150, 522]) + plate(2, [280, 448, 318, 402, 356, 377, 368, 400, 330, 424, 300, 446]) + plate(3, [518, 362, 552, 326, 548, 346, 522, 372]) + plate(4, [560, 392, 606, 322, 612, 336, 584, 378]) + plate(5, [905, 398, 975, 335, 1036, 312, 1058, 312, 1050, 332, 990, 372, 940, 396]);
+    out += plate(6, [172, 542, 262, 455, 268, 500, 244, 606, 205, 600], [262, 455, 272, 512, 256, 580, 236, 608, 246, 520]); // the Fifth
+    out += plate(7, [288, 577, 425, 408, 462, 384, 510, 362, 470, 424, 476, 446, 430, 508, 340, 552], [510, 362, 513, 396, 478, 442, 476, 488, 430, 508, 450, 420]); // the Fourth
+    out += plate(8, [404, 616, 436, 572, 466, 562, 440, 616], [466, 562, 468, 580, 446, 618, 430, 616]);
+    out += plate(9, [445, 632, 505, 556, 700, 336, 768, 284, 822, 247, 833, 260, 800, 312, 700, 440, 620, 540, 560, 600, 510, 628], [833, 258, 829, 326, 846, 430, 838, 520, 770, 530, 700, 490, 640, 556, 600, 556, 780, 320]); // the Third
+    out += stroke([[700, 470, 822, 340], [735, 500, 830, 385], [782, 512, 836, 440]].map((l) => line(ph(l))).join(''), '#b97358', 1.3);
+    out += plate(10, [892, 582, 918, 470, 1040, 366, 1130, 296, 1176, 286, 1150, 346, 1060, 440, 1000, 500, 930, 530], [1176, 286, 1156, 350, 1070, 460, 990, 520, 905, 545, 1010, 455]) + plate(11, [1000, 520, 1066, 440, 1150, 342, 1200, 290, 1284, 207, 1288, 244, 1272, 312, 1200, 440, 1130, 480], 0, [[1150, 342, 1284, 226, 1288, 250, 1168, 362], [1060, 470, 1176, 372, 1180, 386, 1070, 484]]); // the Second
+    out += plate(12, [1392, 556, 1386, 470, 1402, 400, 1412, 322, 1478, 204, 1545, 112, 1582, 70, 1612, 58, 1690, 100, 1694, 132, 1734, 166, 1790, 212, 1786, 262, 1756, 334, 1720, 424, 1684, 438, 1640, 410, 1560, 470, 1500, 524], [1690, 98, 1700, 134, 1740, 162, 1800, 212, 1796, 268, 1764, 340, 1730, 430, 1700, 430, 1740, 250],
+        [[1542, 116, 1584, 70, 1580, 88, 1552, 118], [1640, 142, 1692, 112, 1694, 130, 1646, 152], [1650, 240, 1732, 166, 1728, 186, 1660, 256], [1420, 330, 1470, 300, 1462, 316, 1424, 340], [1440, 400, 1530, 356, 1524, 372, 1450, 414], [1540, 380, 1622, 330, 1626, 346, 1548, 396], [1604, 320, 1640, 286, 1640, 310, 1612, 338], [1500, 214, 1560, 172, 1556, 186, 1506, 224]], [1694, 120, 1660, 214, 1604, 262, 1596, 330, 1540, 392, 1500, 540, 1850, 540, 1850, 160]); // the First
+    // the forest at their feet
+    const feet = along([-110, 780, 100, 620, 200, 604, 300, 585, 370, 570, 450, 634, 560, 604, 640, 566, 760, 528, 850, 524, 900, 578, 1000, 516, 1130, 484, 1230, 470, 1340, 540, 1395, 560, 1500, 520, 1600, 452, 1690, 440, 1790, 380, 1900, 400, 2100, 470, 2300, 520, 2600, 640, 2780, 800]);
+    out += firs(dice(31), 40, 812, (x) => feet(x) + 5, 7, '#47695f');
+    for (let i = 0; i < 300; i++) { const x = 100 + wood() * 640, top = feet(x) + 14, y = lerp(top, G - 6, wood()); if (y >= top) out += shape([x, y - 8 - wood() * 5, x + 2.6, y, x - 2.6, y], wood() < 0.6 ? '#3d5f56' : '#557a6c'); }
+
     // Ohio: folded fields, a red barn, its silo
-    out += land(A, 300, (x) => G - 30 - 15 * Math.sin(x / 118 + 1) - 5 * Math.sin(x / 40), '#a9c48c');
-    out += land(A, 250, (x) => G - 13 - 9 * Math.sin(x / 96 + 3.4), '#e2c877');
-    let rows = ''; for (let i = -40; i < 12; i++) rows += `M${i * 27} ${G}q8 -9 22 -13`; out += stroke(rows, '#c9a94f', 2);
+    const ebb = (x) => clamp((170 - x) / 110); // Ohio's fields run out under the mountain
+    out += land(A, 176, (x) => G - ebb(x) * (30 + 15 * Math.sin(x / 118 + 1) + 5 * Math.sin(x / 40)), '#a9c48c');
+    out += land(A, 176, (x) => G - ebb(x) * (13 + 9 * Math.sin(x / 96 + 3.4)), '#e2c877');
+    let rows = ''; for (let i = -40; i < 3; i++) rows += `M${i * 27} ${G}q8 -9 22 -13`; out += stroke(rows, '#c9a94f', 2);
     for (const [x, h] of [[-960, 52], [-905, 40], [-700, 58], [-640, 44], [-420, 50], [-300, 62], [-240, 44], [-150, 56], [-92, 40], [-34, 60], [14, 42], [126, 46]]) out += oak(r, x, G - 4, h, '#6d9468', '#8fb07b');
     out += box(82, G - 78, 17, 78, '#dfe5ea') + box(91, G - 78, 8, 78, '#b9c5cf') + path(`M82 ${G - 78}a8.5 9 0 0 1 17 0z`, '#8fa1b0');
     out += shape([34, G, 34, G - 34, 41, G - 51, 57, G - 61, 73, G - 51, 80, G - 34, 80, G], '#b8493a') + shape([30, G - 33, 38, G - 52, 57, G - 65, 76, G - 52, 84, G - 33, 79, G - 33, 72, G - 49, 57, G - 59, 42, G - 49, 35, G - 33], '#5d4b4d');
     out += box(48, G - 25, 18, 25, '#8f3329') + stroke(`M48 ${G - 25}h18v25M48 ${G - 25}v25M48 ${G - 25}l18 25M66 ${G - 25}l-18 25`, '#f6e9dc', 1.6) + box(53, G - 46, 8, 8, '#f6e9dc');
 
-    // Boulder: the Flatirons, leaning back against a dark green mountain
-    out += canopy(dice(6), 96, 690, (x) => G + 3 - 112 * bell(x, 330, 110) - 66 * bell(x, 490, 92), 10, G + 4, '#5b7f72');
-    const slab = (x, w, h, seed) => { // a tilted plate: one long lit face up to a broken crest, a thin shaded edge, cracks running with the slope
-        const q = dice(seed), y = G - 6, crest = [x, y, x + w * 0.16, y - h * 0.3, x + w * 0.2, y - h * 0.29, x + w * 0.4, y - h * 0.68, x + w * 0.45, y - h * 0.66, x + w * 0.6, y - h, x + w * 0.66, y - h * 0.93], back = [x + w * 0.7, y - h * 0.74, x + w * 0.76, y - h * 0.7, x + w * 0.84, y - h * 0.4, x + w * 0.92, y - h * 0.34, x + w, y];
-        let crack = ''; for (let i = 0; i < 6; i++) { const t = 0.14 + i * 0.12 + q() * 0.05, l = 0.35 + q() * 0.4; crack += `M${n(x + w * t)} ${y}L${n(x + w * (t + (0.62 - t) * l))} ${n(y - h * 0.92 * l)}`; }
-        return shape([...crest, ...back], '#d08a68') + shape([x + w * 0.6, y - h, x + w * 0.66, y - h * 0.93, ...back, x + w * 0.8, y, x + w * 0.74, y - h * 0.36, x + w * 0.65, y - h * 0.52], '#9a5643') + stroke(crack, '#b26b51', 1.5, ' stroke-linecap="round"');
-    };
-    for (const s of [[402, 92, 70, 4], [346, 104, 94, 3], [280, 112, 112, 2], [222, 100, 94, 1], [176, 82, 62, 5]]) out += slab(...s);
-    out += land(150, 700, (x) => G - 26 * bell(x, 340, 190), '#7fa283');
+    // Boulder's near meadow and spruces
+    out += land(90, 700, (x) => G - 26 * bell(x, 370, 150) * clamp((x - 90) / 90), '#7fa283');
     for (let x = 158; x < 620; x += 5 + r() * 13) { const h = 20 + r() * 26 + 16 * bell(x, 560, 60); out += spruce(r, x, G - 2 + r() * 3 - 10 * bell(x, 330, 160) * r(), h, r() < 0.5 ? '#2f5d57' : '#3f7065', '#6d9a80'); }
 
     // the plains between, and their wind
