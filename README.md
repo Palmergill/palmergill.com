@@ -8,7 +8,7 @@ navigation chrome.
 
 ## Active Site Paths
 
-- `/` - landing page: Palmer coding at a desk with the dog beside him (click her for a pat), and objects on the shelves that open the projects. Scrolling zooms through a window on the monitor into one scene per project, each with its own viewpoint and its own way of changing into the next, and ends back at the desk. All of it is flat shapes drawn on one canvas, with no image files: `shared/home-scenes.js` holds the drawings, `shared/home-tour.js` the scroll
+- `/` - landing page: a mountain lake at sunset with a husky on the bank (click her for a pat), and the name and projects set in the dark foreground. The picture is flat shapes drawn on one canvas by `shared/home-landscape.js`, with no image files: what holds still is painted once per screen size, and each frame adds the reflections, sun glitter, grass and dog
 - `/about/` - professional background, contact, live site stats and a card for every project
 - `/docs/` - website documentation
 - `/login/` - protected workspace sign-in

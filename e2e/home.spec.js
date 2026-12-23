@@ -1,122 +1,61 @@
-// The home page: Palmer coding beside the dog, shelves whose objects open the projects, and a scroll
-// that zooms through the monitor into one scene per project and back out at the desk.
+// The home page: a lake at sunset drawn on one canvas, a dog to pat, and the projects in the foreground.
 const { test, expect } = require('./helpers');
 
-// The box around an element's words, not the full-width block they sit in.
-test.beforeEach(({ page }) => page.addInitScript(() => {
-    window.wordsOf = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
-}));
-
-const LANDMARKS = {
-    Portfolio: '/portfolio/', Casino: '/casino/', Fantasy: '/fantasy/market/',
-    Bitcoin: '/bitcoin-chat/', 'Castle Defense': '/castle-defense/', Gifts: '/gifts/',
+const PROJECTS = {
+    'Castle Defense': '/castle-defense/', 'Fantasy Football': '/fantasy/market/', Casino: '/casino/',
+    Portfolio: '/portfolio/', Bitcoin: '/bitcoin-chat/', Gifts: '/gifts/',
 };
 
-test('every object links to its project, clear of the others and the words', async ({ page }) => {
-    for (const viewport of [{ width: 1366, height: 800 }, { width: 1024, height: 700 }, { width: 820, height: 1100 }, { width: 390, height: 740 }, { width: 320, height: 568 }]) {
+test('the name and every project fit the screen, clear of the dog and each other', async ({ page }) => {
+    for (const viewport of [{ width: 1920, height: 1000 }, { width: 1366, height: 800 }, { width: 1024, height: 700 }, { width: 820, height: 1100 }, { width: 844, height: 390 }, { width: 390, height: 740 }, { width: 320, height: 568 }]) {
         await page.setViewportSize(viewport);
         await page.goto('/');
-        const map = page.getByRole('navigation', { name: 'Projects on the shelves' });
-        for (const [name, href] of Object.entries(LANDMARKS)) {
-            await expect(map.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
-        }
+        await expect(page.getByRole('heading', { name: 'Palmer Gill' })).toBeVisible();
+        const list = page.getByRole('list', { name: 'Projects' });
+        for (const [name, href] of Object.entries(PROJECTS)) await expect(list.getByRole('link', { name })).toHaveAttribute('href', href);
         await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(1300);
-        const clashes = await page.evaluate(() => {
-            const boxes = [...document.querySelectorAll('.thing')].flatMap((el) => [[el.textContent, el], [`${el.textContent} label`, el.querySelector('span')]]);
-            boxes.push(...[...document.querySelectorAll('.name')].map((el) => [el.id || el.className, el]));
-            const out = [];
-            boxes.forEach(([a, x], i) => boxes.slice(i + 1).forEach(([b, y]) => {
-                if (x.contains(y) || y.contains(x)) return;
-                const at = (el) => (el.matches('.name') ? wordsOf(el) : el.getBoundingClientRect()), p = at(x), q = at(y);
-                if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`${a} / ${b}`);
-            }));
-            for (const [name, el] of boxes) {
-                const r = el.matches('.name') ? wordsOf(el) : el.getBoundingClientRect();
-                if (r.left < 0 || r.right > innerWidth) out.push(`${name} off screen`);
-            }
+        const wrong = await page.evaluate(() => {
+            const boxes = [...document.querySelectorAll('.site-nav, h1, .projects a, .pause, #dog')].map((el) => { const range = document.createRange(); range.selectNodeContents(el); return [el.textContent.trim().slice(0, 20) || el.id || el.className, (el.matches('h1') ? range : el).getBoundingClientRect()]; });
+            const out = boxes.filter(([, r]) => r.left < 0 || r.right > innerWidth || !r.width).map(([n]) => `${n} off screen`);
+            boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push(`${a} / ${b}`); }));
+            if (document.documentElement.scrollWidth > innerWidth) out.push('scrolls sideways');
             return out;
         });
-        expect(clashes, `${viewport.width}px`).toEqual([]);
+        expect(wrong, `${viewport.width}px`).toEqual([]);
     }
 });
 
-test('clicking an object opens the project', async ({ page }) => {
+test('a project opens from the foreground', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.thing', { hasText: 'Castle Defense' }).click();
+    await page.getByRole('list', { name: 'Projects' }).getByRole('link', { name: 'Castle Defense' }).click();
     await expect(page).toHaveURL(/\/castle-defense\/$/);
 });
 
-// A few pixels of the picture, to tell whether it is moving.
+// A small copy of the picture, to tell whether it is moving.
 const picture = (page) => page.locator('.view').evaluate((v) => v.toDataURL('image/webp', 0.3));
+const holds = async (page) => { const held = await picture(page); await page.waitForTimeout(400); expect(await picture(page) === held).toBe(true); };
 
-test('the desk moves, pauses, and the dog gets her pat', async ({ page }) => {
+test('the lake moves, pauses, and the dog gets her pat', async ({ page }) => {
     await page.goto('/');
     const first = await picture(page);
-    await expect.poll(() => picture(page)).not.toBe(first);
+    await expect.poll(async () => (await picture(page)) === first).toBe(false);
     await page.getByRole('button', { name: 'Pet the dog' }).click();
     await expect(page.locator('.hero')).toHaveAttribute('data-petting', 'true');
     await page.getByRole('button', { name: 'Pause the animation' }).click();
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
-    await page.waitForTimeout(150);
-    const held = await picture(page);
-    await page.waitForTimeout(400);
-    expect(await picture(page)).toBe(held);
+    await holds(page);
 });
 
-const PLACES = [
-    ['#castle', 'Castle Defense', '/castle-defense/'], ['#stadium', 'Fantasy Football', '/fantasy/market/'], ['#casino', 'Casino', '/casino/'],
-    ['#skyline', 'Portfolio', '/portfolio/'], ['#bitcoin', 'Bitcoin Dashboard', '/bitcoin-chat/'], ['#gifts', 'Gift Board', '/gifts/'], ['#end', 'Back at the desk', '/about/'],
-];
-const scrollToPlace = (page, id) => page.evaluate((s) => scrollTo({ top: document.querySelector(s).getBoundingClientRect().top + scrollY, behavior: 'instant' }), id);
-
-for (const viewport of [{ width: 1366, height: 800 }, { width: 390, height: 740 }]) {
-    test(`scrolling goes from the desk through every project, ${viewport.width}px`, async ({ page }) => {
-        const wrong = [];
-        page.on('pageerror', (e) => wrong.push(e.message));
-        await page.setViewportSize(viewport);
-        await page.goto('/');
-        await expect(page.locator('.place.on')).toHaveCount(0);
-        for (const [id, title, href] of PLACES) {
-            await scrollToPlace(page, id);
-            const place = page.locator('.place.on');
-            await expect(place.getByRole('heading')).toHaveText(title);
-            await expect(place).toHaveCSS('opacity', '1');
-            await expect(place.getByRole('link').first()).toHaveAttribute('href', href);
-            await place.getByRole('link').first().click({ trial: true });
-            expect(await page.locator('.view').evaluate((v) => v.style.transform)).toBe(''); // no scene comes to rest half turned over
-        }
-        await page.getByRole('link', { name: 'Start again' }).click();
-        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-        await expect(page.locator('.place.on')).toHaveCount(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-        expect(wrong).toEqual([]);
-    });
-}
-
-test('the dots jump to a scene, and tabbing brings its scene into view', async ({ page }) => {
-    await page.goto('/');
-    const dots = page.getByRole('navigation', { name: 'Scenes' });
-    await dots.getByRole('link', { name: 'Bitcoin' }).click();
-    await expect(page.locator('.place.on')).toContainText('Bitcoin Dashboard');
-    await expect(dots.getByRole('link', { name: 'Bitcoin' })).toHaveAttribute('aria-current', 'true');
-    await page.getByRole('link', { name: 'Open the dashboard' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('.place.on')).toContainText('Gift Board');
-    await page.locator('.place.on').getByRole('link', { name: 'Open the board' }).click({ trial: true }); // in reach; the board itself wants a sign-in
-});
-
-test('with reduced motion the scenes still change, without the zoom, and nothing moves', async ({ page }) => {
+test('with reduced motion the picture is drawn and holds still, and the dog still looks round', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await scrollToPlace(page, '#casino');
-    await expect(page.locator('.place.on')).toContainText('Casino');
-    await scrollToPlace(page, '#desk');
-    await expect(page.locator('.place.on')).toHaveCount(0);
-    await page.waitForTimeout(150);
-    const held = await picture(page);
-    await page.waitForTimeout(400);
-    expect(await picture(page)).toBe(held);
+    await expect(page.locator('.pause')).toBeHidden();
+    expect(await page.locator('.view').evaluate((v) => [...v.getContext('2d').getImageData(v.width / 2, 10, 1, 1).data])).not.toEqual([0, 0, 0, 0]);
+    await holds(page);
+    const hero = page.locator('.hero');
+    await page.getByRole('button', { name: 'Pet the dog' }).click();
+    await expect(hero).toHaveAttribute('data-petting', 'true');
+    await expect(hero).toHaveAttribute('data-petting', 'false');
 });
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {

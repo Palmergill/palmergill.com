@@ -6,249 +6,113 @@
     <title>Palmer Gill</title>
     <meta name="description" content="Personal site of Palmer Gill — backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
     <link rel="canonical" href="https://palmergill.com/">
-    <meta name="theme-color" content="#faf6f0">
+    <meta name="theme-color" content="#1d5470">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://palmergill.com/">
     <meta property="og:title" content="Palmer Gill">
     <meta property="og:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=8">
+    <meta property="og:image" content="https://palmergill.com/assets/home-preview.jpg?v=9">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Palmer Gill">
     <meta name="twitter:description" content="Backend-leaning full-stack engineer. Projects across markets, Bitcoin, and browser table games.">
-    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=8">
+    <meta name="twitter:image" content="https://palmergill.com/assets/home-preview.jpg?v=9">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=19">
     <style>
+        /* the bar floats on the sky, so it takes the evening's colours */
         :root {
             --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+            --cream: #fdf0d5;
+            --bg: #0a2027;
+            --site-nav-bg: transparent;
+            --site-nav-line: transparent;
+            --site-nav-line-strong: rgba(253, 240, 213, 0.5);
+            --site-nav-text: var(--cream);
+            --site-nav-muted: #c3d3d0;
+            --site-nav-green: #fff;
+            --site-nav-green-dim: #c3d3d0;
+            --site-nav-hover-bg: rgba(8, 36, 48, 0.45);
+            --site-nav-hover-line: transparent;
+            --site-nav-active-bg: rgba(8, 36, 48, 0.45);
+            --site-nav-active-line: transparent;
+            --site-nav-control-bg: rgba(8, 36, 48, 0.45);
+            --site-nav-control-hover-bg: rgba(8, 36, 48, 0.7);
+            --site-nav-mobile-bg: transparent;
+            --site-nav-panel-bg: #0f3038;
+            --site-nav-brand-color: var(--cream);
+            --site-nav-brand-hover-color: #fff;
+            --site-nav-brand-panel-bg: #0f3038;
+            --focus-ring: 0 0 0 3px #ffd98a;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { background: var(--bg); color-scheme: dark; }
+        body { min-width: 320px; font-family: var(--sans); color: var(--cream); background: var(--bg); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+        body.has-site-nav { padding-top: 0; }
+        body .site-nav { position: absolute; backdrop-filter: none; -webkit-backdrop-filter: none; }
 
-        html {
-            background: var(--bg);
-            color-scheme: light;
-            scroll-behavior: smooth;
-            overflow-x: clip;
-        }
-
-        body {
-            min-width: 320px;
-            font-family: var(--sans);
-            color: var(--ink);
-            background: var(--bg);
-            line-height: 1.6;
-            -webkit-font-smoothing: antialiased;
-            overflow-x: clip;
-        }
-
-        a { color: inherit; }
-
-        /* ---- a room in metres: --s is pixels per metre, x runs from the chair, y up from the floor.
-           /shared/home-scenes.js draws it to the same measure ---- */
-        .tour { position: relative; }
-        .mark { position: absolute; }
+        /* ---- the picture fills the screen; /shared/home-landscape.js draws it, and brings the near bank up to the words */
         .hero {
-            position: sticky;
-            top: var(--site-nav-height);
-            height: max(440px, calc(100vh - var(--site-nav-height)));
-            height: max(440px, calc(100svh - var(--site-nav-height)));
-            overflow: hidden;
-            container-type: size;
-            background: #2f5f6b;
-        }
-        .room {
-            --s: max(min(100cqw / 4.72, 100cqh / 2.82), 100cqw / 7, 100cqh / 4.866);
-            --cx: 0;
-            position: absolute;
-            inset: 0;
-        }
-        .thing, .name, #dog {
-            position: absolute;
-            left: calc(50cqw + (var(--x) - var(--cx)) * var(--s));
-            bottom: calc((var(--y) + 0.866) * var(--s));
-            width: calc(var(--w) * var(--s));
-        }
-        /* his name and the things on the shelves are in the picture; these lie over them */
-        .name { --x: -0.52; --y: 1.565; --w: 1.04; font-size: calc(0.186 * var(--s)); font-weight: 700; line-height: 1.24; white-space: nowrap; color: transparent; user-select: none; }
-
-        .thing {
-            aspect-ratio: var(--r);
-            color: #fff;
-            text-decoration: none;
-            outline: none;
-        }
-        .thing span {
-            position: absolute;
-            left: 50%;
-            top: calc(100% + var(--drop, 0.055) * var(--s));
-            translate: -50% 0;
-            padding: 2px 9px;
-            border-radius: 99px;
-            background: rgba(12, 15, 18, 0.6);
-            font-size: clamp(11px, calc(0.05 * var(--s)), 15px);
-            font-weight: 650;
-            line-height: 1.45;
-            white-space: nowrap;
-            transition: background 0.2s;
-        }
-        .thing:hover span, .thing:focus-visible span { background: #0c0f12; }
-        .thing:focus-visible span { box-shadow: 0 0 0 3px #ffd98a; }
-        [data-t="castle"] { --x: -2.12; --drop: 0.028; --y: 1.295; --w: 0.34; --r: 143 / 153; }
-        [data-t="btc"] { --x: -1.55; --y: 1.322; --w: 0.27; --r: 1; }
-        [data-t="stock"] { --x: -1.92; --y: 0.765; --w: 0.41; --r: 214 / 162; }
-        [data-t="casino"] { --x: 1.28; --y: 1.322; --w: 0.30; --r: 160 / 169; }
-        [data-t="stadium"] { --x: 1.77; --y: 1.322; --w: 0.38; --r: 180 / 104; }
-        [data-t="gifts"] { --x: 1.57; --y: 0.765; --w: 0.29; --r: 1; }
-
-        #dog {
-            --x: 0.68; --y: -0.52; --w: 0.6;
-            aspect-ratio: 0.6 / 0.9;
-            border: 0;
-            border-radius: 45%;
-            background: none;
-            outline: none;
-            cursor: pointer;
-            -webkit-tap-highlight-color: transparent;
-        }
-        #dog:focus-visible { box-shadow: 0 0 0 3px #ffd98a; }
-        .heart {
-            position: absolute;
-            left: 40%;
-            top: 0;
-            font-size: calc(0.09 * var(--s));
-            line-height: 1;
-            color: #e2566a;
-            pointer-events: none;
-        }
-
-        .pause {
-            position: absolute;
-            left: 14px;
-            bottom: 14px;
-            width: 34px;
-            height: 34px;
-            border: 0;
-            border-radius: 50%;
-            background: rgba(20, 26, 22, 0.5);
-            color: #fff;
-            cursor: pointer;
-        }
-        .pause:hover { background: rgba(20, 26, 22, 0.85); }
-        .pause:focus-visible { outline: 3px solid #ffd98a; }
-        .pause svg { display: block; margin: auto; width: 14px; fill: currentColor; }
-        .pause .play, .paused .pause .stop { display: none; }
-        .paused .pause .play { display: block; }
-
-        /* ---- the places past the desk, drawn by /shared/home-tour.js ---- */
-        .view { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-        .back { position: absolute; inset: 0; background: radial-gradient(circle, #23262f, #0b0c10 75%); display: none; } /* the table a turning scene is turned over on */
-        .thing, .name { transition: opacity 0.25s; }
-        .away .thing { opacity: 0; pointer-events: none; }
-        .away #dog { pointer-events: none; }
-        .veil { position: absolute; inset: 0; background: #0c0f14; opacity: 0; pointer-events: none; }
-        .place, .dots, .cue { display: none; }
-        .touring .place {
+            position: relative;
             display: flex;
             flex-direction: column;
             justify-content: flex-end;
-            align-items: flex-start;
-            position: absolute;
-            inset: 0;
-            padding: 0 clamp(20px, 5cqw, 84px) clamp(28px, 7cqh, 72px);
-            background: linear-gradient(var(--from, to top right), rgb(var(--shade, 14 11 20) / 0.8), rgb(var(--shade, 14 11 20) / 0.55) 22%, transparent 42%);
-            color: #fff;
-            opacity: 0;
-            pointer-events: none;
+            min-height: 100vh;
+            min-height: 100svh;
+            padding-top: 240px;
+            overflow: hidden;
+            background: linear-gradient(#1d5470, #8fb8b0 38%, #fabd7c 58%, #0f3038 76%);
         }
-        .place h2 { font-size: clamp(32px, 5.2cqw, 68px); font-weight: 750; line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; outline: none; }
-        .place p { max-width: 35ch; margin: 12px 0 20px; font-size: clamp(16px, 1.35cqw, 19px); line-height: 1.5; color: rgba(255, 255, 255, 0.88); text-wrap: pretty; }
-        .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
-        .links a { padding: 11px 0; font-size: 16px; font-weight: 650; line-height: 1.35; text-underline-offset: 4px; text-decoration-color: rgba(255, 255, 255, 0.45); }
-        .links a:hover { text-decoration-color: #fff; }
-        .links a:first-child { padding: 11px 22px; border-radius: 99px; background: #fff; color: #14171d; text-decoration: none; }
-        .links a:first-child:hover { background: #ffe3ab; }
-        [data-place="castle"] { --shade: 20 74 38; }
-        [data-place="stadium"] { --shade: 14 62 38; }
-        [data-place="casino"] { --shade: 96 8 30; }
-        [data-place="skyline"] { --shade: 42 31 92; }
-        [data-place="gifts"] { --shade: 255 243 220; }
-        .touring [data-place="gifts"], [data-place="gifts"] p { color: #33231a; }
-        [data-place="gifts"] .links a:first-child { background: #b3242c; color: #fff; }
-        [data-place="gifts"] .links a:first-child:hover { background: #941b22; }
-        @container (min-aspect-ratio: 1) {
-            .touring [data-place="skyline"] { --from: to bottom right; justify-content: flex-start; padding-top: clamp(28px, 10cqh, 100px); }
-            .touring [data-place="bitcoin"] { --from: to left; justify-content: center; padding-left: 62cqw; }
-        }
-        .place.on .links a { pointer-events: auto; }
-        .place a:focus-visible, .dots a:focus-visible, .cue:focus-visible { outline: 3px solid #ffd98a; outline-offset: 3px; border-radius: 99px; }
-        .touring .dots { display: flex; flex-direction: column; position: absolute; right: 8px; top: 50%; translate: 0 -50%; }
-        .dots a { position: relative; display: grid; place-items: center; width: 28px; height: 28px; }
-        .dots a::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: 0.55; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); transition: scale 0.2s, opacity 0.2s; }
-        .dots a:hover::before, .dots a[aria-current]::before { opacity: 1; scale: 1.5; }
-        .dots span { position: absolute; right: 32px; padding: 3px 11px; border-radius: 99px; background: #0c0f12; color: #fff; font-size: 13px; font-weight: 650; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
-        .dots a:hover span, .dots a:focus-visible span { opacity: 1; }
-        .touring .cue { display: block; position: absolute; left: 50%; bottom: 16px; translate: -50% 0; padding: 9px 18px; border-radius: 99px; background: rgba(12, 15, 18, 0.72); color: #fff; font-size: 14px; font-weight: 650; line-height: 1.3; text-decoration: none; transition: opacity 0.25s; }
-        .cue:hover { background: #0c0f12; }
-        .away .cue { opacity: 0; pointer-events: none; }
+        .view { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .words { position: relative; padding: 26px clamp(20px, 4.5vw, 72px) clamp(24px, 4vh, 44px); }
+        h1 { font-size: clamp(44px, 5.6vw, 88px); font-weight: 700; line-height: 1; letter-spacing: -0.035em; }
+        .projects { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: 0 24px; max-width: 1360px; margin-top: clamp(16px, 2.6vh, 28px); list-style: none; }
+        .projects a { display: block; padding: 6px 0; color: inherit; text-decoration: none; border-radius: 4px; }
+        .projects b { font-size: 16px; font-weight: 650; text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 2px; transition: text-decoration-color 0.2s; }
+        .projects span { display: block; font-size: 14px; color: #b5c9c6; }
+        .projects a:hover b { text-decoration-color: #f4a261; }
+        .projects a:focus-visible, .pause:focus-visible { outline: 3px solid #ffd98a; outline-offset: 4px; }
 
-        /* phones and tall windows: the shelves move up over the desk */
-        @container (max-aspect-ratio: 1) {
-            .room { --s: max(min(100cqw / 1.94, 100cqh / 3.68), 100cqw / 4.44, 100cqh / 4.866); --cx: 0.52; }
-            .thing span { padding: 1px min(9px, 1.7cqw); font-size: clamp(10px, calc(0.058 * var(--s)), 15px); }
-            .name { --x: 0.05; --y: 2.52; --w: 0.94; font-size: calc(0.168 * var(--s)); }
-            [data-t="castle"] { --x: -0.12; --y: 2.108; --w: 0.33; }
-            [data-t="stadium"] { --x: 0.345; --y: 2.135; --w: 0.37; }
-            [data-t="casino"] { --x: 0.86; --y: 2.135; --w: 0.31; }
-            [data-t="stock"] { --x: -0.15; --y: 1.58; --w: 0.40; }
-            [data-t="btc"] { --x: 0.40; --y: 1.58; --w: 0.26; }
-            [data-t="gifts"] { --x: 0.88; --y: 1.58; --w: 0.27; }
-            .touring .place { padding-bottom: 62px; background: linear-gradient(to top, rgb(var(--shade, 14 11 20) / 0.88), rgb(var(--shade, 14 11 20) / 0.6) 26%, transparent 42%); }
-            .touring .dots { right: 0; }
-        }
-        @media (prefers-reduced-motion: reduce) { .thing, .name { transition: none; } }
+        #dog { position: absolute; border: 0; border-radius: 45%; background: none; outline: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #dog:focus-visible { box-shadow: 0 0 0 3px #ffd98a; }
+        .heart { position: absolute; left: 32%; top: 0; font-size: 20px; font-style: normal; line-height: 1; color: #ff8577; pointer-events: none; }
+
+        .pause { position: absolute; right: clamp(20px, 4.5vw, 72px); top: 34px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(253, 240, 213, 0.12); color: var(--cream); cursor: pointer; }
+        .pause:hover { background: rgba(253, 240, 213, 0.24); }
+        .pause svg { display: block; margin: auto; width: 12px; fill: currentColor; }
+        .pause .play, .paused .pause .stop { display: none; }
+        .paused .pause .play { display: block; }
+
+        @media (max-width: 1100px) { .projects { grid-template-columns: repeat(3, auto); row-gap: 10px; } }
+        @media (max-width: 640px) { .projects { grid-template-columns: 1fr 1fr; gap: 6px 18px; } .projects b { font-size: 15px; } .projects span { font-size: 13px; line-height: 1.35; } }
+        @media (prefers-reduced-motion: reduce) { .projects b { transition: none; } }
     </style>
 </head>
 <body>
-    <main class="tour">
-        <i class="mark" id="desk"></i><i class="mark" id="castle"></i><i class="mark" id="stadium"></i><i class="mark" id="casino"></i><i class="mark" id="skyline"></i><i class="mark" id="bitcoin"></i><i class="mark" id="gifts"></i><i class="mark" id="end"></i>
-        <div class="hero">
-        <div class="room">
-            <div class="back"></div>
-            <canvas class="view" role="img" aria-label="Palmer, seen from behind, writing code at his desk with the dog sitting beside him"></canvas>
-            <h1 class="name">Palmer Gill</h1>
-            <nav aria-label="Projects on the shelves">
-                <a class="thing" data-t="castle" href="/castle-defense/"><span>Castle Defense</span></a>
-                <a class="thing" data-t="stadium" href="/fantasy/market/"><span>Fantasy</span></a>
-                <a class="thing" data-t="casino" href="/casino/"><span>Casino</span></a>
-                <a class="thing" data-t="stock" href="/portfolio/"><span>Portfolio</span></a>
-                <a class="thing" data-t="btc" href="/bitcoin-chat/"><span>Bitcoin</span></a>
-                <a class="thing" data-t="gifts" href="/gifts/"><span>Gifts</span></a>
-            </nav>
-            <button id="dog" type="button" aria-label="Pet the dog"></button>
-        </div>
-        <section class="place" data-place="castle"><h2>Castle Defense</h2><p>A daily tower defense puzzle, with one map for everyone.</p><div class="links"><a href="/castle-defense/">Play today's map</a><a href="/castle-defense/siege/">Siege, the full game</a></div></section>
-        <section class="place" data-place="stadium"><h2>Fantasy Football</h2><p>What betting markets think a player is worth, a draft board and a league hub.</p><div class="links"><a href="/fantasy/market/">See player values</a><a href="/fantasy/rankings/">Rankings</a></div></section>
-        <section class="place" data-place="casino"><h2>Casino</h2><p>Hold'em, craps, blackjack and High Card Flush on Vegas rules.</p><div class="links"><a href="/casino/">Pick a table</a><a href="/craps-strategy/">Craps strategy</a></div></section>
-        <section class="place" data-place="skyline"><h2>Portfolio</h2><p>Performance against the S&amp;P 500, dividends and tax lots. Sign in to track yours.</p><div class="links"><a href="/portfolio/">Open Portfolio</a><a href="/portfolio/research/">Stock research</a></div></section>
-        <section class="place" data-place="bitcoin"><h2>Bitcoin Dashboard</h2><p>Price, fees, mempool and blocks, with supply charted against US M2.</p><div class="links"><a href="/bitcoin-chat/">Open the dashboard</a></div></section>
-        <section class="place" data-place="gifts"><h2>Gift Board</h2><p>Gift ideas filed by person, and a wishlist friends can browse.</p><div class="links"><a href="/gifts/">Open the board</a></div></section>
-        <section class="place" data-place="end"><h2>Back at the desk</h2><p>That's every project so far.</p><div class="links"><a href="/about/">About me</a><a href="https://github.com/Palmergill">GitHub</a><a href="https://www.linkedin.com/in/palmer-gill-0081a7129/">LinkedIn</a><a class="again" href="#desk">Start again</a></div></section>
-        <nav class="dots" aria-label="Scenes"><a href="#desk"><span>Desk</span></a><a href="#castle"><span>Castle Defense</span></a><a href="#stadium"><span>Fantasy Football</span></a><a href="#casino"><span>Casino</span></a><a href="#skyline"><span>Portfolio</span></a><a href="#bitcoin"><span>Bitcoin</span></a><a href="#gifts"><span>Gifts</span></a></nav>
-        <a class="cue" href="#castle">Scroll to look around</a>
-        <div class="veil"></div>
-        <button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="stop" d="M2 1h3.5v12H2zM8.500 1H12v12H8.500z"/><path class="play" d="M3 1l9.500 6L3 13z"/></svg></button>
+    <main class="hero">
+        <canvas class="view" role="img" aria-label="A mountain lake at sunset, with a black and tan husky sitting on the bank, watching the water"></canvas>
+        <button id="dog" type="button" aria-label="Pet the dog"></button>
+        <div class="words">
+            <h1>Palmer Gill</h1>
+            <ul class="projects" aria-label="Projects">
+                <li><a href="/castle-defense/"><b>Castle Defense</b><span>A daily tower puzzle</span></a></li>
+                <li><a href="/fantasy/market/"><b>Fantasy Football</b><span>Player values from betting odds</span></a></li>
+                <li><a href="/casino/"><b>Casino</b><span>Four games on Vegas rules</span></a></li>
+                <li><a href="/portfolio/"><b>Portfolio</b><span>Your stocks against the S&amp;P 500</span></a></li>
+                <li><a href="/bitcoin-chat/"><b>Bitcoin</b><span>Price, fees and blocks</span></a></li>
+                <li><a href="/gifts/"><b>Gifts</b><span>Ideas filed by person</span></a></li>
+            </ul>
+            <button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="stop" d="M2 1h3.5v12H2zM8.500 1H12v12H8.500z"/><path class="play" d="M3 1l9.500 6L3 13z"/></svg></button>
         </div>
     </main>
 
     <script src="/shared/site-nav.js?v=24"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="/shared/home-scenes.js?v=1"></script>
-    <script src="/shared/home-tour.js?v=3"></script>
+    <script src="/shared/home-landscape.js?v=1"></script>
 </body>
 </html>
