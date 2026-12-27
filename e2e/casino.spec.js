@@ -64,3 +64,65 @@ test('craps strategy: a strategy with no line bet still plays off the point', ()
         expect(stats.totalWagered).toBeGreaterThan(0);
     }
 });
+
+// Safari's viewports on iPhone Duo, from WebKit's Safari 27.1 notes: the small
+// viewport height, with the browser controls showing.
+const DUO = {
+    'outer portrait': [382, 580],
+    'outer landscape': [594, 368],
+    'inner portrait': [669, 867],
+    'inner landscape': [951, 585],
+    'split view': [385, 571],
+};
+
+const DUO_GAMES = {
+    blackjack: {
+        play: async (page) => {
+            await page.locator('#dealButton').click();
+            await expect(page.locator('#playerHands .card').first()).toBeVisible();
+        },
+        // A dealt hand can go straight to insurance or a finished round, so
+        // check the panel rather than any one set of buttons.
+        onScreen: ['#dealerCards', '#statusText', '#balance', '#playerHands', '.control-panel'],
+    },
+    'high-card-flush': {
+        play: async (page) => {
+            await page.locator('#dealButton').click();
+            await expect(page.locator('#decisionPanel')).toBeVisible();
+        },
+        onScreen: ['#dealerCards', '#statusText', '#playerCards', '#foldButton', '[data-raise="3"]'],
+    },
+    craps: {
+        play: async (page) => {
+            await page.locator('#passLineBtn').click();
+            await expect(page.locator('#balance')).toHaveText('$995');
+        },
+        onScreen: ['#balance', '#boardPlace4Btn', '#fieldBoardBtn', '#passLineBtn', '#centerBoardBtn', '[data-chip="500"]', '#rollButton'],
+    },
+    poker: {
+        play: async (page) => {
+            await page.locator('#start-btn').click();
+            await expect(page.locator('#your-cards .card')).toHaveCount(2, { timeout: 15_000 });
+        },
+        onScreen: ['#pot-amount', '#community-cards', '#your-cards', '#your-chips', '#btn-fold', '#btn-call', '#btn-raise'],
+    },
+};
+
+for (const [game, { play, onScreen }] of Object.entries(DUO_GAMES)) {
+    test(`${game} keeps the table and controls on one iPhone Duo screen`, async ({ page }) => {
+        for (const [pose, [width, height]] of Object.entries(DUO)) {
+            await test.step(pose, async () => {
+                await page.setViewportSize({ width, height });
+                await page.goto(`/${game}/`);
+                await page.evaluate(() => localStorage.clear());
+                await page.reload();
+                await play(page);
+                expect(await page.evaluate(() => document.documentElement.scrollWidth), `${pose} width`).toBeLessThanOrEqual(width);
+                expect(await page.evaluate(() => window.scrollY), `${pose} scroll`).toBe(0);
+                for (const selector of onScreen) {
+                    await expect(page.locator(selector).first(), `${pose}: ${selector}`).toBeInViewport({ ratio: 0.99 });
+                }
+            });
+        }
+    });
+}

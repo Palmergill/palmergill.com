@@ -1655,6 +1655,145 @@ select {
     }
 }
 
+/* Start screens on short displays (iPhone Duo outer display and split view,
+   inner display on its side): keep the whole card on one screen. */
+@media (max-height: 640px) {
+    #start-screen,
+    #join-screen,
+    #lobby-screen {
+        padding-block: 14px;
+    }
+
+    .start-card { gap: 12px; }
+    .start-card .logo { display: none; }
+    .start-card .rules-tab-list { margin-bottom: 0; }
+    .start-form { padding: 16px; }
+}
+
+/* Wide but not tall (iPhone Duo inner display on its side, 951x585): drop the
+   board a little so the top seat's bet clears the pot. */
+@media (orientation: landscape) and (min-height: 561px) and (max-height: 700px) {
+    .table-center { top: 55%; }
+}
+
+/* Short portrait (iPhone Duo outer display 382x580, split view 385x571): the
+   raise controls and the showdown panel squeeze the table, so the top seat's
+   bet moves beside it and the lower pair drops clear of the board. */
+@media (max-width: 620px) and (max-height: 640px) {
+    .seat-1 .seat-bet {
+        top: 50%;
+        left: calc(100% + 4px);
+        transform: translateY(-50%);
+    }
+
+    .seat-4,
+    .seat-5 { top: 80%; }
+
+    .showdown-active .seat-1 { top: 15%; }
+    .showdown-active .seat-4,
+    .showdown-active .seat-5 { top: 84%; }
+
+    .showdown-active .community-cards .card,
+    .showdown-active .community-cards .card-slot { --card-w: 36px; }
+}
+
+/* Phones on their side (iPhone Duo outer display, 594x368). */
+@media (orientation: landscape) and (max-height: 450px) {
+    #start-screen { padding-block: 8px; }
+
+    #start-screen .start-card {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 10px 20px;
+        width: min(100%, 640px);
+    }
+
+    #start-screen .start-form {
+        grid-column: 2;
+        grid-row: 1 / span 4;
+    }
+
+    #start-screen .rules-tab-list { width: 100%; }
+
+    #game-screen {
+        gap: 8px;
+        padding: 6px 8px 8px;
+    }
+
+    .table-stage {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 0 12px 14px;
+    }
+
+    .table-hud {
+        position: static;
+        justify-content: center;
+        padding-right: 34px;
+    }
+
+    .hud-item { padding: 3px 7px; font-size: 0.64rem; }
+
+    .table {
+        flex: 1 1 auto;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+    }
+
+    /* The board sits below centre, between the upper seats and the lower
+       pair, and the top seat's bet moves off the pot. */
+    .table-center {
+        top: 55%;
+        gap: 6px;
+    }
+
+    .showdown-active .table-center { top: 51%; }
+    .showdown-active .seat-1 { top: 13%; }
+
+    .pot { padding: 3px 12px; }
+
+    .community-cards .card,
+    .community-cards .card-slot { --card-w: 34px; }
+
+    .seat-1 { top: 9%; }
+    .seat-2,
+    .seat-3 { top: 26%; }
+    .seat-4,
+    .seat-5 { top: 82%; }
+
+    .seat-1 .seat-bet {
+        top: 50%;
+        left: calc(100% + 4px);
+        transform: translateY(-50%);
+    }
+
+    .your-section {
+        gap: 8px;
+        padding: 8px 10px;
+    }
+
+    .dock-hand {
+        flex-direction: row;
+        gap: 10px;
+    }
+
+    .dock-id {
+        justify-items: start;
+        text-align: left;
+    }
+
+    .your-cards .card { --card-w: 44px; }
+
+    .actions { grid-template-columns: 1fr 1fr; }
+    .actions .btn-raise { grid-column: 1 / -1; }
+    .btn-action { padding: 12px 6px; }
+
+    .showdown-panel { gap: 8px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

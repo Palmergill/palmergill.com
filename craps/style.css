@@ -1457,6 +1457,406 @@ button:disabled {
     }
 }
 
+/* ── One-screen table ─────────────────────────────────────────────────
+   On phones and foldables the felt's bands share whatever height is left
+   between the HUD and the controls, so the whole table shows without
+   scrolling. The fixed band heights above only apply to larger screens. */
+@media (max-width: 760px) and (max-height: 920px),
+    (orientation: landscape) and (max-width: 1180px) and (max-height: 700px) {
+    :root {
+        --app-col: 100vw;
+        --craps-side: clamp(204px, 31vw, 300px);
+    }
+
+    body {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .craps-page,
+    .craps-app {
+        border-radius: 0;
+    }
+
+    .craps-app {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        align-content: stretch;
+        height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
+        min-height: 500px;
+    }
+
+    .hud {
+        padding: 6px 10px;
+    }
+
+    .bankroll-block {
+        grid-template-columns: auto auto;
+        align-items: center;
+        column-gap: 10px;
+    }
+
+    .bankroll-block strong {
+        grid-column: 1;
+        font-size: 1.4rem;
+    }
+
+    .bankroll-reset-button {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        width: auto;
+        min-height: 36px;
+        margin: 0;
+        padding: 0 10px;
+        font-size: 0.56rem;
+        letter-spacing: 0.04em;
+    }
+
+    .hud .rules-tab-list {
+        width: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .icon-btn {
+        min-width: 54px;
+        height: 38px;
+    }
+
+    .felt {
+        align-self: stretch;
+        align-content: stretch;
+        height: auto;
+        grid-template-rows:
+            minmax(54px, 1.4fr)
+            minmax(38px, 0.9fr)
+            minmax(58px, 1.3fr)
+            minmax(84px, 2fr)
+            minmax(38px, 0.7fr);
+        padding: 6px;
+        border-width: 5px;
+    }
+
+    .box-zone,
+    .felt-band,
+    .dont-come-band,
+    .field-band,
+    .dont-pass-band,
+    .pass-line-band,
+    .drawer-trigger {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .box-zone {
+        padding-top: 6px;
+    }
+
+    .number-zone .board-chip-row {
+        bottom: 2px;
+    }
+
+    .line-zone {
+        align-self: stretch;
+        grid-template-rows: minmax(34px, 1fr) minmax(44px, 1.35fr);
+        gap: 5px;
+        height: auto;
+        min-height: 0;
+    }
+
+    /* Chips ride the right end of a band, clear of its label, and already
+       show the amount. */
+    .come-band .board-chip-stack,
+    .dont-come-band .board-chip-stack,
+    .pass-line-band .board-chip-stack {
+        top: 50%;
+        right: 10px;
+        bottom: auto;
+        left: auto;
+        transform: translateY(-50%);
+    }
+
+    .line-zone .amt,
+    .come-band .amt,
+    .dont-come-band .amt {
+        display: none;
+    }
+
+    .phase-strip strong {
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+
+    /* The sheet stops above the chip tray, which stays usable. */
+    .props-sheet {
+        bottom: calc(152px + env(safe-area-inset-bottom));
+    }
+
+    .prop-grid button {
+        aspect-ratio: auto;
+        min-height: 62px;
+    }
+
+    .felt .bet-btn {
+        padding-block: 0;
+    }
+
+    /* Anchor the dice to the FIELD band itself, wherever it lands. */
+    .dice-stage {
+        grid-column: 1 / -1;
+        grid-row: 3 / 4;
+        place-items: center;
+        padding-bottom: 0;
+    }
+
+    .control-deck {
+        gap: 7px;
+        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    }
+
+    .tray-chip {
+        min-height: 42px;
+    }
+
+    .action-bar button {
+        min-height: 44px;
+    }
+
+    /* One scrolling row, always present, so placing a bet never moves the
+       felt under the player's thumb. */
+    .active-bets-strip,
+    .active-bets-strip:empty {
+        display: flex;
+        flex-wrap: nowrap;
+        min-height: 30px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .bet-chip {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+}
+
+/* Where the bands are at their shortest (iPhone Duo outer display either way
+   up, split view), the lettering, puck and dice come down to match. */
+@media (max-width: 760px) and (max-height: 700px),
+    (orientation: landscape) and (max-width: 1180px) and (max-height: 450px) {
+    .drawer-trigger small {
+        display: none;
+    }
+
+    .pass-line-band.bet-btn .label {
+        font-size: 1.6rem;
+    }
+
+    .phase-strip {
+        gap: 4px;
+        padding: 0 6px;
+    }
+
+    .phase-strip strong {
+        font-size: 0.7rem;
+    }
+
+    .box-zone.point-on::after {
+        top: 1px;
+        right: 1px;
+        width: 16px;
+        height: 16px;
+        font-size: 0.38rem;
+    }
+
+    .dice-stage .die {
+        width: 44px;
+        height: 44px;
+        padding: 5px;
+        border-radius: 10px;
+    }
+}
+
+@media (max-width: 359px) and (max-height: 920px) {
+    .hud {
+        gap: 5px;
+        padding: 6px;
+    }
+
+    .phase-strip {
+        padding: 0 5px;
+    }
+
+    .bankroll-block {
+        column-gap: 5px;
+    }
+
+    .bankroll-block strong {
+        font-size: 1.15rem;
+    }
+
+    .bankroll-reset-button {
+        width: 62px;
+        padding: 0 4px;
+        font-size: 0.5rem;
+        line-height: 1.1;
+    }
+
+    .icon-btn {
+        min-width: 44px;
+        padding: 0 5px;
+    }
+}
+
+/* Landscape (iPhone Duo inner display 951x585, outer display 594x368, phones
+   on their side): the felt on the left, HUD and controls on the right. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 700px) {
+    .craps-app {
+        grid-template-columns: minmax(0, 1fr) var(--craps-side);
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 300px;
+    }
+
+    .felt {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+    }
+
+    .hud {
+        grid-column: 2;
+        grid-row: 1;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .phase-strip,
+    .hud-actions {
+        grid-row: 1;
+    }
+
+    .phase-strip {
+        justify-content: center;
+    }
+
+    .hud-actions {
+        grid-column: 2;
+    }
+
+    .bankroll-block {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        grid-template-columns: minmax(0, 1fr) auto;
+        justify-items: start;
+    }
+
+    .control-deck {
+        grid-column: 2;
+        grid-row: 2;
+        align-content: end;
+    }
+
+    .chip-tray {
+        gap: 5px;
+    }
+
+    .action-bar {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .action-bar .roll-btn {
+        grid-column: 1 / -1;
+        min-height: 50px;
+    }
+
+    /* Keep the chip tray in reach while the prop bets are open. */
+    .props-sheet {
+        right: calc(var(--craps-side) + 10px);
+        bottom: 10px;
+        left: 10px;
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
+    }
+
+    .prop-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 450px) {
+    .hud {
+        gap: 5px;
+        padding: 5px 8px;
+    }
+
+    .phase-strip {
+        min-height: 34px;
+    }
+
+    .icon-btn {
+        height: 34px;
+    }
+
+    .bankroll-block .balance-label {
+        display: none;
+    }
+
+    .bankroll-block strong {
+        font-size: 1.2rem;
+    }
+
+    .bankroll-reset-button {
+        min-height: 30px;
+    }
+
+    .felt {
+        gap: 4px;
+        padding: 4px;
+    }
+
+    .control-deck {
+        gap: 6px;
+        padding: 6px 8px;
+    }
+
+    .tray-chip {
+        min-height: 36px;
+        font-size: 0.6rem;
+        box-shadow:
+            inset 0 0 0 2px rgba(255,255,255,0.82),
+            inset 0 0 0 5px rgba(0,0,0,0.2),
+            0 6px 12px rgba(0,0,0,0.3);
+    }
+
+    .action-bar button {
+        min-height: 40px;
+    }
+
+    .point-popup-content,
+    .bet-modal-content {
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        padding-block: 14px;
+    }
+
+    .point-popup .point-number {
+        margin: 0;
+        font-size: 2.6rem;
+        line-height: 1.1;
+    }
+
+    .point-popup .odds-buttons {
+        grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    }
+
+    .prop-grid {
+        gap: 5px;
+    }
+
+    .prop-grid button {
+        min-height: 50px;
+        padding: 3px;
+        font-size: 0.64rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

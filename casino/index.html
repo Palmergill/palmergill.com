@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/shared/casino-theme.css?v=3">
+    <link rel="stylesheet" href="/shared/casino-theme.css?v=4">
     <style>
         /* Brand tokens (gold, cream, fonts) live in /shared/casino-theme.css.
            The lobby runs a darker, quieter surface than the felt tables so it
@@ -384,6 +384,64 @@
             .tile { min-height: 0; gap: 30px; }
             .tile--utility { grid-column: auto; }
             .tile-mark { width: 132px; height: 132px; top: 18px; }
+        }
+
+        /* Short screens (every iPhone Duo pose but the inner display
+           upright): shrink the masthead and ledger so the games themselves
+           are on the first screen. */
+        @media (max-height: 640px) and (max-width: 1000px) {
+            .masthead {
+                display: flex;
+                align-items: center;
+                gap: 18px;
+                padding: 18px 0 12px;
+            }
+            h1 { font-size: 2.1rem; }
+            .masthead-rule { flex: 1; margin-top: 6px; }
+
+            .ledger {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 8px 14px;
+                padding: 8px 0 12px;
+            }
+            .ledger-account {
+                grid-column: 1 / -1;
+                justify-content: space-between;
+                padding-top: 0;
+                border-top: 0;
+            }
+            .ledger-account input {
+                flex: 1;
+                width: auto;
+                text-align: left;
+            }
+            .figure-label { font-size: 0.56rem; letter-spacing: 0.12em; }
+            .figure-value { margin-top: 2px; font-size: 1.2rem; }
+
+            .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .tile {
+                gap: 14px;
+                min-height: 118px;
+                padding: 16px;
+            }
+            .tile--utility { grid-column: 1 / -1; }
+            .tile-title { font-size: 1.3rem; }
+            .tile-meta {
+                margin-top: 6px;
+                font-size: 0.58rem;
+                letter-spacing: 0.1em;
+            }
+            .tile-mark { width: 104px; height: 104px; top: 0; right: -26px; }
+        }
+
+        /* Wide and short: all five games in two rows. */
+        @media (max-height: 640px) and (min-width: 560px) and (max-width: 1000px) {
+            .ledger { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(150px, 1.4fr); }
+            .ledger-account { grid-column: auto; }
+            .ledger-account input { min-width: 0; }
+            .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+            .tile { grid-column: span 2; }
+            .tile:nth-of-type(n + 4) { grid-column: span 3; }
         }
 
         @media (prefers-reduced-motion: reduce) {

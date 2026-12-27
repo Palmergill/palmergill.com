@@ -179,8 +179,43 @@
         display: none;
     }
 
+    .casino-header__stat[data-role="pnl"] {
+        margin-left: auto;
+    }
+
     .casino-header__stat-label {
         display: block;
         font-size: 0.5rem;
+    }
+}
+
+/* Short landscape: the iPhone Duo's outer display on its side (594x368 in
+   Safari) and other phones held sideways. The site nav and this strip together
+   take over a quarter of that height, so the game pages keep only the strip,
+   whose lobby link still leads out. Pages read the nav height from the custom
+   properties, so zeroing them hands the space to the table. */
+@media (orientation: landscape) and (max-height: 450px) {
+    body:has(#casino-header-mount) {
+        --site-nav-height: 0px;
+        --site-nav-mobile-height: 0px;
+    }
+
+    body:has(#casino-header-mount) .site-nav {
+        display: none;
+    }
+
+    .casino-header {
+        flex-wrap: nowrap;
+        padding: 5px 12px;
+    }
+
+    .casino-header__name {
+        padding: 2px 10px;
+    }
+
+    .casino-header__stat {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 6px;
     }
 }

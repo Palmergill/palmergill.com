@@ -911,6 +911,443 @@ button:disabled {
     }
 }
 
+/* ── One-screen table ─────────────────────────────────────────────────
+   On phones and foldables the cards, the status line and the controls share
+   one screen: the casino strip already names the game, so the title is kept
+   for screen readers only, and headings give their height to the cards. */
+@media (max-width: 760px),
+    (orientation: landscape) and (max-width: 1180px) and (max-height: 700px) {
+    .hcf-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
+        padding: 8px 10px 14px;
+    }
+
+    .game-header {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .game-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .rules-tab-list {
+        flex: 1 1 auto;
+        width: auto;
+        padding: 3px;
+    }
+
+    .rules-tab {
+        flex: 1;
+        min-height: 32px;
+        padding: 0 8px;
+    }
+
+    .strategy-toggle {
+        min-height: 40px;
+        padding: 0 12px;
+        font-size: 0.72rem;
+    }
+
+    .session-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-bottom: 0;
+    }
+
+    .stat,
+    .stat:first-child,
+    .stat:nth-child(3) {
+        padding: 0 8px;
+        border-right: 1px solid var(--hcf-line);
+        border-bottom: 0;
+    }
+
+    .stat:last-child {
+        border-right: 0;
+    }
+
+    .stat span {
+        overflow: hidden;
+        font-size: 0.54rem;
+        letter-spacing: 0.06em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .stat strong {
+        margin-top: 0;
+        font-size: 1rem;
+    }
+
+    .table-wrap {
+        display: grid;
+        flex: 1 1 auto;
+        padding: 0;
+    }
+
+    .table-felt {
+        display: grid;
+        align-content: space-between;
+        gap: 8px;
+        min-height: 0;
+        padding: 10px 12px 12px;
+        border-radius: 14px;
+    }
+
+    .table-felt::after {
+        inset: 5px;
+        border-radius: 10px;
+    }
+
+    .hand-kicker,
+    .qualifier {
+        display: none;
+    }
+
+    .hand-heading {
+        align-items: center;
+        margin-bottom: 11px;
+    }
+
+    .hand-heading h2 {
+        margin: 0;
+        font-size: 1rem;
+    }
+
+    .hand-rank {
+        max-width: 65%;
+        padding: 3px 9px;
+        font-size: 0.66rem;
+    }
+
+    .card-row {
+        min-height: 0;
+    }
+
+    .hint-panel {
+        margin-top: 8px;
+        padding: 6px 10px;
+        font-size: 0.72rem;
+    }
+
+    .table-center {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        width: 100%;
+        margin: 0;
+    }
+
+    .status-bar {
+        grid-column: 1;
+        grid-row: 1;
+        min-height: 38px;
+        padding: 5px 14px;
+        line-height: 1.25;
+    }
+
+    .wager-pucks {
+        grid-column: 2;
+        grid-row: 1;
+        gap: 5px;
+    }
+
+    .wager-pucks > span {
+        min-width: 46px;
+        min-height: 38px;
+        border-width: 1px;
+        border-radius: 10px;
+    }
+
+    /* The deck's panels sit in the shell's own layout, so whichever one is
+       showing can hold the bottom edge while the paytables scroll below. */
+    .control-deck {
+        display: contents;
+    }
+
+    .wager-panel,
+    .decision-panel,
+    .settlement-panel {
+        position: sticky;
+        z-index: 5;
+        bottom: 0;
+    }
+
+    .wager-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .wager-panel .control-kicker,
+    .wager-panel h2,
+    .decision-panel > div:first-child,
+    .settlement-panel .control-kicker {
+        display: none;
+    }
+
+    .wager-panel__intro {
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .wager-panel__intro p:not(:empty) {
+        padding: 7px 10px;
+    }
+
+    .wager-card,
+    .wager-card:first-of-type {
+        gap: 5px;
+        padding: 7px 8px 8px;
+        border-top: 0;
+    }
+
+    .wager-card span {
+        font-size: 0.7rem;
+    }
+
+    .wager-card small {
+        display: none;
+    }
+
+    .wager-card > strong {
+        font-size: 1rem;
+        line-height: 1.1;
+    }
+
+    .stepper button {
+        min-height: 36px;
+    }
+
+    .primary-action {
+        min-height: 46px;
+    }
+
+    .decision-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .decision-actions {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border: 0;
+    }
+
+    .decision-actions button,
+    .decision-actions button:nth-child(n) {
+        min-height: 56px;
+        padding: 0 4px;
+        border-right: 1px solid var(--hcf-line);
+        border-bottom: 0;
+        font-size: 0.84rem;
+    }
+
+    .decision-actions button:last-child {
+        border-right: 0;
+    }
+
+    .decision-actions small {
+        margin-top: 1px;
+    }
+
+    .settlement-panel {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .settlement-panel > div:first-child {
+        padding: 8px 12px;
+    }
+
+    .settlement-panel h2 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    .settlement-panel > .primary-action {
+        min-height: 46px;
+        padding: 0 16px;
+    }
+
+    .settlement-breakdown {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .settlement-item,
+    .settlement-item:last-child {
+        grid-column: auto;
+        padding: 6px 7px;
+        border-bottom: 0;
+    }
+
+    .settlement-item span {
+        font-size: 0.5rem;
+        letter-spacing: 0.02em;
+    }
+
+    .settlement-item strong {
+        margin-top: 2px;
+        font-size: 0.74rem;
+    }
+}
+
+/* Landscape (iPhone Duo inner display 951x585, outer display 594x368, phones
+   on their side): cards on the left, controls in a column on the right. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 700px) {
+    .hcf-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(204px, 31vw, 300px);
+        grid-template-rows: auto auto minmax(calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px) - 172px), 1fr) auto;
+        gap: 8px 10px;
+        padding: 8px 10px;
+    }
+
+    .hcf-shell:not(.rules-visible) .game-header {
+        grid-column: 2;
+        flex-wrap: wrap;
+    }
+
+    .game-header,
+    .rules-panel,
+    .table-tools {
+        grid-column: 1 / -1;
+    }
+
+    .strategy-toggle {
+        flex: 1 1 auto;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    .session-stats {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .table-wrap {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+    }
+
+    .wager-panel,
+    .decision-panel,
+    .settlement-panel {
+        position: static;
+        grid-column: 2;
+        grid-row: 3;
+        align-self: end;
+    }
+
+    .wager-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wager-card,
+    .wager-card:first-of-type {
+        grid-template-columns: minmax(0, 1fr) auto 84px;
+        align-items: center;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--hcf-line);
+        border-left: 0;
+    }
+
+    .stepper {
+        grid-column: 3;
+    }
+
+    .decision-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .decision-actions button:nth-child(2) {
+        border-right: 0;
+    }
+
+    .decision-actions button:nth-child(-n + 2) {
+        border-bottom: 1px solid var(--hcf-line);
+    }
+
+    .settlement-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settlement-breakdown {
+        grid-row: auto;
+        grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 450px) {
+    .hcf-shell {
+        gap: 5px 8px;
+        padding: 5px 6px;
+    }
+
+    .hcf-shell:not(.rules-visible) .game-header {
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+
+    .rules-tab-list {
+        gap: 2px;
+        padding: 2px;
+    }
+
+    .rules-tab {
+        padding: 0 6px;
+        font-size: 0.7rem;
+    }
+
+    .strategy-toggle {
+        min-height: 36px;
+        padding: 0 7px;
+        gap: 5px;
+        font-size: 0.62rem;
+        line-height: 1.1;
+        white-space: normal;
+    }
+
+    .stat,
+    .stat:first-child,
+    .stat:nth-child(3) {
+        padding: 0 5px;
+    }
+
+    .stat span {
+        font-size: 0.46rem;
+        letter-spacing: 0;
+    }
+
+    .stat strong {
+        font-size: 0.8rem;
+    }
+
+    .table-felt {
+        gap: 5px;
+        padding: 8px 10px;
+    }
+
+    .status-bar {
+        min-height: 34px;
+        padding: 4px 10px;
+        font-size: 0.7rem;
+    }
+
+    .wager-card,
+    .wager-card:first-of-type {
+        grid-template-columns: minmax(0, 1fr) auto 74px;
+        gap: 6px;
+        padding: 5px 7px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
