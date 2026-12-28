@@ -85,6 +85,8 @@
 
     function getBetUnit(betType) {
         if (betType === "place6" || betType === "place8") return 6;
+        // Center bets pay whole multiples, so they take $1 chips as on a real table.
+        if (betType in HARDWAY_BETS || (betType in ONE_ROLL_BETS && betType !== "field")) return 1;
         return 5;
     }
 
@@ -235,6 +237,7 @@
         getMaxOddsAmount,
         getOddsPayout,
         legalOddsAmount,
+        oddsIncrement,
         resolveHardwayBets,
         resolveOneRollBets,
         resolvePlaceBetsOnSeven,

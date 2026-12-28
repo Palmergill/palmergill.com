@@ -10,7 +10,7 @@ const STATIC_ASSETS = [
     '/craps-strategy/strategy.js?v=3',
     '/craps-strategy/engine.js?v=5',
     '/craps-strategy/manifest.json',
-    '/craps/crapsRules.js?v=2',
+    '/craps/crapsRules.js?v=3',
     '/shared/casino-theme.css?v=4',
     '/shared/site-nav.css?v=21',
     '/shared/site-nav.js?v=24',

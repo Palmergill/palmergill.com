@@ -10,7 +10,8 @@ let lastBets = null;
 let currentModalBet = null;
 let currentOddsTarget = null;
 let nextComeBetId = 1;
-let isRolling = false;
+let isRolling = false; // bets are locked while the dice are out
+let pendingRoll = null; // { timer, d1, d2 } for the dice in the air
 let outcomeAnimationTimer = null;
 let selectedChip = 5;
 let rollHistory = [];
@@ -39,7 +40,9 @@ const dicePatterns = {
 
 // ── UI: Balance ──
 function updateBalance() {
-    document.getElementById('balance').textContent = '$' + balance.toLocaleString();
+    // Blackjack's 3:2 payouts can leave half dollars in the shared bankroll.
+    document.getElementById('balance').textContent = '$' + balance.toLocaleString('en-US',
+        { minimumFractionDigits: Number.isInteger(balance) ? 0 : 2 });
     if (casinoProfile) casinoProfile.setBankroll(balance);
 }
 
@@ -53,14 +56,17 @@ function syncBalanceFromProfile() {
 }
 
 function resetBankrollFromGame() {
+    if (isRolling) return;
+    // Bets go with the old bankroll; clearing them later must not add to the new one.
+    emptyTable();
     if (casinoProfile) {
         casinoProfile.resetBankroll();
         syncBalanceFromProfile();
     } else {
         balance = 1000;
         updateBalance();
-        updateAllDisplays();
     }
+    updateAllDisplays();
     setStatus('Bankroll reset to $1,000');
 }
 
@@ -189,6 +195,7 @@ function applyFlatBet(betType, amount) {
 }
 
 function placeSelectedChip(betType) {
+    if (isRolling) return;
     if ((betType === 'come' || betType === 'dontCome') && isComeOutRoll) {
         setStatus('Come bets open after a point is set.');
         return;
@@ -199,7 +206,7 @@ function placeSelectedChip(betType) {
         return;
     }
     if (!canAddBet(betType)) {
-        setStatus('Contract bets stay until resolved');
+        setStatus(betType === 'dontPass' ? "Don't Pass is closed until the next come-out" : 'Contract bets stay until resolved');
         return;
     }
     const chipAmount = getChipBetAmount(betType, selectedChip);
@@ -244,6 +251,7 @@ function openBetModal(betType) {
     }
     const betInput = document.getElementById('betInput');
     betInput.value = '';
+    betInput.placeholder = '0';
     betInput.min = getBetUnit(betType);
     betInput.step = getBetUnit(betType);
 
@@ -263,7 +271,7 @@ function openBetModal(betType) {
         }
     }
     const unit = getBetUnit(betType);
-    if (unit > 5) {
+    if (unit > 1 && unit !== 5) {
         info = (info ? info + ' · ' : '') + 'Use $' + unit + ' increments';
     }
     document.getElementById('modalCurrentBet').textContent = info;
@@ -315,7 +323,7 @@ function getBetValidationError(betType, amount) {
 }
 
 function confirmBet() {
-    if (!currentModalBet) return;
+    if (!currentModalBet || isRolling) return;
     if (!canAddBet(currentModalBet)) {
         setStatus('Contract bets stay until resolved');
         return;
@@ -342,7 +350,7 @@ function confirmBet() {
 }
 
 function removeBetFromModal() {
-    if (!currentModalBet) return;
+    if (!currentModalBet || isRolling) return;
     const bt = currentModalBet;
     if (!canClearBet(bt)) {
         setStatus('Contract bets stay until resolved');
@@ -419,11 +427,24 @@ function canManageOdds(betType, betId = null) {
     return getOddsContext(betType, betId) !== null;
 }
 
+function isPassSide(betType) {
+    return betType === 'passLine' || betType === 'come';
+}
+
+// What a multiplier (or 'max') would really add: legal increments, table max, balance.
+function oddsToAdd(context, multiplier) {
+    return rules.calculateOddsToAdd({
+        point: context.point, amount: context.amount, odds: context.odds,
+        balance, multiplier, isPass: isPassSide(context.betType)
+    });
+}
+
 function getMaxOddsAmount(context) {
     return rules.getMaxOddsAmount(context.amount, context.point);
 }
 
 function openOddsModal(betType, betId = null) {
+    if (isRolling) return;
     const context = getOddsContext(betType, betId);
     if (!context) {
         setStatus('Odds are available after a point is set');
@@ -441,6 +462,7 @@ function openOddsModal(betType, betId = null) {
     betInput.placeholder = context.odds > 0 ? String(context.odds) : '0';
 
     document.getElementById('modalTitle').textContent = context.label + ' Odds';
+    document.getElementById('modalBetExplain').replaceChildren(); // the last flat bet's payout
     document.getElementById('modalCurrentBet').textContent =
         'Bet $' + context.amount + ' on ' + context.point +
         ' · Odds $' + context.odds + ' / $' + maxOdds +
@@ -463,7 +485,7 @@ function openOddsModal(betType, betId = null) {
 }
 
 function addOddsFromModal() {
-    if (!currentOddsTarget) return;
+    if (!currentOddsTarget || isRolling) return;
     const context = getOddsContext(currentOddsTarget.betType, currentOddsTarget.betId);
     if (!context) {
         closeBetModal();
@@ -479,18 +501,19 @@ function addOddsFromModal() {
 
     const maxOdds = getMaxOddsAmount(context);
     const remaining = maxOdds - context.odds;
-    if (remaining < 5) {
+    const isPass = isPassSide(context.betType);
+    const increment = rules.oddsIncrement(context.point, isPass);
+    if (remaining < increment) {
         document.getElementById('modalCurrentBet').textContent = 'Odds are already maxed';
         setStatus('Odds are already maxed');
         return;
     }
-    if (balance < 5) {
+    if (balance < increment) {
         document.getElementById('modalCurrentBet').textContent = 'Not enough balance';
         setStatus('Not enough balance');
         return;
     }
 
-    const isPass = context.betType === 'passLine' || context.betType === 'come';
     const added = rules.legalOddsAmount({
         point: context.point,
         requested: amount,
@@ -499,8 +522,9 @@ function addOddsFromModal() {
         isPass
     });
     if (!added) {
-        document.getElementById('modalCurrentBet').textContent = 'Enter a legal odds increment';
-        setStatus('Enter a legal odds increment');
+        const message = 'Use $' + increment + ' increments';
+        document.getElementById('modalCurrentBet').textContent = message;
+        setStatus(message);
         return;
     }
     setOddsAmount(context.betType, context.betId, context.odds + added);
@@ -512,7 +536,7 @@ function addOddsFromModal() {
 }
 
 function removeOddsFromModal() {
-    if (!currentOddsTarget) return;
+    if (!currentOddsTarget || isRolling) return;
     const context = getOddsContext(currentOddsTarget.betType, currentOddsTarget.betId);
     if (!context || context.odds <= 0) {
         setStatus('No odds to remove');
@@ -528,8 +552,11 @@ function removeOddsFromModal() {
         return;
     }
 
-    const removed = Math.min(amount, context.odds);
-    setOddsAmount(context.betType, context.betId, context.odds - removed);
+    // Whatever stays up must still pay in whole dollars, or the payout rounds down.
+    const increment = rules.oddsIncrement(context.point, isPassSide(context.betType));
+    const left = Math.floor(Math.max(0, context.odds - amount) / increment) * increment;
+    const removed = context.odds - left;
+    setOddsAmount(context.betType, context.betId, left);
     balance += removed;
     updateBalance();
     updateAllDisplays();
@@ -560,6 +587,7 @@ function takeMaxOddsComeBet(index, isDontCome) {
 }
 
 function takeMaxOddsAll() {
+    if (isRolling) return;
     ['passLine', 'dontPass'].forEach(bt => takeMaxOdds(bt));
     comeBets.forEach((bet, i) => { if (bet.point) takeMaxOddsComeBet(i, false); });
     dontComeBets.forEach((bet, i) => { if (bet.point) takeMaxOddsComeBet(i, true); });
@@ -567,18 +595,17 @@ function takeMaxOddsAll() {
 
 // Every line/come bet that currently has a point and can still take odds.
 function getOddsEligibleBets() {
-    const list = [];
-    ['passLine', 'dontPass'].forEach((bt) => {
-        const ctx = getOddsContext(bt);
-        if (ctx) list.push({ betType: bt, betId: null, point: ctx.point });
-    });
-    comeBets.forEach((b) => { if (b.point && b.amount > 0) list.push({ betType: 'come', betId: b.id, point: b.point }); });
-    dontComeBets.forEach((b) => { if (b.point && b.amount > 0) list.push({ betType: 'dontCome', betId: b.id, point: b.point }); });
-    return list;
+    return [
+        getOddsContext('passLine'),
+        getOddsContext('dontPass'),
+        ...comeBets.map((bet) => getOddsContext('come', bet.id)),
+        ...dontComeBets.map((bet) => getOddsContext('dontCome', bet.id))
+    ].filter((context) => context && oddsToAdd(context, 'max') > 0);
 }
 
 // Custom odds: open the multiplier picker for each eligible bet, one at a time.
 function openCustomOdds() {
+    if (isRolling) return;
     const targets = getOddsEligibleBets();
     if (targets.length === 0) {
         setStatus('Odds are available after a point is set');
@@ -594,6 +621,8 @@ function canClearBet(bt) {
 }
 
 function canAddBet(bt) {
+    // Once a point is set Don't Pass is the favorite, so no table lets you join it then.
+    if (bt === 'dontPass' && !isComeOutRoll) return false;
     return canClearBet(bt);
 }
 
@@ -609,6 +638,7 @@ function hasLockedContractBets() {
 }
 
 function clearBet(bt) {
+    if (isRolling) return;
     if (!canClearBet(bt)) {
         setStatus('Contract bets stay until resolved');
         return;
@@ -621,6 +651,7 @@ function clearBet(bt) {
 }
 
 function clearComeBet(index, isDontCome) {
+    if (isRolling) return;
     const arr = isDontCome ? dontComeBets : comeBets;
     if (index < 0 || index >= arr.length) return;
     if (!canClearComeBet(index, isDontCome)) {
@@ -635,6 +666,7 @@ function clearComeBet(index, isDontCome) {
 }
 
 function clearAllBets() {
+    if (isRolling) return;
     clearPendingPointPopups();
     Object.keys(bets).forEach(bt => {
         if (canClearBet(bt)) {
@@ -680,38 +712,42 @@ const BET_INFO = {
 };
 
 function repeatLastBets() {
-    if (!lastBets) return;
+    if (!lastBets || isRolling) return;
     if (hasLockedContractBets()) {
         setStatus('Repeat is available after contract bets resolve');
         return;
     }
+    // Don't Come bets already on a number are still in play; leave them there.
+    const riding = dontComeBets.filter((bet) => bet.point);
+    dontComeBets = dontComeBets.filter((bet) => !bet.point);
     clearAllBets();
-    Object.keys(lastBets.bets).forEach(bt => {
-        const amt = lastBets.bets[bt];
-        if (amt > 0 && amt <= balance) {
-            bets[bt] = amt;
-            balance -= amt;
+    dontComeBets = riding;
+
+    let short = false;
+    const afford = (amount) => {
+        if (amount > balance) {
+            short = true;
+            return false;
         }
+        balance -= amount;
+        return true;
+    };
+    Object.entries(lastBets.bets).forEach(([bt, amount]) => {
+        if (amount > 0 && canAddBet(bt) && afford(amount)) bets[bt] = amount;
     });
-    // Repeat come/don't come bets if not come-out
-    if (!isComeOutRoll && lastBets.comeBets) {
-        lastBets.comeBets.forEach(b => {
-            if (b.amount <= balance) {
-                comeBets.push({ id: nextComeBetId++, point: null, amount: b.amount, odds: 0 });
-                balance -= b.amount;
-            }
+    // Come bets need a point to be on.
+    if (!isComeOutRoll) {
+        const fresh = (bet) => ({ id: nextComeBetId++, point: null, amount: bet.amount, odds: 0 });
+        lastBets.comeBets.forEach((bet) => {
+            if (afford(bet.amount)) comeBets.push(fresh(bet));
         });
-    }
-    if (!isComeOutRoll && lastBets.dontComeBets) {
-        lastBets.dontComeBets.forEach(b => {
-            if (b.amount <= balance) {
-                dontComeBets.push({ id: nextComeBetId++, point: null, amount: b.amount, odds: 0 });
-                balance -= b.amount;
-            }
+        lastBets.dontComeBets.filter((bet) => !riding.some((other) => other.id === bet.id)).forEach((bet) => {
+            if (afford(bet.amount)) dontComeBets.push(fresh(bet));
         });
     }
     updateBalance();
     updateAllDisplays();
+    setStatus(short ? 'Not enough balance to repeat every bet' : 'Repeated your last bets');
 }
 
 // ── Display Updates ──
@@ -723,6 +759,8 @@ function updateAllDisplays() {
 
     document.getElementById('comeBtn').disabled = isComeOutRoll;
     document.getElementById('dontComeBtn').disabled = isComeOutRoll;
+    // An existing Don't Pass bet stays clickable: that is how you lay odds on it.
+    document.getElementById('dontPassBtn').disabled = !isComeOutRoll && bets.dontPass === 0;
 
     const centerTotal = CENTER_BETS.reduce((sum, bt) => sum + bets[bt], 0);
     document.getElementById('centerInfo').textContent = centerTotal > 0 ? ' $' + centerTotal.toLocaleString() : '';
@@ -846,14 +884,9 @@ function updateActiveBetsStrip() {
 }
 
 function updateMaxOddsButton() {
-    const hasOddsTarget = (bets.passLine > 0 && point) ||
-        (bets.dontPass > 0 && point) ||
-        comeBets.some(b => b.point && b.amount > 0) ||
-        dontComeBets.some(b => b.point && b.amount > 0);
-    const disabled = !hasOddsTarget || balance < 5;
+    const disabled = getOddsEligibleBets().length === 0;
     document.getElementById('maxOddsBtn').disabled = disabled;
-    const customBtn = document.getElementById('customOddsBtn');
-    if (customBtn) customBtn.disabled = disabled;
+    document.getElementById('customOddsBtn').disabled = disabled;
 }
 
 function hasPendingPointPopup() {
@@ -918,7 +951,7 @@ function throwDice(values) {
 }
 
 function rollDice() {
-    if (isRolling || hasPendingPointPopup()) return;
+    if (isRolling || hasPendingPointPopup() || document.getElementById('betModal').classList.contains('active')) return;
     const totalBets = Object.values(bets).reduce((a, b) => a + b, 0) +
         Object.values(oddsBets).reduce((a, b) => a + b, 0) +
         comeBets.reduce((s, b) => s + b.amount + b.odds, 0) +
@@ -946,7 +979,15 @@ function rollDice() {
     const d2 = Math.floor(Math.random() * 6) + 1;
     const still = prefersReducedMotion();
     if (!still) throwDice([d1, d2]);
-    setTimeout(() => finalizeRoll(d1, d2), still ? 250 : THROW_MS);
+    pendingRoll = { d1, d2, timer: setTimeout(finishPendingRoll, still ? 250 : THROW_MS) };
+}
+
+function finishPendingRoll() {
+    if (!pendingRoll) return;
+    const { d1, d2, timer } = pendingRoll;
+    clearTimeout(timer);
+    pendingRoll = null;
+    finalizeRoll(d1, d2);
 }
 
 function finalizeRoll(d1, d2) {
@@ -970,6 +1011,7 @@ function resolveRoll(d1, d2) {
     const wasComeOutRoll = isComeOutRoll;
     let winnings = 0;
     let resolvedStake = 0;
+    let placeWinnings = 0; // paid while the bet itself stays up, so no stake resolves
     let messages = [];
 
     const oneRollResult = rules.resolveOneRollBets(bets, total);
@@ -1110,7 +1152,8 @@ function resolveRoll(d1, d2) {
     if (!isComeOutRoll && !justEstablishedPoint) {
 
         const placeWinResult = rules.resolvePlaceBetWins(bets, total);
-        winnings += placeWinResult.winnings;
+        placeWinnings = placeWinResult.winnings;
+        winnings += placeWinnings;
         messages.push(...placeWinResult.messages);
 
         // Pass/Don't Pass resolution
@@ -1162,14 +1205,15 @@ function resolveRoll(d1, d2) {
     const netRoll = winnings - resolvedStake;
     showRollNet(netRoll);
     showOutcomeAnimation(netRoll);
-    if (casinoProfile && resolvedStake > 0) {
+    const anyBetSettled = resolvedStake > 0 || placeWinnings > 0;
+    if (casinoProfile && anyBetSettled) {
         casinoProfile.recordSession('craps', {
             handsPlayed: 1,
             netProfit: netRoll,
             biggestWin: Math.max(0, netRoll)
         });
     }
-    if (resolvedStake > 0) window.pgAnalytics?.track?.('game_played', { game: 'craps' });
+    if (anyBetSettled) window.pgAnalytics?.track?.('game_played', { game: 'craps' });
     window.pgAnalytics?.track?.('craps_roll_resolved', {
         total,
         point,
@@ -1262,8 +1306,19 @@ function showPointPopup(pt, betType = 'passLine', betId = null) {
 }
 
 function showNextPointPopup() {
-    if (pointPopupQueue.length === 0) return;
-    const next = pointPopupQueue.shift();
+    // An earlier pick can use up the balance, so check again as each bet comes up.
+    let next, multipliers;
+    do {
+        next = pointPopupQueue.shift();
+        if (!next) {
+            updateRollButton();
+            return;
+        }
+        const context = getOddsContext(next.betType, next.betId);
+        multipliers = context
+            ? [1, 2, 3, 4, 5].filter((m) => m <= rules.ODDS_MULTIPLIERS[next.point] && oddsToAdd(context, m) > 0)
+            : [];
+    } while (multipliers.length === 0);
 
     const popup = document.getElementById('pointPopup');
     const pointNum = document.getElementById('popupPointNumber');
@@ -1284,16 +1339,8 @@ function showNextPointPopup() {
         popupText.textContent = 'Take odds on your Pass Line bet?';
     }
 
-    // Offer multipliers up to the max allowed for this point (3-4-5x odds):
-    // 4/10 -> 3x, 5/9 -> 4x, 6/8 -> 5x.
-    const maxMult = rules.ODDS_MULTIPLIERS[next.point] || 0;
-    const btnWrap = document.getElementById('popupOddsButtons');
-    let html = '';
-    for (let m = 1; m <= maxMult; m++) {
-        html += '<button class="btn" onclick="takeOddsFromPopup(' + m + ')">' + m + 'x</button>';
-    }
-    btnWrap.innerHTML = html;
-    btnWrap.dataset.count = String(maxMult);
+    document.getElementById('popupOddsButtons').innerHTML = multipliers.map((m) =>
+        '<button class="btn" onclick="takeOddsFromPopup(' + m + ')">' + m + 'x</button>').join('');
 
     popup.classList.add('active');
     updateRollButton();
@@ -1347,6 +1394,89 @@ function takeOddsFromPopup(multiplier) {
     closePointPopup();
 }
 
+// ── Leaving and coming back ──
+// Stakes leave the shared bankroll as soon as they are placed, so a reload used
+// to lose every bet on the felt. The table is written down when the page is
+// hidden or left, and taken back (and erased) when it is shown again. Taking it
+// back is what keeps two tabs from both holding the same bets.
+const TABLE_KEY = 'craps-table';
+let storedTable = null; // the JSON this page last wrote, while it is written down
+
+function emptyTable() {
+    clearPendingPointPopups();
+    closeBetModal();
+    point = null;
+    isComeOutRoll = true;
+    Object.keys(bets).forEach((bt) => { bets[bt] = 0; });
+    oddsBets = { passLine: 0, dontPass: 0 };
+    comeBets = [];
+    dontComeBets = [];
+}
+
+function storeTable() {
+    if (storedTable) return;
+    finishPendingRoll(); // the dice are already thrown; leaving can't take them back
+    const inPlay = point || comeBets.length || dontComeBets.length || Object.values(bets).some((amount) => amount > 0);
+    if (!inPlay) return;
+    try {
+        const json = JSON.stringify({ point, bets, oddsBets, comeBets, dontComeBets });
+        localStorage.setItem(TABLE_KEY, json);
+        storedTable = json;
+    } catch {
+        // storage unavailable: the table lives only as long as the page
+    }
+}
+
+function parseTable(json) {
+    const amount = (value) => Number.isInteger(value) && value > 0 ? value : 0;
+    const pointOrNull = (value) => PLACE_NUMBERS.includes(value) ? value : null;
+    const travelers = (list) => (Array.isArray(list) ? list : [])
+        .map((bet) => ({ point: pointOrNull(bet?.point), amount: amount(bet?.amount), odds: amount(bet?.odds) }))
+        .filter((bet) => bet.amount > 0);
+    try {
+        const table = JSON.parse(json);
+        if (!table) return null;
+        return {
+            point: pointOrNull(table.point),
+            bets: Object.fromEntries(Object.keys(bets).map((bt) => [bt, amount(table.bets?.[bt])])),
+            oddsBets: { passLine: amount(table.oddsBets?.passLine), dontPass: amount(table.oddsBets?.dontPass) },
+            comeBets: travelers(table.comeBets),
+            dontComeBets: travelers(table.dontComeBets)
+        };
+    } catch {
+        return null;
+    }
+}
+
+function reclaimTable() {
+    let json = null;
+    try {
+        json = localStorage.getItem(TABLE_KEY);
+        localStorage.removeItem(TABLE_KEY);
+    } catch {
+        // storage unavailable: nothing was written down either
+    }
+    const table = parseTable(json);
+    if (json && json === storedTable) {
+        // Nobody else touched it: carry on, open dialogs included.
+    } else if (table) {
+        emptyTable();
+        const withId = (bet) => ({ id: nextComeBetId++, ...bet });
+        point = table.point;
+        isComeOutRoll = !point;
+        Object.assign(bets, table.bets);
+        oddsBets = table.oddsBets;
+        comeBets = table.comeBets.map(withId);
+        dontComeBets = table.dontComeBets.map(withId);
+    } else if (storedTable) {
+        emptyTable(); // another tab picked the bets up
+    }
+    storedTable = null;
+    if (casinoProfile) balance = casinoProfile.getBankroll();
+    updateBalance();
+    updateAllDisplays();
+}
+
 // ── Test Helpers ──
 function __getGameState() {
     return {
@@ -1379,8 +1509,17 @@ renderDie('feltDie1', 6);
 renderDie('feltDie2', 5);
 renderMiniDice();
 selectChip(selectedChip);
-updateBalance();
-updateAllDisplays();
+reclaimTable();
+window.addEventListener('pagehide', storeTable);
+window.addEventListener('pageshow', (event) => { if (event.persisted) reclaimTable(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') storeTable();
+    else reclaimTable();
+});
+// The bankroll is shared, so another tab's game can move it.
+window.addEventListener('storage', (event) => {
+    if (event.key === 'casino-bankroll' || event.key === null) syncBalanceFromProfile();
+});
 if (casinoProfile) casinoProfile.onChange(syncBalanceFromProfile);
 document.getElementById('resetBankrollBtn')?.addEventListener('click', () => {
     resetBankrollFromGame();

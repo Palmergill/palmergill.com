@@ -645,6 +645,7 @@
             resetBtn.addEventListener('click', () => {
                 if (!window.confirm('Reset bankroll and stats across all casino games?')) return;
                 profile.resetAll();
+                try { localStorage.removeItem('craps-table'); } catch {} // bets left on the craps table
                 nameInput.value = '';
                 render();
             });
