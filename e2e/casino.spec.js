@@ -22,11 +22,29 @@ test('blackjack deals and settles a hand', async ({ page }) => {
 test('craps takes a pass line bet and rolls', async ({ page }) => {
     await page.goto('/craps/');
     await expect(page.locator('#balance')).toHaveText('$1,000');
-    await page.locator('#passLineBtn').click();
+    // On desktop the line wraps the layout's corner, so its center is under other bets.
+    await page.locator('#passLineBtn .label').click();
     await expect(page.locator('#balance')).toHaveText('$995');
-    const before = await page.locator('#gameStatus').textContent();
     await page.locator('#rollButton').click();
-    await expect(page.locator('#gameStatus')).not.toHaveText(before, { timeout: 10_000 });
+    await expect(page.locator('#rollTotal')).toHaveText(/^([2-9]|1[0-2])$/);
+    await expect(page.locator('#rollHistory li')).toHaveCount(1);
+    await expect(page.locator('#gameStatus')).toBeVisible();
+    await expect(page.locator('#gameStatus')).not.toHaveText('Rolling...');
+});
+
+test('craps shows prop bets on the felt on desktop and in a sheet on phones', async ({ page }) => {
+    await page.goto('/craps/');
+    await page.locator('#hard8TileBtn').click();
+    await expect(page.locator('#hard8TileBtn .board-chip')).toHaveText('$5');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#hard8TileBtn')).toBeHidden();
+    await page.locator('#centerBoardBtn').click();
+    await expect(page.locator('#hard8TileBtn')).toBeInViewport({ ratio: 0.99 });
+    // The chip tray stays in reach under the sheet.
+    await page.locator('.tray-chip[data-chip="25"]').click();
+    await page.locator('#yo11TileBtn').click();
+    await expect(page.locator('#yo11TileBtn .board-chip')).toHaveText('$25');
 });
 
 test('high card flush deals seven cards', async ({ page }) => {
@@ -94,7 +112,7 @@ const DUO_GAMES = {
     },
     craps: {
         play: async (page) => {
-            await page.locator('#passLineBtn').click();
+            await page.locator('#passLineBtn .label').click();
             await expect(page.locator('#balance')).toHaveText('$995');
         },
         onScreen: ['#balance', '#boardPlace4Btn', '#fieldBoardBtn', '#passLineBtn', '#centerBoardBtn', '[data-chip="500"]', '#rollButton'],

@@ -11,9 +11,9 @@ let currentModalBet = null;
 let currentOddsTarget = null;
 let nextComeBetId = 1;
 let isRolling = false;
-let rollResultTimer = null;
 let outcomeAnimationTimer = null;
 let selectedChip = 5;
+let rollHistory = [];
 
 // Multiple Come/Don't Come bets: array of { id, point: null|number, amount: number, odds: number }
 let comeBets = [];
@@ -69,115 +69,100 @@ function setStatus(message) {
     if (status) status.textContent = message;
 }
 
-function showRollResultAnimation(amount) {
-    const burst = document.getElementById('rollResultBurst');
-    if (rollResultTimer) clearTimeout(rollResultTimer);
+function formatNet(amount) {
+    return (amount > 0 ? '+$' : '-$') + Math.abs(amount).toLocaleString();
+}
 
-    burst.className = 'roll-result-burst';
-    if (amount === 0) {
-        burst.textContent = '';
-        rollResultTimer = null;
-        return;
-    }
-
-    burst.textContent = (amount > 0 ? '+$' : '-$') + Math.abs(amount).toLocaleString();
-    burst.offsetHeight;
-    burst.classList.add(amount > 0 ? 'win' : 'loss', 'active');
-
-    rollResultTimer = setTimeout(() => {
-        burst.classList.remove('active');
-        rollResultTimer = null;
-    }, 1200);
+// The roll's net stays beside the dice until the next roll.
+function showRollNet(amount) {
+    const el = document.getElementById('rollNet');
+    el.textContent = amount === 0 ? '' : formatNet(amount);
+    el.className = 'roll-net' + (amount === 0 ? '' : amount > 0 ? ' win' : ' loss');
 }
 
 function showOutcomeAnimation(amount) {
-    const app = document.querySelector('.craps-app');
     const splash = document.getElementById('outcomeSplash');
-    const text = document.getElementById('outcomeSplashText');
     if (outcomeAnimationTimer) clearTimeout(outcomeAnimationTimer);
-    if (!app || !splash || !text) return;
+    outcomeAnimationTimer = null;
+    splash.className = 'outcome';
+    splash.textContent = '';
+    if (amount === 0) return;
 
-    app.classList.remove('roll-win', 'roll-loss');
-    splash.className = 'outcome-splash';
-    text.textContent = '';
-
-    if (amount === 0) {
-        outcomeAnimationTimer = null;
-        return;
-    }
-
-    const isWin = amount > 0;
-    const kind = isWin ? 'win' : 'loss';
-    text.textContent = (isWin ? 'WIN +$' : 'LOSS -$') + Math.abs(amount).toLocaleString();
-    splash.offsetHeight;
-    app.classList.add('roll-' + kind);
-    splash.classList.add(kind, 'active');
-
+    splash.textContent = formatNet(amount);
+    splash.offsetHeight; // restart the animation
+    splash.classList.add(amount > 0 ? 'win' : 'loss', 'active');
     outcomeAnimationTimer = setTimeout(() => {
-        app.classList.remove('roll-win', 'roll-loss');
         splash.classList.remove('active');
         outcomeAnimationTimer = null;
     }, 1500);
 }
 
+function recordRoll(total, kind) {
+    document.getElementById('rollTotal').textContent = total;
+    rollHistory = [{ total, kind }, ...rollHistory].slice(0, 12);
+    document.getElementById('rollHistory').replaceChildren(...rollHistory.map((roll) => {
+        const item = document.createElement('li');
+        item.textContent = roll.total;
+        if (roll.kind) item.className = roll.kind;
+        return item;
+    }));
+}
+
 // ── UI: Dice ──
+function buildDieFace(value) {
+    const face = document.createElement('span');
+    face.className = 'die-face face-' + value;
+    // dicePatterns only covers 1–6; anything else renders a blank face.
+    (dicePatterns[value] || []).forEach(([row, col]) => {
+        const pip = document.createElement('i');
+        pip.style.gridArea = row + ' / ' + col;
+        face.appendChild(pip);
+    });
+    return face;
+}
+
+// Degrees that turn each face of the cube toward the player.
+const FACE_TURNS = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
+
+function cubeTransform(value, spinX = 0, spinY = 0) {
+    const [x, y] = FACE_TURNS[value] || [0, 0];
+    // The leading tilt keeps a sliver of two sides in view, so it reads as a cube.
+    return `rotateX(-14deg) rotateY(16deg) rotateX(${x + spinX}deg) rotateY(${y + spinY}deg)`;
+}
+
 function renderDie(dieId, value) {
     const die = document.getElementById(dieId);
-    die.innerHTML = '';
-    // dicePatterns only covers 1–6. Out-of-range values would otherwise crash
-    // the dot loop below; render a blank face instead.
-    const pattern = dicePatterns[value] || [];
-    for (let row = 1; row <= 3; row++) {
-        for (let col = 1; col <= 3; col++) {
-            const dot = document.createElement('div');
-            dot.className = 'die-dot';
-            if (!pattern.some(p => p[0] === row && p[1] === col)) dot.classList.add('hidden');
-            dot.style.gridRow = row;
-            dot.style.gridColumn = col;
-            die.appendChild(dot);
-        }
+    let cube = die.querySelector('.cube');
+    if (!cube) {
+        cube = document.createElement('span');
+        cube.className = 'cube';
+        for (let face = 1; face <= 6; face++) cube.appendChild(buildDieFace(face));
+        die.appendChild(cube);
     }
+    cube.style.transform = cubeTransform(value);
+}
+
+function renderMiniDice() {
+    document.querySelectorAll('.mini-dice').forEach((el) => {
+        el.replaceChildren(...el.dataset.dice.split(' ').map((value) => buildDieFace(Number(value))));
+    });
 }
 
 function updatePhaseDisplay() {
-    const phaseText = document.getElementById('phaseText');
-    const phaseHint = document.getElementById('phaseHint');
     const puck = document.getElementById('puck');
-    const pointDisplay = document.getElementById('pointDisplay');
-    if (isComeOutRoll) {
-        if (phaseText) phaseText.textContent = 'COME-OUT';
-        if (phaseHint) phaseHint.textContent = 'Puck off';
-        if (puck) {
-            puck.textContent = 'OFF';
-            puck.className = 'puck off';
-        }
-        if (pointDisplay) pointDisplay.textContent = '';
-    } else {
-        if (phaseText) phaseText.textContent = 'POINT';
-        if (phaseHint) phaseHint.textContent = 'Puck on';
-        if (puck) {
-            puck.textContent = 'ON';
-            puck.className = 'puck on';
-        }
-        if (pointDisplay) pointDisplay.textContent = '';
-    }
+    document.getElementById('phaseText').textContent = isComeOutRoll ? 'Come-out' : 'Point ' + point;
+    puck.textContent = isComeOutRoll ? 'OFF' : 'ON';
+    puck.className = 'puck ' + (isComeOutRoll ? 'off' : 'on');
 }
 
-// ── Submenus ──
-function closePlaceMenu() { document.getElementById('placeMenu').classList.remove('active'); }
+// ── Props sheet (small screens; desktop shows the props on the felt) ──
 function openCenterMenu() {
-    const menu = document.getElementById('centerMenu');
-    const trigger = document.getElementById('centerBoardBtn');
-    menu.classList.add('active', 'open');
-    menu.setAttribute('aria-hidden', 'false');
-    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    document.getElementById('centerMenu').classList.add('open');
+    document.getElementById('centerBoardBtn').setAttribute('aria-expanded', 'true');
 }
 function closeCenterMenu() {
-    const menu = document.getElementById('centerMenu');
-    const trigger = document.getElementById('centerBoardBtn');
-    menu.classList.remove('active', 'open');
-    menu.setAttribute('aria-hidden', 'true');
-    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    document.getElementById('centerMenu').classList.remove('open');
+    document.getElementById('centerBoardBtn').setAttribute('aria-expanded', 'false');
 }
 
 function selectChip(amount) {
@@ -289,16 +274,16 @@ function openBetModal(betType) {
     const canRemove = current > 0 && canClearBet(betType);
     if (current > 0 && canRemove) {
         actionsDiv.className = 'modal-actions three-col';
-        actionsDiv.innerHTML = '<button class="modal-btn cancel" onclick="closeBetModal()">Cancel</button>' +
-            '<button class="modal-btn remove" onclick="removeBetFromModal()">Remove</button>' +
-            '<button class="modal-btn confirm" onclick="confirmBet()">Add</button>';
+        actionsDiv.innerHTML = '<button class="btn" onclick="closeBetModal()">Cancel</button>' +
+            '<button class="btn danger" onclick="removeBetFromModal()">Remove</button>' +
+            '<button class="btn primary" onclick="confirmBet()">Add</button>';
     } else if (current > 0 && !canAddBet(betType)) {
         actionsDiv.className = 'modal-actions';
-        actionsDiv.innerHTML = '<button class="modal-btn cancel" onclick="closeBetModal()">Done</button>';
+        actionsDiv.innerHTML = '<button class="btn" onclick="closeBetModal()">Done</button>';
     } else {
         actionsDiv.className = 'modal-actions';
-        actionsDiv.innerHTML = '<button class="modal-btn cancel" onclick="closeBetModal()">Cancel</button>' +
-            '<button class="modal-btn confirm" onclick="confirmBet()">Place Bet</button>';
+        actionsDiv.innerHTML = '<button class="btn" onclick="closeBetModal()">Cancel</button>' +
+            '<button class="btn primary" onclick="confirmBet()">Place Bet</button>';
     }
 
     document.getElementById('betModal').classList.add('active');
@@ -464,13 +449,13 @@ function openOddsModal(betType, betId = null) {
     const actionsDiv = document.getElementById('modalActions');
     if (context.odds > 0) {
         actionsDiv.className = 'modal-actions three-col';
-        actionsDiv.innerHTML = '<button class="modal-btn cancel" onclick="closeBetModal()">Cancel</button>' +
-            '<button class="modal-btn remove" onclick="removeOddsFromModal()">Remove Odds</button>' +
-            '<button class="modal-btn confirm" onclick="addOddsFromModal()">Add Odds</button>';
+        actionsDiv.innerHTML = '<button class="btn" onclick="closeBetModal()">Cancel</button>' +
+            '<button class="btn danger" onclick="removeOddsFromModal()">Remove Odds</button>' +
+            '<button class="btn primary" onclick="addOddsFromModal()">Add Odds</button>';
     } else {
         actionsDiv.className = 'modal-actions';
-        actionsDiv.innerHTML = '<button class="modal-btn cancel" onclick="closeBetModal()">Cancel</button>' +
-            '<button class="modal-btn confirm" onclick="addOddsFromModal()">Add Odds</button>';
+        actionsDiv.innerHTML = '<button class="btn" onclick="closeBetModal()">Cancel</button>' +
+            '<button class="btn primary" onclick="addOddsFromModal()">Add Odds</button>';
     }
 
     document.getElementById('betModal').classList.add('active');
@@ -730,342 +715,134 @@ function repeatLastBets() {
 }
 
 // ── Display Updates ──
+const PLACE_NUMBERS = [4, 5, 6, 8, 9, 10];
+const CENTER_BETS = ['any7', 'anyCraps', 'craps2', 'craps3', 'craps12', 'yo11', 'hard4', 'hard6', 'hard8', 'hard10'];
+
 function updateAllDisplays() {
     updatePhaseDisplay();
 
-    // Main bet buttons
-    updateMainBetBtn('passLine', 'passLineBtn', 'passLineInfo');
-    updateMainBetBtn('dontPass', 'dontPassBtn', 'dontPassInfo');
+    document.getElementById('comeBtn').disabled = isComeOutRoll;
+    document.getElementById('dontComeBtn').disabled = isComeOutRoll;
 
-    // Come/Don't Come enabled state
-    const comeBtn = document.getElementById('comeBtn');
-    const dcBtn = document.getElementById('dontComeBtn');
-    if (isComeOutRoll) {
-        comeBtn.classList.add('disabled');
-        dcBtn.classList.add('disabled');
-        comeBtn.disabled = true;
-        dcBtn.disabled = true;
-    } else {
-        comeBtn.classList.remove('disabled');
-        dcBtn.classList.remove('disabled');
-        comeBtn.disabled = false;
-        dcBtn.disabled = false;
-    }
+    const centerTotal = CENTER_BETS.reduce((sum, bt) => sum + bets[bt], 0);
+    document.getElementById('centerInfo').textContent = centerTotal > 0 ? ' $' + centerTotal.toLocaleString() : '';
 
-    // Come bet button display (odds render as gold chips on the number boards)
-    const comeInfoEl = document.getElementById('comeInfo');
-    if (comeBets.length > 0) {
-        const totalAmt = comeBets.reduce((s, b) => s + b.amount, 0);
-        const pts = comeBets.filter(b => b.point).map(b => b.point);
-        let text = '$' + totalAmt;
-        if (pts.length > 0) text += ' \u2022 ' + pts.join(',');
-        const waiting = comeBets.filter(b => !b.point).length;
-        if (waiting > 0) text += ' \u2022 ' + waiting + ' new';
-        comeInfoEl.textContent = text;
-    } else {
-        comeInfoEl.textContent = '';
-    }
-
-    // Don't Come bet button display (odds render as gold chips on the number boards)
-    const dcInfoEl = document.getElementById('dontComeInfo');
-    if (dontComeBets.length > 0) {
-        const totalAmt = dontComeBets.reduce((s, b) => s + b.amount, 0);
-        const pts = dontComeBets.filter(b => b.point).map(b => b.point);
-        let text = '$' + totalAmt;
-        if (pts.length > 0) text += ' \u2022 ' + pts.join(',');
-        const waiting = dontComeBets.filter(b => !b.point).length;
-        if (waiting > 0) text += ' \u2022 ' + waiting + ' new';
-        dcInfoEl.textContent = text;
-    } else {
-        dcInfoEl.textContent = '';
-    }
-
-    // Place bet buttons
-    ['place4','place5','place6','place8','place9','place10'].forEach(bt => {
-        const btn = document.getElementById(bt + 'Btn');
-        const boardBtn = document.getElementById('boardPlace' + bt.replace('place', '') + 'Btn');
-        const info = document.getElementById(bt + 'Info');
-        if (bets[bt] > 0) {
-            btn.classList.add('has-bet');
-            if (boardBtn) boardBtn.classList.add('has-bet');
-            info.textContent = '$' + bets[bt];
-        } else {
-            btn.classList.remove('has-bet');
-            if (boardBtn) boardBtn.classList.remove('has-bet');
-            info.textContent = '';
-        }
-    });
-
-    // Place info summary
-    const placeBetList = ['place4','place5','place6','place8','place9','place10'];
-    const activePlaces = placeBetList.filter(b => bets[b] > 0);
-    const placeTotal = placeBetList.reduce((s, b) => s + bets[b], 0);
-    document.getElementById('placeInfo').textContent = activePlaces.length > 0
-        ? activePlaces.length + ' numbers \u2022 $' + placeTotal
-        : '4, 5, 6, 8, 9, 10';
-
-    // Center bet tiles
-    ['any7','anyCraps','field','craps2','craps3','craps12','yo11','hard4','hard6','hard8','hard10'].forEach(bt => {
-        const tile = document.getElementById(bt + 'TileBtn');
-        const info = document.getElementById(bt + 'Info');
-        if (tile) {
-            if (bets[bt] > 0) {
-                tile.classList.add('has-bet');
-                if (info) info.textContent = '$' + bets[bt];
-            } else {
-                tile.classList.remove('has-bet');
-                if (info) info.textContent = '';
-            }
-        }
-    });
-
-    const fieldBoardBtn = document.getElementById('fieldBoardBtn');
-    const fieldBoardInfo = document.getElementById('fieldBoardInfo');
-    if (fieldBoardBtn && fieldBoardInfo) {
-        if (bets.field > 0) {
-            fieldBoardBtn.classList.add('has-bet');
-            fieldBoardInfo.textContent = '$' + bets.field;
-        } else {
-            fieldBoardBtn.classList.remove('has-bet');
-            fieldBoardInfo.textContent = '';
-        }
-    }
-
-    // Center info summary
-    const centerBets = ['any7','anyCraps','craps2','craps3','craps12','yo11','hard4','hard6','hard8','hard10'];
-    const activeCenters = centerBets.filter(b => bets[b] > 0);
-    const centerTotal = centerBets.reduce((s, b) => s + bets[b], 0);
-    const centerBoardBtn = document.getElementById('centerBoardBtn');
-    if (centerBoardBtn) {
-        centerBoardBtn.classList.toggle('has-bet', centerTotal > 0);
-    }
-    document.getElementById('centerInfo').textContent = activeCenters.length > 0
-        ? activeCenters.length + ' bets \u2022 $' + centerTotal
-        : 'Props & Hardways';
-
-    // Active bets strip
     updateActiveBetsStrip();
     updateBoardChips();
-
-    // Max odds button
     updateMaxOddsButton();
     updateRollButton();
 }
 
-function updateMainBetBtn(bt, btnId, infoId) {
-    const btn = document.getElementById(btnId);
-    const info = document.getElementById(infoId);
-    if (bets[bt] > 0) {
-        info.textContent = '$' + bets[bt];
-        if (btn) btn.classList.add('has-bet');
-    } else {
-        info.textContent = '';
-        if (btn) btn.classList.remove('has-bet');
-    }
-    // Odds render as gold chips on the board (see updateBoardChips)
+// Chips on the felt take the color of the largest tray chip they cover.
+function chipDenomination(amount) {
+    return [500, 100, 25, 5].find((value) => amount >= value) || 1;
 }
 
 function formatChipAmount(amount) {
-    return '$' + Number(amount || 0).toLocaleString();
+    return amount < 1000 ? '$' + amount : '$' + (Math.floor(amount / 100) / 10) + 'k';
 }
 
-function getChipStyle(amount, kind = 'base') {
-    if (kind === 'odds') return { color: '#f4c96a', text: '#161b10' };
-    if (kind === 'dont') return { color: '#1d4ed8', text: '#ffffff' };
-    if (amount >= 100) return { color: '#111827', text: '#ffffff' };
-    if (amount >= 50) return { color: '#f8fafc', text: '#111827' };
-    if (amount >= 25) return { color: '#1d4ed8', text: '#ffffff' };
-    return { color: '#b91c1c', text: '#ffffff' };
-}
-
-function buildChipPile(amount, style) {
-    const pile = document.createElement('span');
-    pile.className = 'chip-pile';
-    const chipCount = Math.min(3, Math.max(1, Math.ceil(amount / 25)));
-    for (let i = 0; i < chipCount; i++) {
-        const chip = document.createElement('span');
-        chip.className = 'casino-chip';
-        chip.style.setProperty('--chip-color', style.color);
-        chip.style.setProperty('--chip-text', style.text);
-        chip.setAttribute('data-amount', i === chipCount - 1 ? formatChipAmount(amount) : '');
-        pile.appendChild(chip);
+function buildChip(amount, { tag = '', odds = false } = {}) {
+    const chip = document.createElement('span');
+    chip.className = 'chip board-chip' + (odds ? ' odds-chip' : '');
+    chip.dataset.chip = chipDenomination(amount);
+    chip.dataset.stack = amount >= 100 ? 3 : amount >= 25 ? 2 : 1;
+    chip.textContent = formatChipAmount(amount);
+    if (tag) {
+        const label = document.createElement('b');
+        label.textContent = tag;
+        chip.appendChild(label);
     }
-    return pile;
+    return chip;
 }
 
-function buildBoardChip(amount, options = {}) {
-    const totalAmount = amount + (options.odds || 0);
-    if (totalAmount <= 0) return null;
-
-    const stack = document.createElement('span');
-    stack.className = 'board-chip-stack';
-    if (options.variant) stack.classList.add('stack-' + options.variant);
-    if (options.odds > 0) stack.classList.add('stack-with-odds');
-    stack.setAttribute('aria-hidden', 'true');
-
-    const pile = buildChipPile(totalAmount, getChipStyle(totalAmount, options.kind));
-    if (options.odds > 0) {
-        pile.classList.add('odds-pile');
-        pile.setAttribute('data-label', 'base + odds');
-    }
-    stack.appendChild(pile);
-
-    if (options.note) {
-        const note = document.createElement('span');
-        note.className = 'chip-note';
-        note.textContent = options.note;
-        stack.appendChild(note);
-    }
-
-    return stack;
+// Lay a row of chips on a bet zone. `slot` picks which edge of the zone it uses.
+function addBoardChips(zoneId, chips, slot = '') {
+    if (!chips.length) return;
+    const row = document.createElement('span');
+    row.className = 'board-chips' + (slot ? ' ' + slot : '');
+    row.dataset.count = chips.length;
+    row.setAttribute('aria-hidden', 'true');
+    row.append(...chips);
+    document.getElementById(zoneId).appendChild(row);
 }
 
-function addBoardChip(zoneId, amount, options = {}) {
-    const zone = document.getElementById(zoneId);
-    if (!zone) return;
-    const stack = buildBoardChip(amount, options);
-    if (stack) zone.appendChild(stack);
+function flatAndOdds(amount, odds, tag) {
+    if (amount <= 0) return [];
+    return odds > 0 ? [buildChip(amount, { tag }), buildChip(odds, { odds: true })] : [buildChip(amount, { tag })];
 }
 
 function updateBoardChips() {
-    document.querySelectorAll('.board-chip-stack, .board-chip-row').forEach(el => el.remove());
+    document.querySelectorAll('.board-chips').forEach((el) => el.remove());
 
-    addBoardChip('passLineBtn', bets.passLine, { odds: oddsBets.passLine });
-    addBoardChip('dontPassBtn', bets.dontPass, { odds: oddsBets.dontPass, kind: 'dont' });
-    addBoardChip('fieldBoardBtn', bets.field);
+    addBoardChips('passLineBtn', flatAndOdds(bets.passLine, oddsBets.passLine));
+    addBoardChips('dontPassBtn', flatAndOdds(bets.dontPass, oddsBets.dontPass));
+    addBoardChips('fieldBoardBtn', flatAndOdds(bets.field, 0));
+    CENTER_BETS.forEach((bt) => addBoardChips(bt + 'TileBtn', flatAndOdds(bets[bt], 0)));
 
-    const centerKeys = ['any7','anyCraps','craps2','craps3','craps12','yo11','hard4','hard6','hard8','hard10'];
-    const centerTotal = centerKeys.reduce((sum, key) => sum + bets[key], 0);
-    const centerCount = centerKeys.filter(key => bets[key] > 0).length;
-    addBoardChip('centerBoardBtn', centerTotal, { note: centerCount + ' bet' + (centerCount === 1 ? '' : 's') });
-
-    [4, 5, 6, 8, 9, 10].forEach(num => {
-        const zone = document.getElementById('boardPlace' + num + 'Btn');
-        if (zone) zone.classList.toggle('point-on', point === num);
-
-        // Gather every bet riding on this number and lay them out in a row so
-        // place / come / don't-come are each visible side by side, not stacked.
-        const numberChips = [];
-        if (bets['place' + num] > 0) {
-            numberChips.push({ amount: bets['place' + num], options: { variant: 'place', note: 'Place' } });
-        }
-        comeBets.filter(bet => bet.point === num).forEach(bet => {
-            numberChips.push({ amount: bet.amount, options: { variant: 'come', odds: bet.odds, note: 'Come' } });
-        });
-        dontComeBets.filter(bet => bet.point === num).forEach(bet => {
-            numberChips.push({ amount: bet.amount, options: { variant: 'dont-come', kind: 'dont', odds: bet.odds, note: 'DC' } });
-        });
-
-        if (numberChips.length && zone) {
-            const row = document.createElement('span');
-            row.className = 'board-chip-row chips-' + Math.min(numberChips.length, 4);
-            numberChips.forEach(chip => {
-                const el = buildBoardChip(chip.amount, chip.options);
-                if (el) row.appendChild(el);
-            });
-            zone.appendChild(row);
-        }
+    PLACE_NUMBERS.forEach((num) => {
+        const zoneId = 'boardPlace' + num + 'Btn';
+        document.getElementById(zoneId).classList.toggle('point-on', point === num);
+        // As on a real table: Don't Come sits behind the number, Come and Place in front.
+        addBoardChips(zoneId, dontComeBets.filter((bet) => bet.point === num)
+            .flatMap((bet) => flatAndOdds(bet.amount, bet.odds, 'DC')), 'behind');
+        addBoardChips(zoneId, [
+            ...flatAndOdds(bets['place' + num], 0),
+            ...comeBets.filter((bet) => bet.point === num).flatMap((bet) => flatAndOdds(bet.amount, bet.odds, 'C'))
+        ]);
     });
 
-    const waitingCome = comeBets
-        .filter(bet => !bet.point)
-        .reduce((sum, bet) => sum + bet.amount, 0);
-    const waitingDontCome = dontComeBets
-        .filter(bet => !bet.point)
-        .reduce((sum, bet) => sum + bet.amount, 0);
-    addBoardChip('comeBtn', waitingCome);
-    addBoardChip('dontComeBtn', waitingDontCome, { kind: 'dont' });
+    const waiting = (list) => list.filter((bet) => !bet.point).reduce((sum, bet) => sum + bet.amount, 0);
+    addBoardChips('comeBtn', flatAndOdds(waiting(comeBets), 0));
+    addBoardChips('dontComeBtn', flatAndOdds(waiting(dontComeBets), 0));
+}
+
+function buildBetPill(name, amount, odds, { onOdds, onClear }) {
+    const pill = document.createElement('div');
+    pill.className = 'bet-pill';
+    const label = document.createElement('span');
+    label.textContent = name + ' ';
+    const value = document.createElement('strong');
+    value.textContent = '$' + amount + (odds > 0 ? ' + $' + odds : '');
+    label.appendChild(value);
+    pill.appendChild(label);
+    if (onOdds) {
+        const oddsButton = document.createElement('button');
+        oddsButton.type = 'button';
+        oddsButton.textContent = 'Odds';
+        oddsButton.setAttribute('aria-label', 'Manage odds for ' + name);
+        oddsButton.onclick = onOdds;
+        pill.appendChild(oddsButton);
+    }
+    // Contract bets can't come down, so they get no clear button.
+    if (onClear) {
+        const clearButton = document.createElement('button');
+        clearButton.type = 'button';
+        clearButton.className = 'pill-clear';
+        clearButton.textContent = '\u2715';
+        clearButton.setAttribute('aria-label', 'Clear ' + name);
+        clearButton.onclick = onClear;
+        pill.appendChild(clearButton);
+    }
+    return pill;
 }
 
 function updateActiveBetsStrip() {
-    const strip = document.getElementById('activeBetsStrip');
-    strip.innerHTML = '';
-    const allBetKeys = Object.keys(bets);
-    allBetKeys.forEach(bt => {
-        if (bets[bt] > 0) {
-            const chip = document.createElement('div');
-            chip.className = 'bet-chip';
-            let text = betNames[bt] + ': $' + bets[bt];
-            if (oddsBets[bt] > 0) text += ' +$' + oddsBets[bt];
-            chip.append(document.createTextNode(text + ' '));
-            if (canManageOdds(bt)) {
-                const oddsButton = document.createElement('button');
-                oddsButton.type = 'button';
-                oddsButton.className = 'chip-odds';
-                oddsButton.textContent = 'Odds';
-                oddsButton.setAttribute('aria-label', 'Manage odds for ' + betNames[bt]);
-                oddsButton.onclick = () => openOddsModal(bt);
-                chip.appendChild(oddsButton);
-            }
-            const clearButton = document.createElement('button');
-            clearButton.type = 'button';
-            clearButton.className = 'chip-x';
-            clearButton.textContent = '\u2715';
-            clearButton.setAttribute('aria-label', 'Clear ' + betNames[bt]);
-            clearButton.disabled = !canClearBet(bt);
-            clearButton.onclick = () => clearBet(bt);
-            chip.appendChild(clearButton);
-            strip.appendChild(chip);
-        }
+    const pills = Object.keys(bets).filter((bt) => bets[bt] > 0).map((bt) =>
+        buildBetPill(betNames[bt], bets[bt], oddsBets[bt] || 0, {
+            onOdds: canManageOdds(bt) ? () => openOddsModal(bt) : null,
+            onClear: canClearBet(bt) ? () => clearBet(bt) : null
+        }));
+    [[comeBets, 'come', 'Come'], [dontComeBets, 'dontCome', "Don't Come"]].forEach(([list, betType, name]) => {
+        const isDontCome = betType === 'dontCome';
+        list.forEach((bet, i) => {
+            pills.push(buildBetPill(name + (bet.point ? ' ' + bet.point : ''), bet.amount, bet.odds, {
+                onOdds: canManageOdds(betType, bet.id) ? () => openOddsModal(betType, bet.id) : null,
+                onClear: canClearComeBet(i, isDontCome) ? () => clearComeBet(i, isDontCome) : null
+            }));
+        });
     });
-    // Come bets
-    comeBets.forEach((bet, i) => {
-        const chip = document.createElement('div');
-        chip.className = 'bet-chip';
-        let text = 'Come';
-        if (bet.point) text += ' ' + bet.point;
-        else text += ' (new)';
-        text += ': $' + bet.amount;
-        if (bet.odds > 0) text += ' +$' + bet.odds;
-        chip.append(document.createTextNode(text + ' '));
-        if (canManageOdds('come', bet.id)) {
-            const oddsButton = document.createElement('button');
-            oddsButton.type = 'button';
-            oddsButton.className = 'chip-odds';
-            oddsButton.textContent = 'Odds';
-            oddsButton.setAttribute('aria-label', 'Manage odds for ' + text);
-            oddsButton.onclick = () => openOddsModal('come', bet.id);
-            chip.appendChild(oddsButton);
-        }
-        const clearButton = document.createElement('button');
-        clearButton.type = 'button';
-        clearButton.className = 'chip-x';
-        clearButton.textContent = '\u2715';
-        clearButton.setAttribute('aria-label', 'Clear ' + text);
-        clearButton.disabled = !canClearComeBet(i, false);
-        clearButton.onclick = () => clearComeBet(i, false);
-        chip.appendChild(clearButton);
-        strip.appendChild(chip);
-    });
-    // Don't Come bets
-    dontComeBets.forEach((bet, i) => {
-        const chip = document.createElement('div');
-        chip.className = 'bet-chip';
-        let text = "DC";
-        if (bet.point) text += ' ' + bet.point;
-        else text += ' (new)';
-        text += ': $' + bet.amount;
-        if (bet.odds > 0) text += ' +$' + bet.odds;
-        chip.append(document.createTextNode(text + ' '));
-        if (canManageOdds('dontCome', bet.id)) {
-            const oddsButton = document.createElement('button');
-            oddsButton.type = 'button';
-            oddsButton.className = 'chip-odds';
-            oddsButton.textContent = 'Odds';
-            oddsButton.setAttribute('aria-label', 'Manage odds for ' + text);
-            oddsButton.onclick = () => openOddsModal('dontCome', bet.id);
-            chip.appendChild(oddsButton);
-        }
-        const clearButton = document.createElement('button');
-        clearButton.type = 'button';
-        clearButton.className = 'chip-x';
-        clearButton.textContent = '\u2715';
-        clearButton.setAttribute('aria-label', 'Clear ' + text);
-        clearButton.disabled = !canClearComeBet(i, true);
-        clearButton.onclick = () => clearComeBet(i, true);
-        chip.appendChild(clearButton);
-        strip.appendChild(chip);
-    });
+    document.getElementById('activeBetsStrip').replaceChildren(...pills);
 }
 
 function updateMaxOddsButton() {
@@ -1090,33 +867,53 @@ function updateRollButton() {
 }
 
 // ── Roll Dice ──
-// Throw the felt dice along a fresh random path each roll: random entry point,
-// 2–3 bounces, random spin direction/speed. Ends upright and centered (rotation
-// a multiple of 360) so the resting state matches the dice's base transform.
-function animateFeltDiceThrow() {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+const THROW_MS = 900;
+
+function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Throw both dice from the player's side of the felt off the back wall, let
+// them land and sit for a moment, then bring them home to the readout. The path
+// is random each roll; the cubes always finish on the values already rolled.
+function throwDice(values) {
     const rnd = (min, max) => min + Math.random() * (max - min);
-    ['feltDie1', 'feltDie2'].forEach((id) => {
+    const felt = document.getElementById('felt').getBoundingClientRect();
+    const total = THROW_MS + 1000;
+    const landX = rnd(0.4, 0.6);
+    const landY = rnd(0.6, 0.7);
+
+    ['feltDie1', 'feltDie2'].forEach((id, i) => {
         const die = document.getElementById(id);
-        if (!die || typeof die.animate !== 'function') return;
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        const frames = [{ x: rnd(-130, 130), y: rnd(-178, -120), r: rnd(-50, 50), s: 0.88 }];
-        let rot = frames[0].r;
-        const bounces = 2 + Math.floor(Math.random() * 2); // 2 or 3
-        for (let i = 0; i < bounces; i++) {
-            rot += dir * rnd(150, 290);
-            frames.push({ x: rnd(-120, 120), y: rnd(-110, 78), r: rot, s: rnd(0.98, 1.08) });
-        }
-        rot += dir * rnd(120, 240);
-        frames.push({ x: 0, y: 0, r: Math.round(rot / 360) * 360, s: 1 });
-        const keyframes = frames.map((f) => ({
-            transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px) rotate(${Math.round(f.r)}deg) scale(${f.s.toFixed(2)})`
-        }));
-        die.animate(keyframes, {
-            duration: 760 + Math.round(rnd(0, 150)),
-            easing: 'cubic-bezier(0.2, 0.68, 0.16, 1)',
-            fill: 'none'
-        });
+        const cube = die.querySelector('.cube');
+        [die, cube].forEach((el) => el.getAnimations().forEach((animation) => animation.cancel()));
+
+        const home = die.getBoundingClientRect();
+        const side = i === 0 ? -1 : 1;
+        const spread = side * home.width * rnd(0.85, 1.2);
+        // x and y are fractions of the felt, turned into offsets from home.
+        const at = (x, y, turn, scale, shiftX = 0) => {
+            const dx = felt.left + felt.width * x + shiftX - (home.left + home.width / 2);
+            const dy = felt.top + felt.height * y - (home.top + home.height / 2);
+            return `translate(${Math.round(dx)}px, ${Math.round(dy)}px) rotate(${Math.round(turn)}deg) scale(${scale})`;
+        };
+        const turn = rnd(-28, 28);
+        const landed = at(landX, landY, turn, 1.35, spread);
+        die.animate([
+            { transform: at(rnd(0.35, 0.65), 1.05, side * 200, 1.7), offset: 0, easing: 'ease-out' },
+            { transform: at(rnd(0.25, 0.75), 0.08, side * 90, 1.2), offset: 0.38 * THROW_MS / total, easing: 'ease-in-out' },
+            { transform: at(rnd(0.3, 0.7), 0.42, side * 40, 1.5), offset: 0.68 * THROW_MS / total, easing: 'ease-out' },
+            { transform: landed, offset: THROW_MS / total },
+            { transform: landed, offset: (THROW_MS + 650) / total, easing: 'ease-in-out' },
+            { transform: 'translate(0, 0) rotate(0deg) scale(1)', offset: 1 }
+        ], { duration: total });
+
+        const direction = Math.random() < 0.5 ? 360 : -360;
+        renderDie(id, values[i]);
+        cube.animate([
+            { transform: cubeTransform(values[i], direction * 3, -direction * 2) },
+            { transform: cubeTransform(values[i]) }
+        ], { duration: THROW_MS, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' });
     });
 }
 
@@ -1142,34 +939,24 @@ function rollDice() {
     isRolling = true;
     updateRollButton();
     setStatus('Rolling...');
-    const stage = document.getElementById('diceStage');
-    if (stage) {
-        stage.classList.remove('settle');
-        stage.classList.add('show', 'rolling');
-        animateFeltDiceThrow();
-    }
+    showRollNet(0);
+    document.getElementById('rollTotal').textContent = '';
 
-    let rolls = 0;
-    const interval = setInterval(() => {
-        const a = Math.floor(Math.random() * 6) + 1;
-        const b = Math.floor(Math.random() * 6) + 1;
-        renderDie('feltDie1', a);
-        renderDie('feltDie2', b);
-        rolls++;
-        if (rolls >= 12) { clearInterval(interval); finalizeRoll(); }
-    }, 70);
-}
-
-function finalizeRoll() {
     const d1 = Math.floor(Math.random() * 6) + 1;
     const d2 = Math.floor(Math.random() * 6) + 1;
+    const still = prefersReducedMotion();
+    if (!still) throwDice([d1, d2]);
+    setTimeout(() => finalizeRoll(d1, d2), still ? 250 : THROW_MS);
+}
+
+function finalizeRoll(d1, d2) {
+    const total = d1 + d2;
     renderDie('feltDie1', d1);
     renderDie('feltDie2', d2);
-    const stage = document.getElementById('diceStage');
-    if (stage) {
-        stage.classList.remove('rolling');
-        stage.classList.add('settle');
-        // Dice stay on the table showing the result until the next roll.
+    recordRoll(total, total === 7 ? 'seven' : total === point ? 'made' : '');
+    if (!prefersReducedMotion()) {
+        document.getElementById('boardPlace' + total + 'Btn')
+            ?.animate([{ backgroundColor: 'rgba(232, 199, 115, 0.55)' }, {}], { duration: 1100, easing: 'ease-out' });
     }
     resolveRoll(d1, d2);
     isRolling = false;
@@ -1220,7 +1007,6 @@ function resolveRoll(d1, d2) {
             point = total;
             isComeOutRoll = false;
             justEstablishedPoint = true;
-            document.getElementById('pointDisplay').textContent = '';
             messages.push('Point is ' + point);
         }
     }
@@ -1371,10 +1157,10 @@ function resolveRoll(d1, d2) {
 
     const statusMsg = messages.length > 0
         ? messages.join(' \u2022 ')
-        : (isComeOutRoll ? 'Place bets & roll' : 'Rolled ' + total);
+        : 'Rolled ' + total;
     setStatus(statusMsg);
     const netRoll = winnings - resolvedStake;
-    showRollResultAnimation(netRoll);
+    showRollNet(netRoll);
     showOutcomeAnimation(netRoll);
     if (casinoProfile && resolvedStake > 0) {
         casinoProfile.recordSession('craps', {
@@ -1398,7 +1184,6 @@ function resetPassLineRound() {
     // Only clear Pass Line related bets, keep Come/Don't Come
     point = null;
     isComeOutRoll = true;
-    document.getElementById('pointDisplay').textContent = '';
 
     // Clear only Pass Line and Don't Pass
     bets.passLine = 0; bets.dontPass = 0;
@@ -1409,7 +1194,6 @@ function resetRound() {
     clearPendingPointPopups();
     point = null;
     isComeOutRoll = true;
-    document.getElementById('pointDisplay').textContent = '';
 
     // Clear line bets
     bets.passLine = 0; bets.dontPass = 0;
@@ -1506,7 +1290,7 @@ function showNextPointPopup() {
     const btnWrap = document.getElementById('popupOddsButtons');
     let html = '';
     for (let m = 1; m <= maxMult; m++) {
-        html += '<button class="odds-btn" onclick="takeOddsFromPopup(' + m + ')">' + m + 'x</button>';
+        html += '<button class="btn" onclick="takeOddsFromPopup(' + m + ')">' + m + 'x</button>';
     }
     btnWrap.innerHTML = html;
     btnWrap.dataset.count = String(maxMult);
@@ -1591,6 +1375,9 @@ function __setGameState(state) {
 }
 
 // ── Initialize ──
+renderDie('feltDie1', 6);
+renderDie('feltDie2', 5);
+renderMiniDice();
 selectChip(selectedChip);
 updateBalance();
 updateAllDisplays();

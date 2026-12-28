@@ -1,1860 +1,1556 @@
+/* Craps table. Palette and type come from /shared/casino-theme.css.
+ *
+ * Three layouts share one set of markup:
+ *   default     phones and portrait tablets: HUD, felt, controls in a column;
+ *               the props open as a sheet
+ *   landscape   short landscape screens: felt on the left, everything else in
+ *               a side column
+ *   desktop     full craps layout: the line bets wrap the corner and the props
+ *               are printed on the felt
+ * All three fit one screen; the felt takes whatever height is left. */
 :root {
-    --felt: #0e3b2e;
-    --felt-deep: #071b15;
-    --felt-mid: #145040;
-    --felt-line: #e9e4d0;
-    --rail: #1a120b;
-    --brass: #c9a24b;
-    --dark-side: #7a1f2b;
-    --win: #46c28e;
-    --loss: #d8615a;
-    --ink: #07100c;
-    --cream: #f7f1df;
-    --muted: rgba(247, 241, 223, 0.68);
-    --line-soft: rgba(233, 228, 208, 0.22);
-    --font-display: "Roboto Condensed", Impact, sans-serif;
-    --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    /* Table column width; widened on large screens so desktop doesn't feel like a phone app. */
-    --app-col: 430px;
+    --felt-dark: #0f4229;
+    --line: rgba(245, 235, 216, 0.82);
+    --panel: rgba(7, 20, 14, 0.96);
+    --hairline: rgba(var(--gold-rgb), 0.28);
+    --win: #7fd9ab;
+    --loss: #f0958b;
+    --dont: #ff9f92;
+    --die: 34px;
+    --chip: 32px;
+    --num: 1.9rem;
+    --tray: 142px; /* chip tray and roll row, kept clear of the props sheet */
+    --side: clamp(210px, 31vw, 320px);
 }
 
+* {
+    box-sizing: border-box;
+}
+
+/* A plain color for Safari to continue beside the page. */
 html {
-    background: var(--ink);
+    background: #130d09;
+    color-scheme: dark;
 }
 
 body {
     min-width: 320px;
-    min-height: 100vh;
     margin: 0;
     background:
-        radial-gradient(circle at 50% 0%, rgba(201, 162, 75, 0.13), transparent 34%),
-        linear-gradient(180deg, #0b120e 0%, #07100c 100%);
+        radial-gradient(circle at 8% 5%, rgba(var(--gold-rgb), 0.14), transparent 26%),
+        linear-gradient(140deg, #130d09, #2f1a10 44%, #061711) fixed;
     color: var(--cream);
-    font-family: var(--font-ui);
-    line-height: 1.35;
+    font-family: var(--font-body);
+    line-height: 1.3;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
 }
 
+h1, h2, h3, p, ol {
+    margin: 0;
+    padding: 0;
+}
+
 button {
-    appearance: none;
-    -webkit-appearance: none;
-    min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 0;
-    background: transparent;
+    background: none;
     color: inherit;
     cursor: pointer;
     font: inherit;
-    text-align: inherit;
+    touch-action: manipulation;
 }
 
-button:focus-visible,
-a:focus-visible {
-    outline: 2px solid var(--brass);
+button:disabled {
+    cursor: not-allowed;
+}
+
+:focus-visible {
+    outline: 3px solid var(--gold);
     outline-offset: 2px;
 }
 
-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.54;
+[hidden] {
+    display: none !important;
 }
 
-.craps-page {
-    display: grid;
-    width: min(100vw, var(--app-col));
-    min-height: calc(100vh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
-    min-height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
-    margin: 0 auto;
-    padding: 0;
-    background:
-        linear-gradient(90deg, rgba(233, 228, 208, 0.035) 1px, transparent 1px) 0 0 / 76px 76px,
-        #08120e;
-    box-shadow: 0 0 0 1px rgba(233, 228, 208, 0.08), 0 30px 80px rgba(0, 0, 0, 0.42);
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
-.craps-page::before,
-footer {
+/* The HUD shows the bankroll beside its reset. */
+.casino-header [data-role="bankroll-wrap"] {
     display: none;
 }
 
+/* ── Page frame ── */
 .craps-app {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    align-content: start;
-    gap: 0;
-    min-height: calc(100vh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
-    min-height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(100%, 720px);
+    height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
+    min-height: 500px;
+    margin: 0 auto;
 }
 
-.craps-app::before {
-    display: none;
+.btn {
+    display: inline-grid;
+    grid-auto-flow: column;
+    place-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--cream);
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
+@media (hover: hover) {
+    .btn:hover:not(:disabled) {
+        border-color: rgba(var(--gold-rgb), 0.6);
+        background: rgba(var(--gold-rgb), 0.14);
+    }
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn:disabled {
+    border-color: rgba(var(--gold-rgb), 0.14);
+    background: none;
+    color: rgba(245, 235, 216, 0.4);
+}
+
+.btn.primary,
+.btn.roll-btn {
+    border-color: var(--gold);
+    background: linear-gradient(#f0d48a, var(--gold-deep));
+    color: #1d1407;
+    font-weight: 800;
+}
+
+@media (hover: hover) {
+    .btn.primary:hover:not(:disabled),
+    .btn.roll-btn:hover:not(:disabled) {
+        background: linear-gradient(#f7e0a2, #d6ad59);
+    }
+}
+
+.btn.roll-btn {
+    font-size: 1.1rem;
+}
+
+.btn.roll-btn:disabled {
+    opacity: 0.55;
+}
+
+.btn.danger {
+    color: var(--loss);
+}
+
+/* ── HUD ── */
 .hud {
     position: relative;
-    z-index: 2;
+    z-index: 5; /* the dice fly from here over the felt */
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "phase bank rules"
+        "roll roll roll";
+    align-items: center;
+    gap: 6px 12px;
+    padding: 6px 12px 8px;
+}
+
+.phase {
+    grid-area: phase;
+    display: flex;
     align-items: center;
     gap: 8px;
-    padding: max(10px, env(safe-area-inset-top)) 12px 8px;
-    border-bottom: 1px solid rgba(201, 162, 75, 0.32);
-    background: rgba(8, 16, 12, 0.96);
 }
 
-.icon-btn {
-    display: grid;
-    min-width: 62px;
-    width: auto;
-    height: 44px;
-    place-items: center;
-    padding: 0 10px;
-    border: 1px solid var(--line-soft);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--cream);
-    font-size: 0.72rem;
-    font-weight: 900;
-    text-align: center;
-    text-decoration: none;
-}
-
-.hud-actions {
-    display: flex;
-    grid-column: 3;
-    grid-row: 1;
-    gap: 7px;
-    margin: 0;
-}
-
-.bankroll-block {
-    display: grid;
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    justify-items: center;
-    gap: 1px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-}
-
-.bankroll-block span,
-.phase-strip span,
-.felt em,
-.prop-grid small,
-.bet-btn .amt,
-.bet-info {
-    color: var(--muted);
-    font-size: 0.62rem;
-    font-weight: 850;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.bankroll-block strong {
-    color: var(--brass);
+.phase strong {
     font-family: var(--font-display);
-    font-size: 1.7rem;
-    font-weight: 900;
-    line-height: 1;
+    font-size: 1.15rem;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
 }
 
-.phase-strip {
+.puck,
+.point-on::before {
     display: grid;
-    grid-column: 1;
-    grid-row: 1;
-    grid-template-columns: auto auto;
-    align-items: center;
-    justify-content: start;
-    gap: 6px;
-    min-width: 0;
-    min-height: 38px;
-    padding: 0 8px;
-    border: 1px solid rgba(201, 162, 75, 0.28);
-    border-radius: 999px;
-    background: rgba(201, 162, 75, 0.08);
-}
-
-.phase-strip strong {
-    font-family: var(--font-display);
-    font-size: 0.78rem;
-    font-weight: 900;
-    letter-spacing: 0.05em;
-}
-
-.phase-strip span:last-child {
-    display: none;
-}
-
-.puck {
-    display: grid;
-    width: 36px;
-    height: 24px;
     place-items: center;
-    border: 2px solid var(--brass);
-    border-radius: 999px;
-    font-size: 0.58rem;
-    font-weight: 950;
-    letter-spacing: 0.08em;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font: 900 0.62rem/1 var(--font-body);
+    letter-spacing: 0.02em;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
 }
 
 .puck.off {
-    background: #090909;
+    border: 2px solid #6d6a62;
+    background: #111;
     color: #fff;
 }
 
-.puck.on {
-    background: #f7f1df;
+.puck.on,
+.point-on::before {
+    border: 2px solid #111;
+    outline: 2px solid #fff;
+    outline-offset: -1px;
+    background: #fff;
     color: #111;
 }
 
-.felt {
-    position: relative;
-    z-index: 1;
+.bankroll {
+    grid-area: bank;
     display: grid;
-    align-self: start;
-    height: max-content;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto 56px 88px auto 48px;
-    align-content: start;
-    gap: 5px;
-    min-width: 0;
-    padding: 10px;
-    padding-bottom: 5px;
-    overflow: hidden;
-    border: 10px solid var(--rail);
-    border-top-width: 8px;
-    background:
-        linear-gradient(90deg, rgba(233, 228, 208, 0.035) 1px, transparent 1px) 0 0 / 28px 28px,
-        linear-gradient(0deg, rgba(233, 228, 208, 0.025) 1px, transparent 1px) 0 0 / 28px 28px,
-        radial-gradient(circle at 50% 45%, rgba(35, 101, 78, 0.72), transparent 46%),
-        var(--felt);
-    box-shadow:
-        inset 0 0 0 2px rgba(201, 162, 75, 0.35),
-        inset 0 22px 60px rgba(255, 255, 255, 0.04),
-        inset 0 -38px 80px rgba(0, 0, 0, 0.28);
-}
-
-.box-row {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 5px;
-}
-
-.box-zone,
-.felt-band,
-.field-band,
-.dont-pass-band,
-.pass-line-band {
-    position: relative;
-    display: grid;
-    width: 100%;
-    min-height: 48px;
-    place-items: center;
-    overflow: hidden;
-    border: 2px solid rgba(233, 228, 208, 0.88);
-    border-radius: 6px;
-    background: rgba(5, 25, 18, 0.38);
-    color: var(--felt-line);
-    box-shadow: none;
-    text-align: center;
-}
-
-.box-zone {
-    min-height: 86px;
-    align-content: start;
-    gap: 2px;
-    padding: 9px 3px 4px;
-}
-
-.box-zone:hover,
-.box-zone:focus-visible,
-.felt-band:hover,
-.felt-band:focus-visible,
-.field-band:hover,
-.field-band:focus-visible,
-.dont-pass-band:hover,
-.dont-pass-band:focus-visible,
-.pass-line-band:hover,
-.pass-line-band:focus-visible,
-.drawer-trigger:hover,
-.drawer-trigger:focus-visible {
-    filter: brightness(1.08);
-    transform: none;
-}
-
-.box-zone.point-on {
-    border-color: var(--brass);
-    box-shadow: inset 0 0 0 2px rgba(201, 162, 75, 0.32), 0 0 20px rgba(201, 162, 75, 0.24);
-}
-
-.box-zone.point-on::after {
-    content: "ON";
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    display: grid;
-    width: 21px;
-    height: 21px;
-    place-items: center;
-    border-radius: 50%;
-    background: #f7f1df;
-    color: #111;
-    font-size: 0.5rem;
-    font-weight: 950;
-}
-
-.box-zone span,
-.felt-band span,
-.field-band strong,
-.dont-pass-band span,
-.pass-line-band span {
-    position: relative;
-    z-index: 1;
-    color: var(--felt-line);
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    line-height: 1;
-    text-transform: uppercase;
-}
-
-.box-zone .num {
-    font-family: var(--font-display);
-    font-size: 1rem;
-    letter-spacing: 0.06em;
-    line-height: 1;
-}
-
-.box-zone small {
-    color: rgba(233, 228, 208, 0.75);
-    font-size: 0.58rem;
-    font-weight: 850;
-}
-
-.felt em {
-    position: absolute;
-    right: 5px;
-    bottom: 4px;
-    opacity: 0;
-}
-
-.felt-band {
-    min-height: 56px;
-}
-
-.come-band {
-    grid-column: 1;
-    grid-row: 2;
-}
-
-.come-band span {
-    font-size: 1.38rem;
-    letter-spacing: 0.12em;
-}
-
-.dont-come-band {
-    grid-column: 2;
-    grid-row: 2;
-    min-height: 56px;
-}
-
-.dark-side {
-    border-color: rgba(233, 228, 208, 0.7);
-    background: color-mix(in srgb, var(--dark-side) 42%, rgba(5, 25, 18, 0.5));
-}
-
-.field-band {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    grid-template-columns: 54px minmax(0, 1fr) 54px;
-    grid-template-rows: auto auto;
+    grid-template-columns: auto auto;
+    align-items: center;
     column-gap: 8px;
-    row-gap: 1px;
-    min-height: 88px;
-    align-content: center;
-    padding: 7px 10px;
+    line-height: 1.1;
 }
 
-.field-band.bet-btn strong {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: center;
-    font-size: 1.75rem;
-    letter-spacing: 0.16em;
-}
-
-.field-numbers {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: end;
-    justify-self: center;
-    color: rgba(233, 228, 208, 0.78);
-    font-family: var(--font-display);
-    font-size: 0.92rem;
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-}
-
-.field-double {
-    display: grid;
-    grid-row: 1 / span 2;
-    align-content: center;
-    justify-items: center;
-    gap: 2px;
-    min-width: 0;
-    color: var(--brass);
-}
-
-.field-double-left {
-    grid-column: 1;
-}
-
-.field-double-right {
-    grid-column: 3;
-}
-
-.field-double-number {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border: 2px solid var(--brass);
-    border-radius: 50%;
-    color: var(--brass);
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 900;
-    line-height: 1;
-}
-
-.field-double small {
-    color: var(--brass);
-    font-size: 0.46rem;
-    font-weight: 950;
-    letter-spacing: 0.05em;
-    line-height: 1;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.field-band .amt {
-    display: none;
-}
-
-.line-zone {
-    display: grid;
-    align-self: start;
-    grid-column: 1 / -1;
-    grid-row: 4;
-    grid-template-rows: 50px 72px;
-    gap: 7px;
-    height: 129px;
-    min-height: 129px;
-}
-
-.dont-pass-band {
-    grid-row: 1;
-    min-height: 50px;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    padding-inline: 12px;
-}
-
-.dont-pass-band small:not(.amt) {
-    display: grid;
-    min-width: 46px;
-    min-height: 24px;
-    place-items: center;
-    border: 1px solid rgba(233, 228, 208, 0.45);
-    border-radius: 4px;
-    color: rgba(233, 228, 208, 0.78);
-    font-size: 0.66rem;
-    font-weight: 900;
-}
-
-.pass-line-band {
-    grid-row: 2;
-    min-height: 72px;
-    overflow: visible;
-    border-color: var(--felt-line);
-    border-radius: 0 0 24px 24px;
-    background: rgba(5, 25, 18, 0.52);
-}
-
-.dont-pass-band.bet-btn .label {
-    font-size: 1.25rem;
-}
-
-.pass-line-band.bet-btn .label {
-    font-size: 1.9rem;
-}
-
-.drawer-row {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-row: 5;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
-}
-
-.drawer-row .center-zone {
-    grid-column: auto;
-    grid-row: auto;
-}
-
-.drawer-trigger {
-    position: relative;
-    display: grid;
-    min-height: 48px;
-    place-items: center;
-    padding: 0 4px;
-    border: 1px solid rgba(201, 162, 75, 0.42);
-    border-radius: 14px;
-    background: rgba(8, 16, 12, 0.76);
-    color: var(--brass);
-    font-size: 0.92rem;
-    font-weight: 900;
-    line-height: 1.05;
-    text-align: center;
-}
-
-.drawer-trigger small {
-    display: block;
+.bankroll-label {
     color: var(--muted);
-    font-size: 0.55rem;
-    font-weight: 850;
+    font-size: 0.68rem;
+    font-weight: 600;
 }
 
-.disabled,
-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.42;
-    pointer-events: none;
+.bankroll strong {
+    grid-column: 1;
+    color: var(--gold);
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
 }
 
-.control-deck {
-    position: relative;
-    z-index: 2;
+.reset-btn,
+.rules-btn {
+    min-height: 40px;
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(var(--gold-rgb), 0.45);
+    text-underline-offset: 4px;
+}
+
+.reset-btn {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.reset-btn:hover,
+.rules-btn:hover {
+    color: var(--cream);
+    text-decoration-color: var(--gold);
+}
+
+.rules-btn {
+    grid-area: rules;
+}
+
+/* ── Readout: the dice, the total and the call ── */
+.readout {
+    grid-area: roll;
     display: grid;
-    gap: 8px;
-    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgba(201, 162, 75, 0.32);
-    background: rgba(8, 16, 12, 0.98);
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    height: 74px; /* fixed, so a long call never moves the felt */
+    padding: 4px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--panel);
 }
 
-.dice-result {
-    display: none;
-}
-
-.dice-result::before {
-    display: none;
-}
-
-.dice {
+.dice-bay {
     display: flex;
-    gap: 6px;
+    gap: 10px;
+    padding: 2px 4px;
 }
 
 .die {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    width: 34px;
-    height: 34px;
-    padding: 4px;
-    place-items: stretch;
-    border: 0;
-    border-radius: 9px;
-    background: #f7f1df;
-    color: #0a1510;
-    font-weight: 950;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.32);
+    position: relative;
+    width: var(--die);
+    height: var(--die);
+    perspective: 420px;
 }
 
-.die-dot {
-    align-self: center;
-    justify-self: center;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #0a1510;
-}
-
-.die-dot.hidden {
-    opacity: 0;
-}
-
-.dice.rolling .die {
-    animation: tumble 520ms ease;
-}
-
-/* Dice thrown onto the felt: tumble across the table, then settle on the number. */
-.dice-stage {
+.cube {
     position: absolute;
     inset: 0;
-    z-index: 6;
+    transform-origin: 50% 50%;
+    transform-style: preserve-3d;
+    scale: 0.88; /* the near face projects larger than the box */
+}
+
+.die-face {
     display: grid;
-    place-items: end center;
-    /* Rest on the FIELD band, clear of the DON'T PASS / PASS LINE labels below. */
-    padding-bottom: 205px;
-    pointer-events: none;
-    opacity: 1;
-}
-
-.dice-stage .felt-dice {
-    display: flex;
-    gap: 14px;
-}
-
-.dice-stage .die {
-    width: 52px;
-    height: 52px;
-    padding: 7px;
-    border-radius: 12px;
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.6);
-}
-
-.dice-stage .die-dot {
-    width: 8px;
-    height: 8px;
-}
-
-.dice-stage.settle .die {
-    animation: dieSettle 360ms ease;
-}
-
-/* The tumble path is generated per-roll in JS (animateFeltDiceThrow) so each
-   throw is different; CSS only handles the settle pop below. */
-
-@keyframes dieSettle {
-    0%   { transform: scale(1.16); }
-    55%  { transform: scale(0.94); }
-    100% { transform: scale(1); }
-}
-
-.status-bar {
-    min-height: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 750;
-    letter-spacing: 0;
-    line-height: 1.35;
-    text-align: left;
-    text-transform: none;
-}
-
-.point-display {
-    display: none;
-}
-
-.chip-tray {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.tray-chip,
-.quick-amt {
-    display: grid;
-    width: 100%;
-    min-height: 48px;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
     place-items: center;
-    border: 2px dashed rgba(255, 255, 255, 0.86);
-    border-radius: 999px;
-    background: var(--chip-color);
-    color: var(--chip-text, #fff);
-    font-size: 0.74rem;
-    font-weight: 950;
-    text-align: center;
-    box-shadow:
-        inset 0 0 0 4px rgba(255,255,255,0.82),
-        inset 0 0 0 9px rgba(0,0,0,0.2),
-        0 9px 18px rgba(0,0,0,0.3);
+    padding: 12%;
+    border-radius: 12%;
+    background: linear-gradient(135deg, #e0333b, #a50f1c);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-.tray-chip.selected {
-    border-color: var(--brass);
-    transform: translateY(-4px);
-    box-shadow:
-        0 0 0 3px rgba(201, 162, 75, 0.34),
-        inset 0 0 0 4px rgba(255,255,255,0.9),
-        inset 0 0 0 9px rgba(0,0,0,0.2),
-        0 13px 24px rgba(0,0,0,0.38);
+.die-face i {
+    width: 72%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fff;
 }
 
-.chip-1,
-.quick-amt:nth-child(1) { --chip-color: #f3f0e8; --chip-text: #101410; }
-.chip-5,
-.quick-amt:nth-child(2) { --chip-color: #b91c1c; --chip-text: #fff; }
-.chip-25,
-.quick-amt:nth-child(3) { --chip-color: #177245; --chip-text: #fff; }
-.chip-100,
-.quick-amt:nth-child(4) { --chip-color: #111827; --chip-text: #fff; }
-.chip-500 { --chip-color: #5b21b6; --chip-text: #fff; }
-
-.action-bar {
-    display: grid;
-    grid-template-columns: 0.85fr 0.85fr 1.5fr;
-    gap: 8px;
+.cube .die-face {
+    --half: calc(var(--die) / 2);
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
 }
 
-.action-bar button,
-.modal-btn,
-.close-btn,
-.odds-btn,
-.skip-btn {
-    min-height: 50px;
-    padding: 0 10px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--cream);
+.cube .face-1 { transform: translateZ(var(--half)); }
+.cube .face-2 { transform: rotateX(90deg) translateZ(var(--half)); }
+.cube .face-3 { transform: rotateY(90deg) translateZ(var(--half)); }
+.cube .face-4 { transform: rotateY(-90deg) translateZ(var(--half)); }
+.cube .face-5 { transform: rotateX(-90deg) translateZ(var(--half)); }
+.cube .face-6 { transform: rotateY(180deg) translateZ(var(--half)); }
+
+.roll-total {
+    display: none;
+    min-width: 1.25em;
+    font-family: var(--font-display);
+    font-size: 2.2rem;
     font-weight: 900;
+    font-variant-numeric: lining-nums;
+    line-height: 1;
     text-align: center;
 }
 
-.action-bar .roll-btn,
-.modal-btn.confirm,
-.odds-btn.max-btn {
-    border-color: rgba(201, 162, 75, 0.84);
-    background: linear-gradient(180deg, #d7b65d, var(--brass));
-    color: #171007;
-    font-size: 1rem;
-    text-transform: uppercase;
+/* Holds its place between rolls once there has been one. */
+.readout:has(li) .roll-total {
+    display: block;
 }
 
-.active-bets-strip {
+.call {
+    grid-column: 3;
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.call p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.roll-history {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    gap: 9px;
+    overflow: hidden;
+    color: var(--quiet);
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    list-style: none;
+}
+
+.roll-history:empty { display: none; }
+.roll-history .seven { color: var(--loss); }
+.roll-history .made { color: var(--gold); }
+
+.roll-net {
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.win { color: var(--win); }
+.loss { color: var(--loss); }
+
+/* ── Felt ── */
+.felt {
+    position: relative;
+    display: grid;
+    min-height: 0;
+    margin: 0 8px;
+    padding: 8px;
+    border: 6px solid var(--wood);
+    border-radius: 14px;
+    background: radial-gradient(ellipse at 50% 40%, #237547, var(--felt) 55%, #11472b);
+    box-shadow: inset 0 0 0 2px var(--gold-deep), 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* Cells sit 2px apart and each draws a 2px line around itself, so neighbors
+   share one printed line. */
+.layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows:
+        minmax(0, 1.6fr)
+        minmax(0, 0.8fr)
+        minmax(0, 1fr)
+        minmax(0, 0.65fr)
+        minmax(0, 0.95fr);
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    padding: 2px;
+}
+
+.numbers {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
     min-height: 0;
 }
 
-.active-bets-strip:empty {
-    display: none;
+.cell {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    box-shadow: 0 0 0 2px var(--line);
+    color: var(--cream);
+    text-align: center;
 }
 
-.bet-chip {
+@media (hover: hover) {
+    .cell:hover:not(:disabled) {
+        background-color: rgba(255, 255, 255, 0.09);
+    }
+}
+
+.cell:focus-visible {
+    z-index: 6;
+    outline-offset: -4px;
+}
+
+.cell .label,
+.num {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-variant-numeric: lining-nums;
+    line-height: 1;
+}
+
+.cell:disabled .label {
+    opacity: 0.42;
+}
+
+/* Number boxes: a slot behind the number for the puck and Don't Come chips,
+   the number itself, and a slot in front for Place and Come chips. */
+.number {
+    display: grid;
+    grid-template-rows: calc(var(--chip) + 8px) auto auto minmax(calc(var(--chip) + 8px), 1fr);
+    justify-items: center;
+}
+
+.num {
+    grid-row: 2;
+    display: grid;
+    place-items: center;
+    height: var(--num);
+    color: var(--gold);
+    font-size: var(--num);
+}
+
+.num.word {
+    font-size: calc(var(--num) * 0.64);
+}
+
+.payout {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.number .payout {
+    grid-row: 3;
+    margin-top: 3px;
+}
+
+.point-on::before {
+    content: "ON";
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    z-index: 3;
+    width: var(--chip);
+    height: var(--chip);
+    transform: translateX(-50%);
+}
+
+.point-on:has(.behind)::before {
+    left: 3px;
+    transform: none;
+}
+
+.band {
+    display: grid;
+    place-items: center;
+}
+
+.field,
+.dont-pass,
+.pass {
+    grid-column: 1 / -1;
+}
+
+.band .label {
+    font-size: clamp(1rem, 4.6vw, 1.5rem);
+    letter-spacing: 0.06em;
+}
+
+.band.come .label {
+    font-size: clamp(1.4rem, 6.4vw, 2rem);
+}
+
+.band.pass .label {
+    font-size: clamp(1.6rem, 7.6vw, 2.4rem);
+    letter-spacing: 0.1em;
+}
+
+.dont {
+    background-color: var(--felt-dark);
+    color: var(--dont);
+}
+
+.dont .label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    min-height: 30px;
-    padding: 4px 8px;
-    border: 1px solid rgba(201, 162, 75, 0.32);
-    border-radius: 999px;
-    background: rgba(201, 162, 75, 0.08);
-    color: var(--cream);
-    font-size: 0.68rem;
-    font-weight: 850;
+    gap: 14px;
 }
 
-.bet-chip .chip-x,
-.bet-chip .chip-odds {
-    min-height: 22px;
-    padding: 0 7px;
-    border-radius: 999px;
-    font-size: 0.62rem;
+.bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 700 0.72rem/1 var(--font-body);
 }
 
-.bet-chip .chip-x {
-    border: 1px solid rgba(216, 97, 90, 0.45);
-    color: #ffaaa5;
+.mini-dice {
+    display: inline-flex;
+    gap: 3px;
 }
 
-.bet-chip .chip-odds {
-    border: 1px solid rgba(201, 162, 75, 0.45);
-    color: var(--brass);
+.mini-dice .die-face {
+    width: var(--mini, 18px);
+    height: var(--mini, 18px);
+    padding: 2px;
+    border-radius: 3px;
 }
 
-.props-sheet {
-    position: fixed;
-    left: max(10px, calc((100vw - var(--app-col)) / 2 + 10px));
-    right: max(10px, calc((100vw - var(--app-col)) / 2 + 10px));
-    bottom: calc(128px + env(safe-area-inset-bottom));
-    z-index: 80;
+/* Room for chips at the right end of a band, clear of its lettering. */
+.band:has(.board-chips) {
+    padding-right: calc(var(--chip) + 8px);
+}
+
+.field {
     display: grid;
-    gap: 10px;
-    padding: 10px;
-    border: 1px solid rgba(201, 162, 75, 0.42);
-    border-radius: 18px;
-    background: rgba(8, 16, 12, 0.98);
-    box-shadow: 0 -22px 60px rgba(0, 0, 0, 0.45);
-    transform: translateY(calc(100% + 160px));
+    grid-template-columns: 58px minmax(0, 1fr) 58px;
+    align-items: center;
+    padding: 0 8px;
+}
+
+.field .board-chips {
+    right: 72px;
+}
+
+.field-center {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+
+.field .label {
+    color: var(--gold);
+    font-size: clamp(1.5rem, 7vw, 2.1rem);
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+}
+
+.field-numbers {
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.double {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+}
+
+.double b {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+    color: var(--gold);
+    font: 900 1.15rem/1 var(--font-display);
+    font-variant-numeric: lining-nums;
+}
+
+.double small {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+/* ── Chips ── */
+.chip {
+    --c: #b3202a;
+    --spot: #fff;
+    --ink-on: #fff;
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle, var(--c) 0 54%, color-mix(in srgb, var(--spot) 75%, var(--c)) 55% 59%, transparent 60%),
+        repeating-conic-gradient(from -12deg, var(--spot) 0 24deg, var(--c) 24deg 60deg);
+    color: var(--ink-on);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.chip[data-chip="1"] { --c: #f3eee1; --spot: #41618c; --ink-on: #16202e; }
+.chip[data-chip="25"] { --c: #14713f; }
+.chip[data-chip="100"] { --c: #1b1d22; }
+.chip[data-chip="500"] { --c: #5a2a9c; }
+
+.tray-chip,
+.quick-amt {
+    --size: 54px;
+    justify-self: center;
+    width: var(--size);
+    height: var(--size);
+    font-size: 0.82rem;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 3px 0 color-mix(in srgb, var(--c) 60%, #000), 0 8px 12px rgba(0, 0, 0, 0.4);
+    transition: transform 140ms ease;
+}
+
+@media (hover: hover) {
+    .tray-chip:hover {
+        transform: translateY(-2px);
+    }
+}
+
+.tray-chip.selected {
+    outline: 3px solid var(--gold);
+    outline-offset: 3px;
+    transform: translateY(-3px);
+}
+
+.board-chips {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    z-index: 4;
+    display: flex;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.number .board-chips {
+    top: auto;
+    right: auto;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.number .board-chips.behind {
+    top: 4px;
+    bottom: auto;
+}
+
+.number.point-on .board-chips.behind {
+    right: 3px;
+    left: auto;
+    transform: none;
+}
+
+.board-chip {
+    flex: none;
+    width: var(--chip);
+    height: var(--chip);
+    font-size: calc(var(--chip) * 0.32);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 4px 6px rgba(0, 0, 0, 0.45);
+    animation: chipDrop 180ms ease-out;
+}
+
+/* A taller stack shows more chip edges below the top chip. */
+.board-chip[data-stack="2"] {
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 3px 0 color-mix(in srgb, var(--c) 65%, #000), 0 6px 7px rgba(0, 0, 0, 0.45);
+}
+
+.board-chip[data-stack="3"] {
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 0 color-mix(in srgb, var(--c) 60%, #000), 0 3px 0 var(--spot), 0 5px 0 color-mix(in srgb, var(--c) 60%, #000), 0 8px 8px rgba(0, 0, 0, 0.45);
+}
+
+.board-chip + .board-chip {
+    margin-left: 3px;
+}
+
+/* Odds sit beside the bet they back, ringed in gold. */
+.board-chip.odds-chip {
+    outline: 2px solid var(--gold);
+    outline-offset: -1px;
+}
+
+.board-chip b {
+    position: absolute;
+    top: -5px;
+    left: -5px;
+    padding: 2px 3px;
+    border-radius: 4px;
+    background: var(--cream);
+    color: #16202e;
+    font-size: 0.56rem;
+    font-weight: 800;
+}
+
+/* Two or three chips still fit side by side in the narrowest number box. */
+.number .board-chips[data-count="2"] .board-chip { --chip: 26px; font-size: 0.54rem; }
+.number .board-chips[data-count="3"] .board-chip { --chip: 22px; font-size: 0.48rem; }
+.number .board-chip + .board-chip { margin-left: 1px; }
+.number .board-chips[data-count="3"] .board-chip + .board-chip { margin-left: -4px; }
+
+@keyframes chipDrop {
+    from { opacity: 0; transform: translateY(-10px) scale(1.15); }
+}
+
+/* ── Props ── */
+.props {
+    position: fixed;
+    right: 8px;
+    bottom: calc(var(--tray) + env(safe-area-inset-bottom));
+    left: 8px;
+    z-index: 80;
+    visibility: hidden;
+    max-width: 704px;
+    margin: 0 auto;
+    padding: 12px;
+    border: 6px solid var(--wood);
+    border-radius: 14px;
+    background: var(--felt);
+    box-shadow: inset 0 0 0 2px var(--gold-deep), 0 -10px 50px rgba(0, 0, 0, 0.7);
+    transform: translateY(calc(100% + var(--tray)));
+    transition: transform 220ms ease, visibility 0s 220ms;
+}
+
+.props.open {
+    visibility: visible;
+    transform: none;
     transition: transform 220ms ease;
 }
 
-.props-sheet.active,
-.props-sheet.open,
-#centerMenu.active,
-#centerMenu.open {
-    display: grid;
-    transform: translateY(0) !important;
-}
-
-.sheet-handle {
-    width: 48px;
-    height: 4px;
-    justify-self: center;
-    border-radius: 999px;
-    background: rgba(233, 228, 208, 0.32);
-}
-
-.props-sheet header {
+.props header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    margin-bottom: 12px;
 }
 
-.props-sheet header strong {
+.props header strong {
     font-family: var(--font-display);
-    font-size: 1.35rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 1.4rem;
 }
 
 .prop-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
-    padding: 0;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(92px, auto);
+    gap: 2px;
+    padding: 2px;
 }
 
-.prop-grid button {
+.prop {
     display: grid;
-    min-height: 58px;
     align-content: center;
     justify-items: center;
-    gap: 3px;
-    padding: 6px;
-    border: 1px solid var(--line-soft);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--cream);
-    font-size: 0.72rem;
-    font-weight: 900;
-    text-align: center;
+    gap: 5px;
+    padding: 4px 2px;
 }
 
-.prop-grid .label {
-    max-width: 100%;
-    color: var(--cream);
-    font-size: 0.72rem;
-    line-height: 1.05;
+.prop .label {
+    font: 700 0.76rem/1.1 var(--font-body);
 }
 
-.prop-grid .payout,
-.prop-grid .bet-info {
-    color: var(--muted);
-    font-size: 0.62rem;
-    font-weight: 850;
-}
-
-.felt .board-chip-stack {
-    position: absolute;
-    left: 50%;
-    top: auto;
-    bottom: 10px;
-    z-index: 4;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 39px;
-    min-height: 47px;
-    width: 39px;
-    height: 47px;
-    pointer-events: none;
-    transform: translateX(-50%);
-}
-
-.come-band .board-chip-stack,
-.dont-come-band .board-chip-stack {
-    bottom: 8px;
-}
-
-/* Field has a wide centered label; drop the chip to the right of FIELD (clear of
-   the word and the "12 Pays Double" marker) rather than on top of it. */
-.field-band .board-chip-stack {
-    left: 71%;
-    right: auto;
-    bottom: 12px;
-    transform: translateX(-50%);
-    width: 32px;
-    min-width: 32px;
-    height: 38px;
-    min-height: 38px;
-}
-
-.felt .field-band .chip-pile {
-    width: 32px;
-    height: 38px;
-}
-
-.felt .field-band .casino-chip {
-    width: 32px;
-    height: 32px;
-    font-size: 0.48rem;
-}
-
-.pass-line-band .board-chip-stack,
-.drawer-trigger .board-chip-stack {
-    left: auto;
-    right: 10px;
-    top: auto;
-    bottom: 6px;
-    transform: none;
-}
-
-.pass-line-band .board-chip-stack {
-    right: 14px;
-    top: 8px;
-    bottom: auto;
-}
-
-/* The Don't Pass bar is a short band; use a smaller chip centered within it,
-   sitting just left of the "Bar 12" box so it stays inside the line. */
-.dont-pass-band .board-chip-stack {
-    left: auto;
-    right: 62px;
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-    width: 32px;
-    min-width: 32px;
-    height: 36px;
-    min-height: 36px;
-}
-
-.felt .dont-pass-band .chip-pile {
-    width: 32px;
-    height: 36px;
-}
-
-.felt .dont-pass-band .casino-chip {
-    width: 32px;
-    height: 32px;
-    font-size: 0.48rem;
-}
-
-/* The box is only ~52px wide, so use a smaller chip and keep the three bet
-   positions tucked inside it (place left, come centre, don't-come right). */
-.number-zone .board-chip-stack {
-    width: 32px;
-    min-width: 32px;
-}
-
-.felt .number-zone .chip-pile {
-    width: 32px;
-}
-
-.felt .number-zone .casino-chip {
-    width: 32px;
-    height: 32px;
-    font-size: 0.48rem;
-}
-
-/* Multiple bets on one number are laid out in a centered row so place / come /
-   don't-come each stay visible side by side instead of stacked. */
-.number-zone .board-chip-row {
-    position: absolute;
-    left: 2px;
-    right: 2px;
-    bottom: 7px;
-    z-index: 4;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 3px;
-    pointer-events: none;
-}
-
-.number-zone .board-chip-row .board-chip-stack {
-    position: relative;
-    left: auto;
-    right: auto;
-    top: auto;
-    bottom: auto;
-    width: auto;
-    min-width: 0;
-    height: auto;
-    min-height: 0;
-    transform: none;
-}
-
-/* Two chips: side by side. Three+: smaller still. */
-.felt .number-zone .chips-2 .chip-pile,
-.felt .number-zone .chips-2 .casino-chip {
-    width: 22px;
-    height: 22px;
-}
-
-.felt .number-zone .chips-2 .casino-chip {
-    font-size: 0.38rem;
-}
-
-.felt .number-zone .chips-3 .chip-pile,
-.felt .number-zone .chips-3 .casino-chip,
-.felt .number-zone .chips-4 .chip-pile,
-.felt .number-zone .chips-4 .casino-chip {
-    width: 15px;
-    height: 15px;
-    font-size: 0.32rem;
-}
-
-.number-zone .board-chip-row .chip-pile {
-    height: auto;
-}
-
-.number-zone .board-chip-row .chip-note {
-    position: absolute;
-    left: 50%;
-    top: calc(100% - 1px);
-    transform: translateX(-50%);
-    font-size: 0.38rem;
-    padding: 0 2px;
-    letter-spacing: 0;
-}
-
-.felt .chip-pile {
-    position: relative;
+.prop-mark {
     display: grid;
-    width: 39px;
-    height: 47px;
-    place-items: end center;
-}
-
-.felt .casino-chip {
-    display: grid;
-    width: 39px;
-    height: 39px;
     place-items: center;
-    border: 2px dashed rgba(255, 255, 255, 0.9);
-    border-radius: 50%;
-    background: var(--chip-color, #b91c1c);
-    color: var(--chip-text, #fff);
-    font-size: 0.56rem;
-    font-style: normal;
-    font-weight: 950;
-    line-height: 1;
-    box-shadow:
-        inset 0 0 0 4px rgba(255,255,255,0.82),
-        inset 0 0 0 9px rgba(0,0,0,0.22),
-        0 9px 16px rgba(0,0,0,0.34);
-}
-
-.felt .chip-pile .casino-chip {
-    grid-area: 1 / 1;
-}
-
-.felt .casino-chip:nth-child(1) {
-    transform: translateY(0);
-}
-
-.felt .casino-chip:nth-child(2) {
-    transform: translateY(-5px);
-}
-
-.felt .casino-chip:nth-child(3) {
-    transform: translateY(-10px);
-}
-
-.odds-pile::after {
-    content: attr(data-label);
-    position: absolute;
-    left: 50%;
-    top: calc(100% - 1px);
-    color: #f4c96a;
-    font-size: 0.48rem;
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    transform: translateX(-50%);
-}
-
-.chip-note {
-    position: absolute;
-    left: 50%;
-    top: calc(100% - 1px);
-    padding: 1px 5px;
-    border: 1px solid rgba(201, 162, 75, 0.48);
-    border-radius: 999px;
-    background: rgba(8, 16, 12, 0.94);
-    color: var(--brass);
-    font-size: 0.5rem;
-    font-weight: 950;
+    height: 20px;
+    color: var(--gold);
+    font-size: 0.76rem;
+    font-weight: 800;
     white-space: nowrap;
+}
+
+.prop-mark.seven {
+    color: var(--dont);
+    font: 900 1.6rem/1 var(--font-display);
+    font-variant-numeric: lining-nums;
+}
+
+/* The chip takes the payout's place, so the bet itself stays readable. */
+.prop .board-chips {
+    top: auto;
+    right: auto;
+    bottom: 3px;
+    left: 50%;
     transform: translateX(-50%);
 }
 
+.prop:has(.board-chips) {
+    align-content: start;
+    padding-top: 12px;
+}
+
+.prop:has(.board-chips) .payout {
+    visibility: hidden;
+}
+
+.prop .board-chip {
+    --chip: 28px;
+}
+
+/* ── Win / loss call-out ── */
+.outcome {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    z-index: 7;
+    padding: 10px 24px 12px;
+    border: 2px solid currentColor;
+    border-radius: 12px;
+    background: var(--panel);
+    font: 800 2rem/1 var(--font-body);
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+}
+
+.outcome.active {
+    animation: outcome 1.5s ease-out;
+}
+
+@keyframes outcome {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
+    14%, 70% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -80%); }
+}
+
+/* ── Controls ── */
+.deck {
+    display: grid;
+    gap: 8px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+}
+
+/* Always one row tall, so placing a bet never moves the felt. */
+.active-bets {
+    display: flex;
+    gap: 6px;
+    min-height: 32px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.bet-pill {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.bet-pill strong {
+    margin-left: 3px;
+    color: var(--cream);
+    font-variant-numeric: tabular-nums;
+}
+
+.bet-pill button {
+    min-height: 32px;
+    margin-left: 6px;
+    padding: 0 6px;
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.bet-pill button:last-child {
+    margin-right: -8px;
+}
+
+.bet-pill .pill-clear {
+    min-width: 30px;
+    margin-left: 0;
+    color: var(--loss);
+}
+
+.odds-row,
+.chip-tray,
+.actions {
+    display: grid;
+    gap: 8px;
+}
+
+.odds-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.odds-row .btn {
+    min-height: 40px;
+}
+
+#centerInfo {
+    margin-left: 6px;
+    color: var(--gold);
+}
+
+.chip-tray {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px 0 4px;
+}
+
+.actions {
+    grid-template-columns: 1fr 1fr 1.8fr;
+}
+
+.actions .btn {
+    min-height: 50px;
+}
+
+/* ── Dialogs ── */
 .bet-modal,
 .point-popup {
-    background: rgba(7, 16, 12, 0.82);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    position: fixed;
+    inset: 0;
+    z-index: 11000;
+    display: none;
+    place-items: center;
+    padding: 12px;
+    background: rgba(8, 5, 3, 0.72);
+}
+
+.bet-modal.active,
+.point-popup.active {
+    display: grid;
 }
 
 .bet-modal-content,
 .point-popup-content {
-    width: min(100%, 390px);
-    border: 1px solid rgba(201, 162, 75, 0.48);
-    border-radius: 18px;
-    background: rgba(8, 16, 12, 0.98);
-    color: var(--cream);
-    box-shadow: 0 -22px 60px rgba(0, 0, 0, 0.45);
+    display: grid;
+    gap: 14px;
+    width: min(100%, 380px);
+    max-height: calc(100dvh - 24px);
+    padding: 20px;
+    overflow-y: auto;
+    border: 1px solid rgba(var(--gold-rgb), 0.45);
+    border-radius: 14px;
+    background: #0b1f15;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    text-align: center;
 }
 
 .bet-modal h3,
-.point-popup h2,
-.point-popup .point-number {
-    color: var(--brass);
-    font-family: var(--font-display);
-    font-weight: 900;
-    letter-spacing: 0.04em;
+.point-popup h2 {
+    font: 700 1.5rem/1.1 var(--font-display);
+    font-variant-numeric: lining-nums;
 }
 
 .bet-info-strip,
 .current-bet-info,
-.point-popup .point-text {
+.point-text {
     color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.bet-info-strip:empty,
+.current-bet-info:empty {
+    display: none;
 }
 
 .bet-modal input {
-    border: 1px solid var(--line-soft);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.06);
+    width: 100%;
+    min-height: 60px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.3);
     color: var(--cream);
+    font: 800 1.8rem/1 var(--font-body);
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.bet-modal input::-webkit-outer-spin-button,
+.bet-modal input::-webkit-inner-spin-button {
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
 }
 
 .quick-amounts {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    padding-bottom: 6px;
 }
 
 .modal-actions,
 .odds-buttons {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     gap: 8px;
 }
 
-.roll-result-burst {
-    top: -6px;
-    background: rgba(8, 16, 12, 0.94);
+.modal-actions .btn,
+.odds-buttons .btn {
+    min-height: 50px;
+    padding: 0 6px;
 }
 
-.roll-result-burst.win {
-    color: var(--win);
+.odds-buttons .btn {
+    border-color: rgba(var(--gold-rgb), 0.6);
+    color: var(--gold);
+    font-size: 1.05rem;
 }
 
-.roll-result-burst.loss {
-    color: var(--loss);
+.point-number {
+    color: var(--gold);
+    font: 900 4rem/1 var(--font-display);
+    font-variant-numeric: lining-nums;
 }
 
-.outcome-splash {
-    position: absolute;
-    inset: 0;
-    z-index: 7;
-    display: grid;
-    place-items: center;
-    opacity: 0;
-    overflow: hidden;
-    pointer-events: none;
-}
-
-.outcome-splash::before,
-.outcome-splash::after {
-    content: "";
-    position: absolute;
-    width: 12px;
-    height: 12px;
-    border-radius: 999px;
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.6);
-}
-
-.outcome-splash span {
-    position: relative;
-    z-index: 1;
-    display: inline-grid;
-    min-width: 168px;
-    place-items: center;
-    padding: 12px 18px;
-    border: 2px solid currentColor;
-    border-radius: 999px;
-    background: rgba(8, 16, 12, 0.92);
-    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    font-family: var(--font-display);
-    font-size: 1.45rem;
-    font-weight: 950;
-    line-height: 1;
-    text-align: center;
-}
-
-.outcome-splash.win {
-    color: var(--win);
-}
-
-.outcome-splash.loss {
-    color: var(--loss);
-}
-
-.outcome-splash.win.active {
-    animation: outcomeWinSplash 1.5s ease-out forwards;
-}
-
-.outcome-splash.loss.active {
-    animation: outcomeLossSplash 1.5s ease-out forwards;
-}
-
-.outcome-splash.win.active span {
-    animation: outcomeWinText 1.5s cubic-bezier(0.18, 0.8, 0.22, 1) forwards;
-}
-
-.outcome-splash.loss.active span {
-    animation: outcomeLossText 1.5s ease-out forwards;
-}
-
-.outcome-splash.win.active::before,
-.outcome-splash.win.active::after {
-    opacity: 1;
-    animation: winChipScatter 1.05s ease-out forwards;
-    box-shadow:
-        -108px -58px 0 0 var(--brass),
-        -62px 76px 0 1px #f7f1df,
-        78px -70px 0 0 var(--brass),
-        116px 42px 0 1px var(--win),
-        28px 94px 0 0 #f7f1df;
-}
-
-.outcome-splash.win.active::after {
-    animation-delay: 90ms;
-    box-shadow:
-        -126px 32px 0 0 #f7f1df,
-        -34px -96px 0 1px var(--win),
-        42px 82px 0 0 var(--brass),
-        104px -24px 0 1px #f7f1df,
-        132px 76px 0 0 var(--brass);
-}
-
-.craps-app.roll-win .felt {
-    animation: tableWinGlow 1.5s ease-out;
-}
-
-.craps-app.roll-loss .felt {
-    animation: tableLossJolt 420ms ease-out, tableLossFade 1.5s ease-out;
-}
-
+/* ── Rules ── */
 .rules-panel {
-    position: relative;
-    width: min(100%, var(--app-col));
-    min-height: 100vh;
-    min-height: 100dvh;
+    width: min(100%, 1020px);
     margin: 0 auto;
     padding: 16px;
-    background: #08120e;
-    color: var(--cream);
 }
 
 .rules-back-btn {
-    position: sticky;
-    top: 10px;
-    z-index: 2;
-    display: grid;
-    min-height: 44px;
-    place-items: center;
-    margin: 0 0 12px auto;
-    padding: 0 14px;
-    border: 1px solid var(--line-soft);
-    border-radius: 12px;
-    background: rgba(8, 16, 12, 0.96);
-    color: var(--brass);
-    font-weight: 900;
+    margin-bottom: 12px;
 }
 
-@keyframes tumble {
-    0% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(-8px) rotate(16deg); }
-    100% { transform: translateY(0) rotate(0deg); }
-}
-
-@keyframes outcomeWinSplash {
-    0% { opacity: 0; }
-    12%, 72% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@keyframes outcomeLossSplash {
-    0% { opacity: 0; background: rgba(216, 97, 90, 0); }
-    16% { opacity: 1; background: rgba(216, 97, 90, 0.12); }
-    70% { opacity: 1; background: rgba(216, 97, 90, 0.04); }
-    100% { opacity: 0; background: rgba(216, 97, 90, 0); }
-}
-
-@keyframes outcomeWinText {
-    0% { transform: translateY(12px) scale(0.72); filter: brightness(1); }
-    22% { transform: translateY(0) scale(1.16); filter: brightness(1.35); }
-    44% { transform: scale(0.98); }
-    100% { transform: translateY(-18px) scale(0.96); filter: brightness(1); }
-}
-
-@keyframes outcomeLossText {
-    0% { transform: translateX(0) scale(0.94); }
-    12% { transform: translateX(-9px) scale(1.04); }
-    24% { transform: translateX(8px) scale(1.02); }
-    36% { transform: translateX(-5px) scale(1); }
-    54% { transform: translateX(0) scale(1); }
-    100% { transform: translateY(14px) scale(0.94); }
-}
-
-@keyframes winChipScatter {
-    0% { transform: translate(-50%, -50%) scale(0.45) rotate(0deg); opacity: 0; }
-    16% { opacity: 1; }
-    100% { transform: translate(-50%, -50%) scale(1.4) rotate(32deg); opacity: 0; }
-}
-
-@keyframes tableWinGlow {
-    0%, 100% { box-shadow: inset 0 0 0 2px rgba(201, 162, 75, 0.35), inset 0 22px 60px rgba(255, 255, 255, 0.04), inset 0 -38px 80px rgba(0, 0, 0, 0.28); }
-    28% { box-shadow: inset 0 0 0 3px rgba(70, 194, 142, 0.74), inset 0 0 56px rgba(70, 194, 142, 0.34), 0 0 34px rgba(70, 194, 142, 0.22); }
-}
-
-@keyframes tableLossJolt {
-    0%, 100% { transform: translateX(0); }
-    22% { transform: translateX(-4px); }
-    44% { transform: translateX(4px); }
-    66% { transform: translateX(-2px); }
-}
-
-@keyframes tableLossFade {
-    0%, 100% { filter: none; }
-    28% { filter: saturate(0.72) brightness(0.78); }
-}
-
-@media (max-width: 374px) {
-    .craps-page,
-    .craps-app {
-        width: 100vw;
-    }
-
-    .hud {
-        padding-inline: 9px;
+/* ── Phones: the readout tightens before the felt does ── */
+@media (max-width: 480px) {
+    /* The bankroll is in the HUD here, so the strip would only cost height. */
+    .casino-header {
+        display: none;
     }
 
     .felt {
-        grid-template-rows: auto 52px 88px auto 46px;
-        gap: 5px;
-        padding: 8px;
-        padding-bottom: 5px;
-        border-width: 8px;
-    }
-
-    .box-zone {
-        min-height: 78px;
-    }
-
-    .box-zone span {
-        font-size: 0.86rem;
-    }
-
-    .come-band span {
-        font-size: 1.18rem;
-    }
-
-    .field-band.bet-btn strong {
-        font-size: 1.48rem;
-        letter-spacing: 0.12em;
-    }
-
-    .field-band {
-        grid-template-columns: 47px minmax(0, 1fr) 47px;
-        column-gap: 5px;
-        padding-inline: 7px;
-    }
-
-    .field-numbers {
-        font-size: 0.72rem;
-        letter-spacing: 0.04em;
-    }
-
-    .field-double-number {
-        width: 30px;
-        height: 30px;
-        font-size: 1.08rem;
-    }
-
-    .field-double small {
-        font-size: 0.4rem;
-    }
-
-    .dont-pass-band.bet-btn .label {
-        font-size: 1.05rem;
-    }
-
-    .pass-line-band.bet-btn .label {
-        font-size: 1.58rem;
-    }
-
-    .casino-chip {
-        width: 34px;
-        height: 34px;
-        font-size: 0.5rem;
-    }
-}
-
-@media (min-width: 700px) {
-    body {
-        padding-right: 22px;
-        padding-bottom: 0;
-        padding-left: 22px;
-    }
-
-    .craps-page,
-    .craps-app {
-        min-height: min(900px, calc(100vh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px)));
-        min-height: min(900px, calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px)));
-        border-radius: 22px;
-    }
-
-    .craps-page {
-        overflow: hidden;
-    }
-}
-
-/* Larger table on desktop so the game doesn't sit as a phone column in empty space. */
-@media (min-width: 1100px) and (min-height: 760px) {
-    :root {
-        --app-col: 620px;
-    }
-
-    .felt {
-        grid-template-rows: auto 62px 98px auto 54px;
-        gap: 6px;
-    }
-
-    .box-zone {
-        min-height: 100px;
-    }
-}
-
-/* ── One-screen table ─────────────────────────────────────────────────
-   On phones and foldables the felt's bands share whatever height is left
-   between the HUD and the controls, so the whole table shows without
-   scrolling. The fixed band heights above only apply to larger screens. */
-@media (max-width: 760px) and (max-height: 920px),
-    (orientation: landscape) and (max-width: 1180px) and (max-height: 700px) {
-    :root {
-        --app-col: 100vw;
-        --craps-side: clamp(204px, 31vw, 300px);
-    }
-
-    body {
-        padding-right: 0;
-        padding-left: 0;
-    }
-
-    .craps-page,
-    .craps-app {
-        border-radius: 0;
-    }
-
-    .craps-app {
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        align-content: stretch;
-        height: calc(100dvh - var(--site-nav-height, 52px) - var(--casino-header-height, 0px));
-        min-height: 500px;
-    }
-
-    .hud {
-        padding: 6px 10px;
-    }
-
-    .bankroll-block {
-        grid-template-columns: auto auto;
-        align-items: center;
-        column-gap: 10px;
-    }
-
-    .bankroll-block strong {
-        grid-column: 1;
-        font-size: 1.4rem;
-    }
-
-    .bankroll-reset-button {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-        width: auto;
-        min-height: 36px;
-        margin: 0;
-        padding: 0 10px;
-        font-size: 0.56rem;
-        letter-spacing: 0.04em;
-    }
-
-    .hud .rules-tab-list {
-        width: auto;
-        padding: 0;
-        border: 0;
-        background: none;
-    }
-
-    .icon-btn {
-        min-width: 54px;
-        height: 38px;
-    }
-
-    .felt {
-        align-self: stretch;
-        align-content: stretch;
-        height: auto;
-        grid-template-rows:
-            minmax(54px, 1.4fr)
-            minmax(38px, 0.9fr)
-            minmax(58px, 1.3fr)
-            minmax(84px, 2fr)
-            minmax(38px, 0.7fr);
+        margin: 0 4px;
         padding: 6px;
         border-width: 5px;
     }
 
-    .box-zone,
-    .felt-band,
-    .dont-come-band,
-    .field-band,
-    .dont-pass-band,
-    .pass-line-band,
-    .drawer-trigger {
-        height: 100%;
-        min-height: 0;
+    .hud,
+    .deck {
+        padding-right: 8px;
+        padding-left: 8px;
     }
 
-    .box-zone {
-        padding-top: 6px;
-    }
-
-    .number-zone .board-chip-row {
-        bottom: 2px;
-    }
-
-    .line-zone {
-        align-self: stretch;
-        grid-template-rows: minmax(34px, 1fr) minmax(44px, 1.35fr);
-        gap: 5px;
-        height: auto;
-        min-height: 0;
-    }
-
-    /* Chips ride the right end of a band, clear of its label, and already
-       show the amount. */
-    .come-band .board-chip-stack,
-    .dont-come-band .board-chip-stack,
-    .pass-line-band .board-chip-stack {
-        top: 50%;
-        right: 10px;
-        bottom: auto;
-        left: auto;
-        transform: translateY(-50%);
-    }
-
-    .line-zone .amt,
-    .come-band .amt,
-    .dont-come-band .amt {
-        display: none;
-    }
-
-    .phase-strip strong {
-        letter-spacing: 0;
-        white-space: nowrap;
-    }
-
-    /* The sheet stops above the chip tray, which stays usable. */
-    .props-sheet {
-        bottom: calc(152px + env(safe-area-inset-bottom));
-    }
-
-    .prop-grid button {
-        aspect-ratio: auto;
-        min-height: 62px;
-    }
-
-    .felt .bet-btn {
-        padding-block: 0;
-    }
-
-    /* Anchor the dice to the FIELD band itself, wherever it lands. */
-    .dice-stage {
-        grid-column: 1 / -1;
-        grid-row: 3 / 4;
-        place-items: center;
-        padding-bottom: 0;
-    }
-
-    .control-deck {
-        gap: 7px;
-        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
-    }
-
-    .tray-chip {
-        min-height: 42px;
-    }
-
-    .action-bar button {
-        min-height: 44px;
-    }
-
-    /* One scrolling row, always present, so placing a bet never moves the
-       felt under the player's thumb. */
-    .active-bets-strip,
-    .active-bets-strip:empty {
-        display: flex;
-        flex-wrap: nowrap;
-        min-height: 30px;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
-
-    .bet-chip {
-        flex: 0 0 auto;
-        white-space: nowrap;
+    .readout {
+        gap: 10px;
+        padding: 4px 10px;
     }
 }
 
-/* Where the bands are at their shortest (iPhone Duo outer display either way
-   up, split view), the lettering, puck and dice come down to match. */
-@media (max-width: 760px) and (max-height: 700px),
-    (orientation: landscape) and (max-width: 1180px) and (max-height: 450px) {
-    .drawer-trigger small {
-        display: none;
+/* Portrait tablets have room for bigger chips and numerals. */
+@media (orientation: portrait) and (min-width: 600px) and (min-height: 860px) {
+    :root {
+        --die: 42px;
+        --chip: 42px;
+        --num: 2.7rem;
     }
 
-    .pass-line-band.bet-btn .label {
-        font-size: 1.6rem;
-    }
-
-    .phase-strip {
-        gap: 4px;
-        padding: 0 6px;
-    }
-
-    .phase-strip strong {
-        font-size: 0.7rem;
-    }
-
-    .box-zone.point-on::after {
-        top: 1px;
-        right: 1px;
-        width: 16px;
-        height: 16px;
-        font-size: 0.38rem;
-    }
-
-    .dice-stage .die {
-        width: 44px;
-        height: 44px;
-        padding: 5px;
-        border-radius: 10px;
-    }
+    .payout { font-size: 0.9rem; }
+    .number .board-chips[data-count] .board-chip { --chip: 40px; font-size: 0.8rem; }
+    .number .board-chips[data-count="3"] .board-chip { --chip: 33px; font-size: 0.66rem; }
+    .field { grid-template-columns: 90px minmax(0, 1fr) 90px; }
+    .field .board-chips { right: 110px; }
+    .double b { width: 46px; height: 46px; font-size: 1.5rem; }
+    .double small { font-size: 0.8rem; }
+    .field-numbers { font-size: 1.1rem; }
+    .field .label { font-size: 2.6rem; }
 }
 
-@media (max-width: 359px) and (max-height: 920px) {
+/* Short portrait screens: iPhone SE, iPhone Duo closed, split view. */
+@media (orientation: portrait) and (max-height: 700px), (max-width: 559px) and (max-height: 700px) {
+    :root {
+        --die: 26px;
+        --chip: 24px;
+        --num: 1.4rem;
+        --tray: 112px;
+    }
+
+    .layout {
+        grid-template-rows:
+            minmax(0, 2.15fr)
+            minmax(0, 0.75fr)
+            minmax(0, 0.95fr)
+            minmax(0, 0.6fr)
+            minmax(0, 0.8fr);
+    }
+
+    .number .board-chips[data-count="2"] .board-chip { --chip: 23px; font-size: 0.5rem; }
+    .field .board-chips { right: 64px; }
+
     .hud {
+        gap: 3px 10px;
+        padding-top: 3px;
+        padding-bottom: 5px;
+    }
+
+    .phase .puck {
+        width: 28px;
+        height: 28px;
+        font-size: 0.52rem;
+    }
+
+    .bankroll strong { font-size: 1.05rem; }
+    .reset-btn, .rules-btn { min-height: 36px; }
+
+    .readout {
+        height: 44px;
+        padding-block: 3px;
+    }
+
+    .roll-total { font-size: 1.7rem; }
+    .call p { font-size: 0.78rem; line-height: 1.2; }
+    .roll-history { display: none; }
+
+    .number { grid-template-rows: calc(var(--chip) + 5px) auto 0 minmax(0, 1fr); }
+    .number .payout { display: none; }
+    .number .board-chips { bottom: 3px; }
+    .field-numbers { font-size: 0.76rem; }
+    .field-center { gap: 1px; }
+    .field .label { font-size: 1.35rem; }
+    .double b { width: 26px; height: 26px; font-size: 0.92rem; }
+    .double { gap: 1px; }
+
+    .deck {
         gap: 5px;
-        padding: 6px;
+        padding-top: 5px;
+        padding-bottom: calc(6px + env(safe-area-inset-bottom));
     }
 
-    .phase-strip {
-        padding: 0 5px;
-    }
-
-    .bankroll-block {
-        column-gap: 5px;
-    }
-
-    .bankroll-block strong {
-        font-size: 1.15rem;
-    }
-
-    .bankroll-reset-button {
-        width: 62px;
-        padding: 0 4px;
-        font-size: 0.5rem;
-        line-height: 1.1;
-    }
-
-    .icon-btn {
-        min-width: 44px;
-        padding: 0 5px;
-    }
+    .odds-row .btn { min-height: 34px; }
+    .chip-tray { padding: 5px 0 3px; }
+    .tray-chip { --size: 42px; font-size: 0.7rem; }
+    .tray-chip.selected { outline-width: 2px; outline-offset: 2px; }
+    .actions .btn { min-height: 42px; }
 }
 
-/* Landscape (iPhone Duo inner display 951x585, outer display 594x368, phones
-   on their side): the felt on the left, HUD and controls on the right. */
-@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 700px) {
+/* iPhone SE (first size) and shorter. */
+@media (orientation: portrait) and (max-height: 575px) {
+    .double small { display: none; }
+}
+
+/* ── Landscape on phones and foldables: controls beside the felt ── */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 999.98px),
+    (orientation: landscape) and (min-width: 1000px) and (max-height: 679.98px) {
     .craps-app {
-        grid-template-columns: minmax(0, 1fr) var(--craps-side);
+        grid-template-columns: minmax(0, 1fr) var(--side);
         grid-template-rows: auto minmax(0, 1fr);
+        width: min(100%, 1180px);
         min-height: 300px;
+        max-height: 760px;
     }
 
     .felt {
-        grid-column: 1;
         grid-row: 1 / span 2;
+        margin: 6px 0 6px 8px;
     }
 
     .hud {
         grid-column: 2;
-        grid-row: 1;
         grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "phase rules"
+            "bank bank"
+            "roll roll";
     }
 
-    .phase-strip,
-    .hud-actions {
-        grid-row: 1;
+    .bankroll {
+        grid-template-columns: 1fr auto;
     }
 
-    .phase-strip {
-        justify-content: center;
+    .readout {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 6px 10px;
+        align-content: center;
+        height: 122px;
     }
 
-    .hud-actions {
+    .roll-total { justify-self: start; }
+    .roll-net { grid-column: 3; grid-row: 1; }
+    .call { grid-column: 1 / -1; grid-row: 2; }
+
+    .deck {
         grid-column: 2;
-    }
-
-    .bankroll-block {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        grid-template-columns: minmax(0, 1fr) auto;
-        justify-items: start;
-    }
-
-    .control-deck {
-        grid-column: 2;
-        grid-row: 2;
         align-content: end;
     }
 
-    .chip-tray {
-        gap: 5px;
+    .odds-row .btn {
+        padding: 0 4px;
+        font-size: 0.76rem;
+        line-height: 1.05;
+        white-space: normal;
     }
 
-    .action-bar {
-        grid-template-columns: 1fr 1fr;
+    .tray-chip { --size: 46px; font-size: 0.72rem; }
+    .chip-tray { gap: 4px; }
+    .actions { grid-template-columns: 1fr 1fr; }
+    .actions .roll-btn { grid-column: 1 / -1; }
+
+    .props {
+        right: calc(max(0px, (100vw - 1180px) / 2) + var(--side) + 6px);
+        bottom: 8px;
+        left: calc(max(0px, (100vw - 1180px) / 2) + 8px);
+        max-width: none;
     }
 
-    .action-bar .roll-btn {
-        grid-column: 1 / -1;
-        min-height: 50px;
-    }
-
-    /* Keep the chip tray in reach while the prop bets are open. */
-    .props-sheet {
-        right: calc(var(--craps-side) + 10px);
-        bottom: 10px;
-        left: 10px;
-        max-height: calc(100dvh - 20px);
-        overflow-y: auto;
-    }
-
-    .prop-grid {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
+    .band .label { font-size: clamp(0.95rem, 2.2vw, 1.4rem); }
+    .band.come .label { font-size: clamp(1.2rem, 2.8vw, 1.8rem); }
+    .band.pass .label { font-size: clamp(1.4rem, 3.6vw, 2.2rem); }
+    .field .label { font-size: clamp(1.3rem, 3vw, 1.9rem); }
 }
 
-@media (orientation: landscape) and (min-width: 560px) and (max-width: 1180px) and (max-height: 450px) {
+/* iPhone Duo closed on its side, and other phones held sideways. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 450px) {
+    :root {
+        --die: 24px;
+        --chip: 25px;
+        --num: 1.45rem;
+    }
+
+    .felt { margin: 4px 0 4px 4px; padding: 4px; border-width: 4px; }
+    .hud { gap: 1px 8px; padding: 2px 8px; }
+    .phase .puck { width: 24px; height: 24px; font-size: 0.48rem; }
+    .phase strong { font-size: 0.95rem; }
+    .bankroll-label { display: none; }
+    .bankroll strong { grid-column: 1; font-size: 1.05rem; }
+    .reset-btn, .rules-btn { min-height: 26px; font-size: 0.74rem; }
+
+    .readout { height: 68px; padding: 3px 8px; gap: 1px 8px; border-radius: 8px; }
+    .roll-total { font-size: 1.4rem; }
+    .roll-net { font-size: 0.9rem; }
+    .call p { font-size: 0.72rem; line-height: 1.2; }
+    .roll-history { display: none; }
+
+    .number { grid-template-rows: calc(var(--chip) + 4px) auto 0 minmax(0, 1fr); }
+    .number .payout { display: none; }
+    .number .board-chips { bottom: 3px; }
+    .field-numbers { font-size: 0.76rem; }
+    .field-center { gap: 1px; }
+    .double b { width: 24px; height: 24px; font-size: 0.86rem; }
+    .double { gap: 1px; }
+
+    .deck { gap: 4px; padding: 3px 8px 5px; }
+    .active-bets, .bet-pill, .bet-pill button { min-height: 26px; }
+    .odds-row { gap: 4px; }
+    .odds-row .btn { min-height: 30px; font-size: 0.68rem; }
+    .chip-tray { padding: 4px 0 2px; }
+    .tray-chip { --size: 33px; font-size: 0.58rem; }
+    .tray-chip.selected { outline-width: 2px; outline-offset: 1px; }
+    .actions { grid-template-columns: 1fr 1fr 1.3fr; gap: 4px; }
+    .actions .roll-btn { grid-column: auto; }
+    .actions .btn { min-height: 38px; padding: 0 4px; }
+
+    .props { bottom: 4px; padding: 8px; }
+    .props header { margin-bottom: 6px; }
+    .prop .label { font-size: 0.68rem; }
+    .bet-modal-content, .point-popup-content { gap: 8px; padding: 12px 16px; }
+    .bet-modal input { min-height: 46px; }
+    .point-number { font-size: 2.4rem; }
+}
+
+/* ── Desktop: the full layout ── */
+@media (min-width: 1000px) and (min-height: 680px) {
+    :root {
+        --die: 40px;
+        --chip: 38px;
+        --num: 2.7rem;
+        --pass-row: 72px;
+        --dont-pass-row: 54px;
+    }
+
+    .craps-app {
+        grid-template-rows: auto minmax(0, 720px) auto;
+        align-content: center;
+        gap: 12px;
+        width: min(100% - 40px, 1240px);
+        min-height: 540px;
+        padding: 12px 0;
+    }
+
     .hud {
-        gap: 5px;
-        padding: 5px 8px;
+        grid-template-columns: 200px minmax(0, 1fr) auto auto;
+        grid-template-areas: "phase roll bank rules";
+        gap: 20px;
+        padding: 0;
     }
 
-    .phase-strip {
-        min-height: 34px;
+    .phase { gap: 12px; }
+    .phase .puck { width: 48px; height: 48px; font-size: 0.8rem; }
+    .phase strong { font-size: 1.7rem; }
+    .bankroll strong { font-size: 1.5rem; }
+
+    .readout {
+        gap: 18px;
+        height: 68px;
+        padding: 6px 20px;
     }
 
-    .icon-btn {
-        height: 34px;
-    }
-
-    .bankroll-block .balance-label {
-        display: none;
-    }
-
-    .bankroll-block strong {
-        font-size: 1.2rem;
-    }
-
-    .bankroll-reset-button {
-        min-height: 30px;
-    }
+    .roll-total { font-size: 2.6rem; }
+    .roll-net { font-size: 1.35rem; }
+    .call p { font-size: 0.98rem; -webkit-line-clamp: 1; }
+    .roll-history { gap: 12px; font-size: 0.86rem; }
 
     .felt {
-        gap: 4px;
-        padding: 4px;
-    }
-
-    .control-deck {
-        gap: 6px;
-        padding: 6px 8px;
-    }
-
-    .tray-chip {
-        min-height: 36px;
-        font-size: 0.6rem;
-        box-shadow:
-            inset 0 0 0 2px rgba(255,255,255,0.82),
-            inset 0 0 0 5px rgba(0,0,0,0.2),
-            0 6px 12px rgba(0,0,0,0.3);
-    }
-
-    .action-bar button {
-        min-height: 40px;
-    }
-
-    .point-popup-content,
-    .bet-modal-content {
-        max-height: calc(100dvh - 16px);
-        overflow-y: auto;
-        padding-block: 14px;
-    }
-
-    .point-popup .point-number {
+        grid-template-columns: minmax(0, 1fr) clamp(240px, 23vw, 290px);
+        gap: 18px;
         margin: 0;
-        font-size: 2.6rem;
-        line-height: 1.1;
+        padding: 16px;
+        border-width: 10px;
+        border-radius: 22px;
     }
 
-    .point-popup .odds-buttons {
-        grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+    /* The two line bets run the full layout and everything else is laid over
+       them, so each shows as an L around the bottom left corner. */
+    .layout {
+        grid-template-columns: 58px 50px repeat(6, minmax(0, 1fr));
+        grid-template-rows:
+            minmax(0, 1.9fr)
+            minmax(0, 0.95fr)
+            minmax(0, 1.05fr)
+            var(--dont-pass-row)
+            var(--pass-row);
     }
+
+    .numbers { grid-area: 1 / 3 / 2 / -1; z-index: 3; }
+    .come { grid-area: 2 / 3 / 3 / 7; }
+    .dont-come { grid-area: 2 / 7 / 3 / -1; }
+    .field { grid-area: 3 / 3 / 4 / -1; }
+    .dont-pass { grid-area: 1 / 2 / 5 / -1; border-bottom-left-radius: 44px; }
+    .pass { grid-area: 1 / 1 / 6 / -1; border-bottom-left-radius: 90px; }
+
+    .come,
+    .field,
+    .number {
+        background-color: var(--felt);
+    }
+
+    .come,
+    .dont-come,
+    .field { z-index: 3; }
+    .dont-pass { z-index: 2; }
+    .pass { z-index: 1; }
+
+    @media (hover: hover) {
+        .come:hover:not(:disabled),
+        .field:hover,
+        .number:hover { background-color: #24714a; }
+        .dont-come:hover:not(:disabled),
+        .dont-pass:hover { background-color: #185236; }
+    }
+
+    /* Their lettering and chips sit in the exposed bottom strip. */
+    .dont-pass,
+    .pass {
+        align-items: end;
+        padding-left: 52px;
+    }
+
+    .dont-pass .label { height: var(--dont-pass-row); }
+    .pass .label { display: grid; place-items: center; height: var(--pass-row); }
+
+    .dont-pass .board-chips,
+    .pass .board-chips { top: auto; right: 14px; transform: none; }
+    .dont-pass .board-chips { bottom: calc((var(--dont-pass-row) - var(--chip)) / 2); }
+    .pass .board-chips { bottom: calc((var(--pass-row) - var(--chip)) / 2); }
+
+    .dont-pass::after,
+    .pass::after {
+        position: absolute;
+        top: 0;
+        bottom: 26%;
+        left: 0;
+        display: grid;
+        place-items: center;
+        width: 50px;
+        font: 900 1.15rem/1 var(--font-display);
+        letter-spacing: 0.1em;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+    }
+
+    .dont-pass::after { content: "DON'T PASS"; }
+    .pass::after { content: "PASS LINE"; width: 58px; font-size: 1.5rem; letter-spacing: 0.14em; }
+
+    .payout { font-size: 0.86rem; }
+    .band .label { font-size: 1.35rem; }
+    .band.come .label { font-size: 2.3rem; letter-spacing: 0.14em; }
+    .band.pass .label { font-size: 2.1rem; letter-spacing: 0.16em; }
+    .field { grid-template-columns: 90px minmax(0, 1fr) 90px; }
+    .field .board-chips { right: 120px; }
+    .field .label { font-size: 2.1rem; }
+    .field-numbers { font-size: 1.05rem; word-spacing: 0.2em; }
+    .double b { width: 42px; height: 42px; font-size: 1.35rem; }
+    .double small { font-size: 0.76rem; }
+
+    .number .board-chips[data-count] .board-chip { --chip: 36px; margin-left: 2px; font-size: 0.72rem; }
+    .number .board-chips[data-count="3"] .board-chip { --chip: 32px; font-size: 0.66rem; }
+
+    .props {
+        position: static;
+        display: grid;
+        max-width: none;
+        margin: 0;
+        visibility: visible;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        transform: none;
+    }
+
+    .props header,
+    .props-btn { display: none; }
 
     .prop-grid {
-        gap: 5px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(5, minmax(0, 1fr));
+        grid-auto-flow: column;
+        min-height: 0;
     }
 
-    .prop-grid button {
-        min-height: 50px;
-        padding: 3px;
-        font-size: 0.64rem;
+    .prop { --mini: 22px; gap: 4px; }
+    .prop .label { font-size: 0.82rem; }
+    .prop .payout { font-size: 0.78rem; }
+    .prop .board-chip { --chip: 32px; }
+    .prop .board-chips { top: 50%; right: 5px; bottom: auto; left: auto; transform: translateY(-50%); }
+    .prop:has(.board-chips) { align-content: center; padding: 4px 34px 4px 2px; }
+    .prop:has(.board-chips) .payout { visibility: visible; }
+
+    .outcome { font-size: 2.7rem; }
+
+    .deck {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        align-items: center;
+        gap: 10px 28px;
+        padding: 0;
     }
+
+    .active-bets {
+        grid-column: 1 / -1;
+        flex-wrap: wrap;
+        max-height: 70px;
+        overflow-y: auto;
+    }
+
+    .chip-tray {
+        grid-column: 1;
+        grid-row: 2;
+        grid-template-columns: repeat(5, 58px);
+        gap: 12px;
+    }
+
+    .tray-chip { --size: 58px; font-size: 0.92rem; }
+
+    .odds-row {
+        grid-column: 2;
+        grid-template-columns: auto auto;
+    }
+
+    .odds-row .btn,
+    .actions .btn { min-height: 54px; padding: 0 18px; }
+    .actions { grid-template-columns: auto auto minmax(160px, 280px); justify-content: end; }
+}
+
+/* Laptop heights: smaller chips and numerals so the number boxes keep all three
+   slots, and one row of bets. */
+@media (min-width: 1000px) and (min-height: 680px) and (max-height: 819.98px) {
+    :root {
+        --die: 34px;
+        --chip: 30px;
+        --num: 1.9rem;
+        --pass-row: 50px;
+        --dont-pass-row: 38px;
+    }
+
+    .craps-app { gap: 8px; padding: 8px 0 10px; }
+    .phase .puck { width: 40px; height: 40px; font-size: 0.7rem; }
+    .phase strong { font-size: 1.4rem; }
+    .readout { height: 56px; padding-block: 2px; }
+    .roll-total { font-size: 2.1rem; }
+
+    .felt { padding: 10px; border-width: 8px; }
+    .number { grid-template-rows: calc(var(--chip) + 5px) auto auto minmax(0, 1fr); }
+    .number .payout { margin-top: 0; font-size: 0.74rem; line-height: 1; }
+    .number .board-chips { bottom: 3px; }
+    .number .board-chips.behind,
+    .point-on::before { top: 3px; }
+    .number .board-chips[data-count] .board-chip { --chip: 30px; font-size: 0.6rem; }
+    .band .label { font-size: 1.15rem; }
+    .band.come .label { font-size: 1.9rem; }
+    .band.pass .label { font-size: 1.7rem; }
+    .field-center { gap: 0; }
+    .field-numbers { font-size: 0.92rem; }
+    .field .label { font-size: 1.6rem; }
+    .double { gap: 0; }
+    .double b { width: 32px; height: 32px; font-size: 1.1rem; }
+
+    .prop { --mini: 17px; gap: 2px; }
+    .prop .label { font-size: 0.76rem; }
+    .prop .payout { font-size: 0.72rem; line-height: 1; }
+    .prop .board-chip { --chip: 28px; }
+
+    .deck { row-gap: 6px; }
+    .active-bets { flex-wrap: nowrap; }
+    .tray-chip { --size: 50px; font-size: 0.8rem; }
+    .chip-tray { grid-template-columns: repeat(5, 50px); }
+    .odds-row .btn,
+    .actions .btn { min-height: 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1862,16 +1558,11 @@ button:disabled {
     *::before,
     *::after {
         animation-duration: 0.001ms !important;
-        scroll-behavior: auto !important;
         transition-duration: 0.001ms !important;
     }
-}
 
-/* Table is tuned to fit exactly in the viewport at this width (own bankroll
-   card already covers the essentials); hide the shared casino header rather
-   than compress the felt below the mobile breakpoint. */
-@media (max-width: 480px) {
-    .casino-header {
-        display: none;
+    .outcome.active {
+        animation-duration: 1.5s !important;
+        animation-timing-function: step-end !important;
     }
 }

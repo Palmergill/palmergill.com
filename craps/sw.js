@@ -3,8 +3,8 @@ const CACHE_PREFIX = 'craps-app-';
 const STATIC_ASSETS = [
     '/craps/',
     '/craps/index.html',
-    '/craps/app.js?v=20',
-    '/craps/style.css?v=30',
+    '/craps/app.js?v=21',
+    '/craps/style.css?v=31',
     '/craps/crapsRules.js?v=2',
     '/craps/manifest.json',
     '/shared/casino-theme.css?v=4',
