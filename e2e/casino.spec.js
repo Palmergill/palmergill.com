@@ -271,7 +271,7 @@ for (const [game, { play, onScreen }] of Object.entries(DUO_GAMES)) {
             await test.step(pose, async () => {
                 await page.setViewportSize({ width, height });
                 await page.goto(`/${game}/`);
-                await page.evaluate(() => localStorage.clear());
+                await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
                 await page.reload();
                 await play(page);
                 expect(await page.evaluate(() => document.documentElement.scrollWidth), `${pose} width`).toBeLessThanOrEqual(width);

@@ -3,8 +3,8 @@ const CACHE_PREFIX = 'poker-app-';
 const STATIC_ASSETS = [
     '/poker/',
     '/poker/index.html',
-    '/poker/style.css?v=27',
-    '/poker/app.js?v=23',
+    '/poker/style.css?v=28',
+    '/poker/app.js?v=24',
     '/poker/manifest.json',
     '/shared/casino-theme.css?v=4',
     '/shared/rules-viewer.css?v=1',

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Texas Hold'em Poker</title>
     <meta name="description" content="Play Texas Hold'em poker against AI opponents or join a multiplayer table — by Palmer Gill.">
     <link rel="canonical" href="https://palmergill.com/poker/">
@@ -24,7 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,900;1,500;1,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/casino-theme.css?v=4">
     <link rel="stylesheet" href="/shared/rules-viewer.css?v=1">
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect fill='%230a0a0f' width='192' height='192' rx='24'/%3E%3Ctext x='96' y='130' font-size='100' text-anchor='middle'%3E🃏%3C/text%3E%3C/svg%3E">
@@ -85,7 +85,7 @@
                 <h1>Join Table</h1>
                 <div class="start-form">
                     <label class="sr-only" for="join-game-id">Game ID</label>
-                    <input type="text" id="join-game-id" placeholder="Game ID" maxlength="8">
+                    <input type="text" id="join-game-id" placeholder="Game ID" maxlength="8" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
                     <button id="join-btn" class="btn-primary">Join</button>
                     <button id="back-to-start" class="btn-ghost">Back</button>
                 </div>
@@ -129,7 +129,15 @@
                         <span><strong id="tb-alive">6</strong> left</span>
                     </span>
                 </div>
-                <button class="hud-rules" type="button" data-rules-open aria-label="Rules">?</button>
+                <div class="hud-tools">
+                    <button class="hud-btn" id="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+                    </button>
+                    <button class="hud-btn hud-rules" type="button" data-rules-open aria-label="Rules">?</button>
+                    <button class="hud-btn" id="leave-table-btn" type="button" aria-label="Leave table">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4.5H6v15h7M10.5 12H20M16.5 8.5L20 12l-3.5 3.5"/></svg>
+                    </button>
+                </div>
 
                 <div class="table">
                     <div class="table-felt">
@@ -150,6 +158,7 @@
                     <div class="seats" id="opponents-row">
                         <!-- Opponents rendered by JS -->
                     </div>
+                    <span class="seat-bet your-bet hidden" id="your-bet"></span>
                 </div>
             </div>
 
@@ -189,9 +198,9 @@
                         <div class="raise-slide">
                             <input type="range" class="raise-slider" id="raise-slider" min="0" max="1000" value="0" aria-label="Raise amount">
                             <div class="slider-labels">
-                                <span class="slider-label" id="slider-min">Min: 0</span>
+                                <span class="slider-label" id="slider-min"></span>
                                 <span class="raise-amount-display" id="raise-display">0</span>
-                                <span class="slider-label" id="slider-max">Max: 1000</span>
+                                <span class="slider-label" id="slider-max"></span>
                             </div>
                         </div>
                         <div class="raise-actions">
@@ -234,8 +243,8 @@
 
         <!-- Stats Modal -->
         <div id="stats-modal" class="overlay hidden">
-            <div class="result-content">
-                <h2>Statistics</h2>
+            <div class="result-content" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+                <h2 id="stats-title">Statistics</h2>
                 <div id="stats-content">
                     <!-- Stats populated by JS -->
                 </div>
@@ -264,6 +273,6 @@
     <script src="/shared/analytics.js?v=1"></script>
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/rules-viewer.js?v=1"></script>
-    <script src="app.js?v=23"></script>
+    <script src="app.js?v=24"></script>
 </body>
 </html>

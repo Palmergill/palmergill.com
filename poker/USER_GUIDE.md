@@ -85,7 +85,6 @@ When it's your turn, you have several options:
 
 - **Minimum raise**: Current bet + last raise amount
 - **No maximum**: You can bet all your chips anytime
-- **Pot odds**: The app shows your pot odds to help decisions
 
 ---
 
@@ -120,12 +119,14 @@ When it's your turn, you have several options:
 | Gold pill beside a seat | Chips that seat has bet this round |
 | Thin gold bar above the buttons | Time left to act (30 seconds) |
 | Dimmed action buttons | Not your turn — hover to see who the table is waiting on |
+| Gold pill at the near edge of the felt | Chips you have bet this round |
+| Gold-edged cards at showdown | The five cards that won; the rest are dimmed |
+| Speaker / `?` / door buttons | Sound on or off, rules, leave the table |
 
 ### Hand Strength Indicator
 
 Below your cards, you'll see your current hand strength:
 - "Pair of Aces"
-- "Flush Draw"
 - "Straight"
 - etc.
 
@@ -171,9 +172,18 @@ Under "More modes", use "Host table" to create a lobby and share the Game ID. Th
 
 ## Settings & Customization
 
-### Tooltips
+### Keyboard
 
-The table shows numbers and short labels rather than explanations. Hover (or tab to) anything that is not self-evident — the betting-round chip, the pot, the dealer button and blind chips, or the Call button — and a tooltip explains it. The Call tooltip includes the pot odds for the decision in front of you.
+| Key | Action |
+|-----|--------|
+| `F` | Fold |
+| `C` | Check or call |
+| `R` | Open the raise controls, then confirm |
+| `Esc` | Close the raise controls or statistics |
+
+### Touch
+
+On the table itself: swipe left to fold, swipe right to check, double tap to check or call.
 
 ### PWA Installation
 
@@ -240,13 +250,13 @@ their actions and adjust your strategy as you learn how each opponent plays.
 
 ### Buttons Not Responding
 
-1. Ensure it's your turn (yellow border)
-2. Check if timer ran out (auto-fold)
-3. Refresh and rejoin game
+1. Ensure it's your turn (gold edge on your cards)
+2. Check if the timer ran out (it checks when that is free, otherwise folds)
+3. Refresh the page; you keep your seat
 
 ### Sounds Not Playing
 
-1. Click/tap anywhere on the page first
+1. Check the speaker button above the table, then click/tap anywhere on the page
 2. Check device volume
 3. Ensure not in silent mode (mobile)
 
@@ -259,8 +269,7 @@ their actions and adjust your strategy as you learn how each opponent plays.
 ### Lost Connection
 
 The game uses a WebSocket push channel for live updates and falls back to polling when the socket is unavailable. If neither recovers:
-1. Refresh the page
-2. Use the same game ID if you have it
+1. Refresh the page; the same tab returns to your seat while the table is still open
 
 ---
 

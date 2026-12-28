@@ -83,6 +83,17 @@ select {
     border: 0;
 }
 
+/* One focus ring for every control; the hover styles alone are too faint to
+   follow with a keyboard. */
+:is(button, a, summary, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--gold) !important;
+    outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus-visible {
+    outline: none !important;
+}
+
 /* ── Tooltips ────────────────────────────────────────────────────────────
    Status only, never explanation. Pointer devices
    only: on touch there is no hover state to reveal them, and a sticky
@@ -294,7 +305,7 @@ select {
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.28);
     color: var(--text);
-    font-size: 0.95rem;
+    font-size: 16px; /* Any smaller and iOS zooms the page on focus. */
     text-align: center;
     transition: border-color 160ms ease, box-shadow 160ms ease;
 }
@@ -416,11 +427,15 @@ select {
     cursor: default;
 }
 
+#start-screen .rules-tab {
+    flex: 1;
+}
+
 .stats-entry {
     padding: 8px 14px;
     border-color: transparent;
     background: none;
-    color: rgba(245, 235, 216, 0.42);
+    color: rgba(245, 235, 216, 0.62);
     font-size: 0.78rem;
 }
 
@@ -434,6 +449,24 @@ select {
 .lobby-players {
     display: grid;
     gap: 6px;
+}
+
+.lobby-player {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border: 1px solid rgba(245, 235, 216, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.lobby-player span {
+    color: var(--quiet);
+    font-size: 0.78rem;
+    font-weight: 500;
 }
 
 .lobby-status {
@@ -502,30 +535,57 @@ select {
     font-weight: 700;
 }
 
-.hud-rules {
+.hud-tools {
     position: absolute;
     top: 0;
     right: 0;
     z-index: 5;
+    display: flex;
+    gap: 6px;
+}
+
+.hud-btn {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border: 1px solid rgba(245, 235, 216, 0.14);
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.3);
-    color: rgba(245, 235, 216, 0.6);
+    color: rgba(245, 235, 216, 0.7);
     cursor: pointer;
     font-size: 0.82rem;
     font-weight: 700;
     transition: border-color 160ms ease, color 160ms ease;
 }
 
-.hud-rules:hover,
-.hud-rules:focus-visible {
-    outline: none;
+/* A thumb-sized target around a small button. */
+.hud-btn::after {
+    content: '';
+    position: absolute;
+    inset: -7px -3px;
+}
+
+.hud-btn svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.hud-btn:hover,
+.hud-btn:focus-visible {
     border-color: var(--hairline-strong);
     color: var(--gold);
+}
+
+#sound-btn[aria-pressed="true"] .sound-off,
+#sound-btn[aria-pressed="false"] .sound-on {
+    display: none;
 }
 
 /* ── The table ───────────────────────────────────────────────────────── */
@@ -644,22 +704,22 @@ select {
 .card.black { color: var(--card-black); }
 
 .card .card-rank {
-    font-size: calc(var(--card-w, 52px) * 0.42);
-    letter-spacing: -0.02em;
+    font-size: calc(var(--card-w, 52px) * 0.48);
+    letter-spacing: -0.03em;
 }
 
 .card .card-suit {
     margin-top: 1px;
-    font-size: calc(var(--card-w, 52px) * 0.32);
+    font-size: calc(var(--card-w, 52px) * 0.42);
 }
 
-.card .card-corner {
-    position: absolute;
-    top: 3px;
-    left: 4px;
-    font-size: calc(var(--card-w, 52px) * 0.19);
-    font-weight: 700;
-    opacity: 0.55;
+/* Showdown: the winning five stay lit, the rest step back. */
+.card.is-played {
+    box-shadow: 0 0 0 2px var(--gold), 0 0 16px rgba(232, 199, 115, 0.35), 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.card.is-unplayed {
+    filter: brightness(0.62);
 }
 
 .card-back {
@@ -708,13 +768,10 @@ select {
 .seat-5 { left: 87.2%; top: 71.5%; }  /* φ = -30° */
 
 .seat-cards {
+    --card-w: 22px; /* Holds the row's height once a folded hand is gone. */
     display: flex;
     gap: 3px;
     min-height: calc(var(--card-w) * 1.42);
-}
-
-.seat-cards .card-back {
-    --card-w: 22px;
 }
 
 .seat-cards .card {
@@ -824,9 +881,17 @@ select {
 .seat-3 .seat-bet,
 .seat-5 .seat-bet { top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
 
+/* The player's own bet, at the near edge of the felt. */
+.your-bet {
+    bottom: 7%;
+    left: 50%;
+    z-index: 3;
+    transform: translateX(-50%);
+}
+
 .seat-action {
     position: absolute;
-    bottom: -9px;
+    bottom: -13px;
     left: 50%;
     padding: 2px 7px;
     transform: translateX(-50%);
@@ -841,8 +906,18 @@ select {
     animation: badgeIn 220ms ease-out;
 }
 
-/* Once the cards are face up the badges are noise, and they would sit under
-   the revealed hands. */
+/* The top seat's bet sits right under its plate, so its badge goes beside. */
+.seat-1 .seat-action {
+    top: 50%;
+    bottom: auto;
+    left: calc(100% + 8px);
+    transform: translateY(-50%);
+    animation-name: badgeInSide;
+}
+
+/* Once the cards are face up the badges and the round's bets are noise (the pot
+   has the total), and they would sit under the revealed hands. */
+.showdown-active .seat-bet,
 .showdown-active .seat-action {
     display: none;
 }
@@ -868,6 +943,11 @@ select {
 
 .seat.is-winner .seat-stack {
     color: var(--pos-win);
+}
+
+@keyframes badgeInSide {
+    from { opacity: 0; transform: translate(-3px, -50%); }
+    to { opacity: 1; transform: translate(0, -50%); }
 }
 
 @keyframes badgeIn {
@@ -911,7 +991,11 @@ select {
     box-shadow: 0 0 0 1px rgba(232, 199, 115, 0.55), 0 0 18px rgba(232, 199, 115, 0.22), 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
-.your-cards.winner-hand .card {
+.your-cards.is-folded {
+    opacity: 0.4;
+}
+
+.your-cards.winner-hand .card:not(.is-played) {
     box-shadow: 0 0 0 1px rgba(109, 214, 163, 0.6), 0 0 22px rgba(109, 214, 163, 0.25);
 }
 
@@ -1051,8 +1135,8 @@ select {
 }
 
 /* Someone else is acting: the row stays put but recedes. */
-.actions.is-idle {
-    opacity: 0.55;
+.actions.is-idle .btn-action {
+    opacity: 0.45;
 }
 
 /* ── Raise controls ──────────────────────────────────────────────────── */
@@ -1095,7 +1179,7 @@ select {
     width: 100%;
     height: 4px;
     border-radius: 999px;
-    background: rgba(245, 235, 216, 0.12);
+    background: linear-gradient(90deg, var(--gold-deep) var(--fill, 0%), rgba(245, 235, 216, 0.14) var(--fill, 0%));
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
@@ -1104,8 +1188,8 @@ select {
 .raise-slider::-webkit-slider-thumb {
     appearance: none;
     -webkit-appearance: none;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: linear-gradient(180deg, #f6e6b8, var(--gold-deep));
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
@@ -1113,8 +1197,8 @@ select {
 }
 
 .raise-slider::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 50%;
     background: linear-gradient(180deg, #f6e6b8, var(--gold-deep));
@@ -1151,6 +1235,14 @@ select {
 .raise-actions .btn-ghost,
 .raise-actions .btn-action {
     padding: 12px 18px;
+    font-size: 0.92rem;
+    white-space: nowrap;
+}
+
+/* Wide enough for the longest label, so the slider holds still while it
+   changes under the thumb. */
+#btn-confirm-raise {
+    min-width: 142px;
 }
 
 /* ── Showdown ────────────────────────────────────────────────────────── */
@@ -1191,7 +1283,6 @@ select {
 }
 
 .showdown-win .showdown-title { color: var(--pos-win); }
-.showdown-loss .showdown-title { color: rgba(245, 235, 216, 0.9); }
 
 .showdown-details {
     color: rgba(245, 235, 216, 0.58);
@@ -1478,7 +1569,7 @@ select {
             0 24px 60px rgba(0, 0, 0, 0.5);
     }
 
-    .seat-cards .card-back { --card-w: 18px; }
+    .seat-cards { --card-w: 18px; }
     .seat-cards .card { --card-w: 26px; }
     .seat-name { font-size: 0.72rem; }
     .seat-stack { font-size: 0.74rem; }
@@ -1524,8 +1615,18 @@ select {
 
     .table-hud {
         position: static;
-        justify-content: center;
-        padding-right: 34px;
+        min-height: 30px;
+    }
+
+    /* A sit & go has more to show than fits beside the buttons. The board
+       already says which round it is, so that label is the one to go. */
+    .table-hud:has(.hud-tournament:not([hidden])) .hud-phase {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .table {
@@ -1556,9 +1657,13 @@ select {
 
     /* Bets sit below every seat here, so the action badge takes the top edge
        — free during play, since face-down cards are hidden in portrait. */
-    .seat-action {
-        top: -9px;
+    .seat-action,
+    .seat-1 .seat-action {
+        top: -13px;
         bottom: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        animation-name: badgeIn;
     }
 
     .seat-2 .seat-bet,
@@ -1592,7 +1697,7 @@ select {
     .btn-action { padding: 15px 8px; font-size: 0.86rem; }
 
     .raise-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 10px;
     }
 
@@ -1617,7 +1722,7 @@ select {
     .seat-3 { left: 80%; top: 22.4%; }
     .seat-5 { left: 84%; top: 71.5%; }
 
-    .seat-cards .card-back { --card-w: 16px; }
+    .seat-cards { --card-w: 16px; }
     .seat-cards .card { --card-w: 24px; }
 
     #game-screen {
@@ -1637,7 +1742,7 @@ select {
     }
 
     .your-section {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         align-content: center;
         width: min(300px, 34vw);
         min-height: 0;
@@ -1646,7 +1751,12 @@ select {
     .dock-hand { flex-direction: column; gap: 8px; }
     .dock-id { justify-items: center; text-align: center; }
     .actions { grid-template-columns: 1fr; }
-    .raise-container { grid-template-columns: 1fr; }
+    .raise-container { grid-template-columns: minmax(0, 1fr); }
+    .raise-sizing button,
+    .raise-actions button { flex: 1; min-width: 0; }
+    #btn-confirm-raise { flex: 2; min-width: 0; }
+    .raise-actions .btn-ghost,
+    .raise-actions .btn-action { padding: 12px 6px; font-size: 0.82rem; }
 
     .showdown-panel {
         grid-column: 1;
@@ -1689,6 +1799,12 @@ select {
     .seat-4,
     .seat-5 { top: 80%; }
 
+    .table-center { gap: 6px; }
+    .pot { padding: 3px 12px; }
+    .showdown-active .table-center { top: 48%; }
+
+    .table-stage:has(+ .raise-open) .community-cards :is(.card, .card-slot) { --card-w: 34px; }
+
     .showdown-active .seat-1 { top: 15%; }
     .showdown-active .seat-4,
     .showdown-active .seat-5 { top: 84%; }
@@ -1730,8 +1846,18 @@ select {
 
     .table-hud {
         position: static;
-        justify-content: center;
-        padding-right: 34px;
+        min-height: 30px;
+    }
+
+    /* A sit & go has more to show than fits beside the buttons. The board
+       already says which round it is, so that label is the one to go. */
+    .table-hud:has(.hud-tournament:not([hidden])) .hud-phase {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .hud-item { padding: 3px 7px; font-size: 0.64rem; }

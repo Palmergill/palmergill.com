@@ -36,7 +36,10 @@ const APIRequest = {
     }
 };
 
-// Touch Gesture Manager - Handles mobile swipe/tap gestures
+// Touch gestures on the table: swipe left to fold, right to check, double tap
+// to check or call. Only touches that start on the table count: the dock holds
+// the buttons and the raise slider, where a quick drag or two quick taps mean
+// something else entirely.
 const GestureManager = {
     touchStartX: 0,
     touchStartY: 0,
@@ -45,153 +48,68 @@ const GestureManager = {
     minSwipeDistance: 50,
     maxSwipeTime: 300,
     doubleTapDelay: 300,
-    isEnabled: true,
 
     init() {
-        const gameScreen = document.getElementById('game-screen');
-        if (!gameScreen) return;
-
-        // Touch events for gestures
-        gameScreen.addEventListener('touchstart', (e) => this.handleTouchStart(e), { passive: true });
-        gameScreen.addEventListener('touchend', (e) => this.handleTouchEnd(e), { passive: true });
-
-        // Mouse events for desktop testing
-        gameScreen.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-        gameScreen.addEventListener('mouseup', (e) => this.handleMouseUp(e));
-
-        console.log('[Gestures] Gesture manager initialized');
+        const table = document.querySelector('.table-stage');
+        if (!table) return;
+        table.addEventListener('touchstart', (e) => this.handleTouchStart(e), { passive: true });
+        table.addEventListener('touchend', (e) => this.handleTouchEnd(e), { passive: true });
     },
 
     handleTouchStart(e) {
-        if (!this.isEnabled) return;
+        // A second finger or a touch on a HUD button is not a gesture.
+        this.touchStartTime = e.touches.length > 1 || e.target.closest('button') ? 0 : Date.now();
         this.touchStartX = e.changedTouches[0].screenX;
         this.touchStartY = e.changedTouches[0].screenY;
-        this.touchStartTime = Date.now();
     },
 
     handleTouchEnd(e) {
-        if (!this.isEnabled) return;
+        if (!this.touchStartTime || !canAct() || isRaiseOpen()) return;
 
-        const touchEndX = e.changedTouches[0].screenX;
-        const touchEndY = e.changedTouches[0].screenY;
-        const touchEndTime = Date.now();
+        const now = Date.now();
+        const deltaX = e.changedTouches[0].screenX - this.touchStartX;
+        const deltaY = e.changedTouches[0].screenY - this.touchStartY;
+        const quick = now - this.touchStartTime < this.maxSwipeTime;
 
-        const deltaX = touchEndX - this.touchStartX;
-        const deltaY = touchEndY - this.touchStartY;
-        const deltaTime = touchEndTime - this.touchStartTime;
-
-        // Check for double tap
-        const timeSinceLastTap = touchEndTime - this.lastTapTime;
-        if (timeSinceLastTap < this.doubleTapDelay && Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
-            this.lastTapTime = 0;
-            this.handleDoubleTap();
+        if (Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10) {
+            if (now - this.lastTapTime < this.doubleTapDelay) {
+                this.lastTapTime = 0;
+                this.act(amountToCall() > 0 ? 'call' : 'check');
+            } else {
+                this.lastTapTime = now;
+            }
             return;
         }
-        this.lastTapTime = touchEndTime;
+        this.lastTapTime = 0;
 
-        // Check for swipe
-        if (deltaTime < this.maxSwipeTime) {
-            // Horizontal swipe
-            if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > this.minSwipeDistance) {
-                if (deltaX > 0) {
-                    this.handleSwipeRight();
-                } else {
-                    this.handleSwipeLeft();
-                }
-            }
+        if (!quick || Math.abs(deltaX) < this.minSwipeDistance || Math.abs(deltaX) < Math.abs(deltaY)) return;
+        if (deltaX < 0) {
+            this.act('fold');
+        } else if (amountToCall() === 0) {
+            this.act('check');
+        } else {
+            this.showGestureFeedback('Check not available', true);
         }
     },
 
-    handleMouseDown(e) {
-        if (!this.isEnabled) return;
-        this.touchStartX = e.screenX;
-        this.touchStartY = e.screenY;
-        this.touchStartTime = Date.now();
+    act(action) {
+        this.showGestureFeedback(action.charAt(0).toUpperCase() + action.slice(1));
+        playerAction(action);
     },
 
-    handleMouseUp(e) {
-        if (!this.isEnabled) return;
-
-        const deltaX = e.screenX - this.touchStartX;
-        const deltaY = e.screenY - this.touchStartY;
-        const deltaTime = Date.now() - this.touchStartTime;
-
-        // Check for swipe
-        if (deltaTime < this.maxSwipeTime) {
-            if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > this.minSwipeDistance) {
-                if (deltaX > 0) {
-                    this.handleSwipeRight();
-                } else {
-                    this.handleSwipeLeft();
-                }
-            }
-        }
-    },
-
-    handleSwipeLeft() {
-        // Swipe left to fold. Guard on gameState so a pre-load swipe doesn't
-        // fire a no-op fold against null state.
-        if (gameState && isMyTurn && gameState.phase !== 'showdown') {
-            this.showGestureFeedback('Fold', 'left');
-            playerAction('fold');
-        }
-    },
-
-    handleSwipeRight() {
-        // Swipe right to check (if possible) or show feedback
-        if (gameState && isMyTurn && gameState.phase !== 'showdown') {
-            const myPlayer = gameState.players.find(p => p.id === playerId);
-            const toCall = (gameState.current_bet || 0) - (myPlayer?.bet || 0);
-
-            if (toCall === 0) {
-                this.showGestureFeedback('Check', 'right');
-                playerAction('check');
-            } else {
-                this.showGestureFeedback('Check not available', 'right', true);
-            }
-        }
-    },
-
-    handleDoubleTap() {
-        // Double tap to call
-        if (isMyTurn && gameState?.phase !== 'showdown') {
-            const myPlayer = gameState.players.find(p => p.id === playerId);
-            const toCall = (gameState.current_bet || 0) - (myPlayer?.bet || 0);
-
-            if (toCall > 0) {
-                this.showGestureFeedback('Call', 'center');
-                playerAction('call');
-            } else {
-                this.showGestureFeedback('Check', 'center');
-                playerAction('check');
-            }
-        }
-    },
-
-    showGestureFeedback(text, direction, isWarning = false) {
+    showGestureFeedback(text, isWarning = false) {
         const feedback = document.createElement('div');
-        feedback.className = `gesture-feedback ${direction} ${isWarning ? 'warning' : ''}`;
+        feedback.className = `gesture-feedback ${isWarning ? 'warning' : ''}`;
         feedback.textContent = text;
         document.body.appendChild(feedback);
 
-        // Trigger animation
         requestAnimationFrame(() => {
             feedback.classList.add('show');
         });
-
-        // Remove after animation
         setTimeout(() => {
             feedback.classList.remove('show');
             setTimeout(() => feedback.remove(), 300);
         }, 1000);
-    },
-
-    enable() {
-        this.isEnabled = true;
-    },
-
-    disable() {
-        this.isEnabled = false;
     }
 };
 
@@ -273,11 +191,13 @@ const StatsManager = {
         this.save();
     },
 
-    recordHandWin(amount, handName) {
+    // `net` is what the hand was worth after the player's own chips, `pot` what
+    // they pulled in.
+    recordHandWin(pot, net, handName) {
         this.stats.handsWon++;
-        this.stats.totalProfit += amount;
-        if (amount > this.stats.biggestPotWon) {
-            this.stats.biggestPotWon = amount;
+        this.stats.totalProfit += net;
+        if (pot > this.stats.biggestPotWon) {
+            this.stats.biggestPotWon = pot;
         }
         // Track best hand (simple hierarchy)
         const handRankings = [
@@ -349,8 +269,13 @@ const StatsManager = {
 const SoundManager = {
     audioContext: null,
     enabled: true,
+    STORAGE_KEY: 'poker-sound',
 
     init() {
+        try {
+            this.enabled = localStorage.getItem(this.STORAGE_KEY) !== 'off';
+        } catch { /* storage blocked: sound stays on */ }
+
         // Initialize on first user interaction to comply with browser autoplay policies
         const initAudio = () => {
             if (!this.audioContext) {
@@ -470,6 +395,9 @@ const SoundManager = {
 
     toggle() {
         this.enabled = !this.enabled;
+        try {
+            localStorage.setItem(this.STORAGE_KEY, this.enabled ? 'on' : 'off');
+        } catch { /* storage blocked: the choice lasts until reload */ }
         return this.enabled;
     }
 };
@@ -511,6 +439,7 @@ const ErrorBoundary = {
 
     show(message, type = 'error') {
         const toast = document.createElement('div');
+        toast.setAttribute('role', 'alert');
         const colors = {
             error: '#ef4444',
             warning: '#f59e0b',
@@ -535,6 +464,7 @@ const ErrorBoundary = {
         // Add close button
         const closeBtn = document.createElement('button');
         closeBtn.textContent = '×';
+        closeBtn.setAttribute('aria-label', 'Dismiss');
         closeBtn.style.cssText = `
             background: none;
             border: none;
@@ -593,7 +523,6 @@ let pollIntervalId = null;
 let pollInFlight = false;
 let isRequestPending = false; // Lock to prevent race conditions
 const AI_POLL_INTERVAL_MS = 1800;
-// Betting rounds: the label on the table, the explanation on hover.
 const PHASES = {
     waiting: { label: 'Waiting' },
     preflop: { label: 'Preflop' },
@@ -611,16 +540,134 @@ const CLOCKWISE_OPPONENT_SEATS = {
     5: ['seat-4', 'seat-2', 'seat-1', 'seat-3', 'seat-5']
 };
 
-function updateGameState(newState) {
-    gameState = newState;
+// Reads and actions overlap, so a slow poll can land after the action that made
+// it out of date. Every request takes a ticket before it is sent, and a
+// response older than the one on screen is dropped.
+let lastTicket = 0;
+let appliedTicket = 0;
+function takeTicket() {
+    lastTicket += 1;
+    return lastTicket;
 }
+
+// Single way in for a server state: update the table and, once the hand is
+// over, the result.
+function applyGameState(newState, ticket) {
+    if (ticket < appliedTicket) return false;
+    appliedTicket = ticket;
+    gameState = newState;
+    updateGameDisplay();
+    if (gameState.phase === 'showdown') {
+        showHandResult();
+        // Someone else can deal the next hand at a multiplayer table, so keep
+        // listening there.
+        if (gameState.game_type !== 'multiplayer') stopPolling();
+    }
+    return true;
+}
+
+function getMyPlayer() {
+    return gameState?.players?.find(p => p.id === playerId) || null;
+}
+
+function amountToCall() {
+    return Math.max(0, (gameState?.current_bet || 0) - (getMyPlayer()?.bet || 0));
+}
+
+function canAct() {
+    return Boolean(gameState) && isMyTurn && !isRequestPending;
+}
+
+function isRaiseOpen() {
+    return !elements.raiseContainer.classList.contains('hidden');
+}
+
+// ── The seat, kept for this tab so a reload comes back to the same table ──
+const SEAT_KEY = 'poker-seat';
+
+function takeSeat(data, name) {
+    gameId = data.game_id;
+    playerId = data.player_id;
+    playerToken = data.player_token;
+    elements.yourName.textContent = name;
+    try {
+        sessionStorage.setItem(SEAT_KEY, JSON.stringify({ gameId, playerId, playerToken, name }));
+    } catch { /* storage blocked: the seat lasts until reload */ }
+}
+
+function forgetSeat() {
+    gameId = null;
+    playerId = null;
+    playerToken = null;
+    gameState = null;
+    isMyTurn = false;
+    appliedTicket = takeTicket(); // Anything still in flight belongs to the old table.
+    try {
+        sessionStorage.removeItem(SEAT_KEY);
+    } catch { /* nothing stored */ }
+}
+
+async function resumeSeat() {
+    let seat = null;
+    try {
+        seat = JSON.parse(sessionStorage.getItem(SEAT_KEY));
+    } catch { /* unreadable: start fresh */ }
+    if (!seat?.gameId || !seat.playerId || !seat.playerToken) return;
+
+    gameId = seat.gameId;
+    playerId = seat.playerId;
+    playerToken = seat.playerToken;
+    elements.yourName.textContent = seat.name || '';
+    showLoading('Loading…');
+    try {
+        const ticket = takeTicket();
+        const response = await APIRequest.fetch(gameRequestUrl(`/games/${gameId}`, { process_ai: 'false' }), { headers: playerAuthHeaders() });
+        if (!response.ok) {
+            forgetSeat(); // The table has closed.
+            return;
+        }
+        const state = await response.json();
+        // A finished hand was recorded before the reload.
+        if (state.phase === 'showdown') resultShownFor = `${gameId}:${state.hand_number}`;
+        enterTable(state, ticket);
+    } catch (error) {
+        // Offline or timed out: the seat is still ours, so another reload can try.
+        console.log('[Seat] Could not return to the table:', error.message);
+    } finally {
+        hideLoading();
+    }
+}
+
+// Lobby or table, whichever the game is at.
+function enterTable(state, ticket) {
+    if (state.phase === 'waiting') {
+        showLobby(state);
+        return;
+    }
+    switchScreen('game');
+    startPolling(state.game_type);
+    applyGameState(state, ticket);
+}
+
+function leaveTable() {
+    stopPolling();
+    stopLobbyPolling();
+    stopTurnTimer();
+    hideRaiseControls();
+    hideHandResult();
+    forgetSeat();
+    window.pokerCasinoHeader?.setChips(0);
+    switchScreen('start');
+}
+
 let turnStartTime = null;
 let turnTimerId = null;
 const TURN_TIME_LIMIT = 30000; // 30 seconds per turn
 let hasVibratedThisTurn = false; // Track if we've vibrated for current turn
 let seenCards = new Set(); // Track cards we've already animated
-let lastHandNumber = 0; // Track hand number for stats
-let handResultRecorded = false; // Prevent duplicate stat recording
+let renderedHand = null; // Hand on screen, to spot a fresh deal
+let staleAIAction = null; // Bot action left over from the hand before
+let resultShownFor = null; // Hand whose result has been recorded and announced
 let dismissedShowdownHand = null;
 
 function escapeHtml(value) {
@@ -678,6 +725,7 @@ const elements = {
     yourName: document.getElementById('your-name'),
     yourPositionChip: document.getElementById('your-position-chip'),
     yourChips: document.getElementById('your-chips'),
+    yourBet: document.getElementById('your-bet'),
     actionButtons: document.getElementById('action-buttons'),
     btnFold: document.getElementById('btn-fold'),
     btnCall: document.getElementById('btn-call'),
@@ -724,6 +772,8 @@ document.addEventListener('DOMContentLoaded', () => {
     SoundManager.init();
     StatsManager.init();
 
+    GestureManager.init();
+
     // Cleanup on page unload
     window.addEventListener('beforeunload', stopPolling);
     window.addEventListener('pagehide', stopPolling);
@@ -732,7 +782,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             stopPolling();
-        } else if (gameState && gameState.phase !== 'showdown') {
+        } else if (screens.game.classList.contains('active') && gameState &&
+            (gameState.phase !== 'showdown' || gameState.game_type === 'multiplayer')) {
             startPolling();
         }
     });
@@ -767,16 +818,28 @@ document.addEventListener('DOMContentLoaded', () => {
         startMultiplayerBtn.addEventListener('click', () => startMultiplayerGame());
     }
     if (leaveLobbyBtn) {
-        leaveLobbyBtn.addEventListener('click', () => {
-            stopPolling();
-            gameId = null;
-            playerId = null;
-            playerToken = null;
-            gameState = null;
-            switchScreen('start');
-        });
+        leaveLobbyBtn.addEventListener('click', leaveTable);
     }
-    
+
+    // Enter submits, as it would in a form.
+    elements.playerName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') startGame('single');
+    });
+    document.getElementById('join-game-id')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') joinMultiplayerGame();
+    });
+
+    document.getElementById('leave-table-btn')?.addEventListener('click', () => {
+        const midHand = gameState && gameState.phase !== 'showdown' && !getMyPlayer()?.folded;
+        if (!midHand || confirm('Leave the table?')) leaveTable();
+    });
+
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn?.setAttribute('aria-pressed', String(SoundManager.enabled));
+    soundBtn?.addEventListener('click', () => {
+        soundBtn.setAttribute('aria-pressed', String(SoundManager.toggle()));
+    });
+
     elements.btnFold.addEventListener('click', () => playerAction('fold'));
     elements.btnCall.addEventListener('click', () => playerAction('call'));
     elements.btnRaise.addEventListener('click', showRaiseControls);
@@ -786,29 +849,20 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.btnNextHand.addEventListener('click', handleShowdownPrimaryAction);
     
     elements.raiseSlider.addEventListener('input', (e) => {
-        raiseAmount = parseInt(e.target.value);
-        elements.raiseDisplay.textContent = raiseAmount;
+        const value = Number(e.target.value);
+        const { max } = raiseLimits();
+        // The track moves in small-blind steps, so its last stop can fall just
+        // short of the stack: read that end as all in.
+        setRaiseAmount(value + Number(e.target.step) > max ? max : value, false);
     });
-    
-    elements.btnMin.addEventListener('click', () => {
-        const min = gameState?.min_raise || 20;
-        const toCall = gameState?.current_bet || 0;
-        const myPlayer = gameState?.players?.find(p => p.id === playerId);
-        const myBet = myPlayer?.bet || 0;
-        setRaiseAmount(toCall - myBet + min);
-    });
-    
+
+    elements.btnMin.addEventListener('click', () => setRaiseAmount(raiseLimits().min));
     elements.btnPot.addEventListener('click', () => {
-        const pot = gameState?.pot || 0;
-        setRaiseAmount(pot);
+        // A pot-sized raise is the size of the pot after calling.
+        const toCall = amountToCall();
+        setRaiseAmount(toCall + (gameState?.pot || 0) + toCall);
     });
-    
-    elements.btnAllIn.addEventListener('click', () => {
-        const myPlayer = gameState?.players?.find(p => p.id === playerId);
-        if (myPlayer) {
-            setRaiseAmount(myPlayer.chips);
-        }
-    });
+    elements.btnAllIn.addEventListener('click', () => setRaiseAmount(raiseLimits().max));
 
     // Stats button listeners
     if (elements.statsBtn) {
@@ -825,19 +879,37 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+    elements.statsModal?.addEventListener('click', (e) => {
+        if (e.target === elements.statsModal) hideStats();
+    });
 
+    resumeSeat();
 });
 
-function setRaiseAmount(amount) {
-    const myPlayer = gameState?.players?.find(p => p.id === playerId);
-    if (!myPlayer) return;
+// Smallest and largest number of chips the player can put in to raise. A stack
+// that covers the call but not a full raise can still go in whole.
+function raiseLimits() {
+    const max = getMyPlayer()?.chips || 0;
+    return { min: Math.min(amountToCall() + (gameState?.min_raise || 20), max), max };
+}
 
-    amount = Math.min(amount, myPlayer.chips);
-    amount = Math.max(amount, 0);
+// `raiseAmount` is the chips going in now; the labels count what the player
+// already has out as well, which is how a raise is called at a table.
+function setRaiseAmount(amount, moveSlider = true) {
+    const me = getMyPlayer();
+    if (!me) return;
 
-    elements.raiseSlider.value = amount;
-    raiseAmount = amount;
-    elements.raiseDisplay.textContent = amount;
+    const { min, max } = raiseLimits();
+    raiseAmount = Math.max(min, Math.min(amount, max));
+    if (moveSlider) elements.raiseSlider.value = raiseAmount;
+
+    const total = formatChips(me.bet + raiseAmount);
+    let label = `${gameState.current_bet > 0 ? 'Raise to' : 'Bet'} ${total}`;
+    if (raiseAmount === max) label = `All in ${total}`;
+    elements.raiseDisplay.textContent = total;
+    elements.raiseSlider.setAttribute('aria-valuetext', label);
+    elements.raiseSlider.style.setProperty('--fill', `${max > min ? ((raiseAmount - min) / (max - min)) * 100 : 100}%`);
+    elements.btnConfirmRaise.textContent = label;
 }
 
 function showLoading(text = 'Loading...') {
@@ -884,13 +956,13 @@ async function startGame(gameType = 'single') {
     const name = elements.playerName.value.trim() || 'Palmer';
     window.CasinoProfile?.setDisplayName(name);
 
-    // Clear seen cards for a new game so card deal animations can replay.
-    seenCards.clear();
+    if (elements.startBtn.disabled) return;
 
     try {
         elements.startBtn.disabled = true;
         showLoading('Starting game...');
 
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games`, {
             method: 'POST',
             body: JSON.stringify({ 
@@ -905,31 +977,16 @@ async function startGame(gameType = 'single') {
 
         const data = await response.json();
         window.pgAnalytics?.track?.('poker_game_started', { game_type: gameType });
-        gameId = data.game_id;
-        playerId = data.player_id;
-        playerToken = data.player_token;
-        updateGameState(data.state);
-
-        elements.yourName.textContent = name;
-
-        hideLoading();
-        
-        if (gameType === 'multiplayer' && data.waiting) {
-            // Show lobby for multiplayer
-            showLobby(data);
-        } else {
-            switchScreen('game');
-            updateGameDisplay();
-            startPolling();
-        }
-
+        takeSeat(data, name);
+        enterTable(data.state, ticket);
     } catch (error) {
         console.error('Error starting game:', error);
-        hideLoading();
         const message = error.name === 'AbortError'
             ? 'Poker API timed out. Please try again in a moment.'
             : error.message || 'Failed to start game. Please try again.';
         ErrorBoundary.show(message, 'error');
+    } finally {
+        hideLoading();
         elements.startBtn.disabled = false;
     }
 }
@@ -939,19 +996,10 @@ async function createMultiplayerGame() {
     await startGame('multiplayer');
 }
 
-function showLobby(data) {
+function showLobby(state) {
     switchScreen('lobby');
-    document.getElementById('lobby-game-id').textContent = `Game ID: ${data.game_id}`;
-    updateLobbyPlayers(data.players);
-    
-    // Show start button only for host (first player)
-    const isHost = data.players[0]?.id === playerId;
-    const startBtn = document.getElementById('start-multiplayer-btn');
-    if (isHost && startBtn) {
-        startBtn.classList.remove('hidden');
-    }
-    
-    // Poll for lobby updates
+    document.getElementById('lobby-game-id').textContent = `Game ID: ${gameId}`;
+    updateLobbyPlayers(state.players);
     startLobbyPolling();
 }
 
@@ -961,11 +1009,22 @@ function updateLobbyPlayers(players) {
 
     container.replaceChildren(...players.map((p, i) => {
         const row = document.createElement('div');
-        row.style.cssText = 'padding: 8px; background: rgba(255,255,255,0.1); border-radius: 8px; margin-bottom: 8px;';
-        row.textContent = `${i === 0 ? 'Host ' : ''}${p.name} ${p.id === playerId ? '(You)' : ''}`;
+        row.className = 'lobby-player';
+        const tags = [i === 0 && 'Host', p.id === playerId && 'You'].filter(Boolean).join(' · ');
+        row.append(p.name);
+        if (tags) {
+            const tag = document.createElement('span');
+            tag.textContent = tags;
+            row.append(tag);
+        }
         return row;
     }));
     
+    // Only the host can deal, and only once someone has joined.
+    const dealBtn = document.getElementById('start-multiplayer-btn');
+    dealBtn?.classList.toggle('hidden', players[0]?.id !== playerId);
+    if (dealBtn) dealBtn.disabled = players.length < 2;
+
     const statusEl = document.getElementById('lobby-status');
     if (statusEl) {
         if (players.length < 2) {
@@ -978,32 +1037,30 @@ function updateLobbyPlayers(players) {
 
 let lobbyPollInterval = null;
 
+function stopLobbyPolling() {
+    clearInterval(lobbyPollInterval);
+    lobbyPollInterval = null;
+}
+
 function startLobbyPolling() {
-    if (lobbyPollInterval) clearInterval(lobbyPollInterval);
-    
+    stopLobbyPolling();
+
     lobbyPollInterval = setInterval(async () => {
-        if (!gameId) {
-            clearInterval(lobbyPollInterval);
-            return;
-        }
-        
+        const ticket = takeTicket();
+        const lobbyGame = gameId;
         try {
             const response = await APIRequest.fetch(
                 gameRequestUrl(`/games/${gameId}`, { process_ai: 'false' }),
                 { headers: playerAuthHeaders() }
             );
-            if (response.ok) {
-                const data = await response.json();
-                updateLobbyPlayers(data.players);
-                
-                // Check if game has started
-                if (data.phase !== 'waiting') {
-                    clearInterval(lobbyPollInterval);
-                    updateGameState(data);
-                    switchScreen('game');
-                    updateGameDisplay();
-                    startPolling();
-                }
+            if (!response.ok) return;
+            const state = await response.json();
+            // Left, or already dealt in, while this was in flight.
+            if (!lobbyPollInterval || gameId !== lobbyGame) return;
+            updateLobbyPlayers(state.players);
+            if (state.phase !== 'waiting') {
+                stopLobbyPolling();
+                enterTable(state, ticket);
             }
         } catch (e) {
             console.error('Lobby poll error:', e);
@@ -1015,14 +1072,18 @@ async function joinMultiplayerGame() {
     const gameIdInput = document.getElementById('join-game-id');
     const name = elements.playerName.value.trim() || 'Palmer';
     window.CasinoProfile?.setDisplayName(name);
-    const joinGameId = gameIdInput?.value?.trim();
+    const joinGameId = gameIdInput?.value?.trim().toLowerCase();
+    const joinBtn = document.getElementById('join-btn');
+    if (joinBtn.disabled) return;
     
     if (!joinGameId) {
         ErrorBoundary.show('Please enter a Game ID', 'error');
         return;
     }
-    
+
     try {
+        joinBtn.disabled = true; // A second press would take a second seat.
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games/join`, {
             method: 'POST',
             body: JSON.stringify({ 
@@ -1037,24 +1098,13 @@ async function joinMultiplayerGame() {
         
         const data = await response.json();
         window.pgAnalytics?.track?.('poker_multiplayer_joined');
-        gameId = data.game_id;
-        playerId = data.player_id;
-        playerToken = data.player_token;
-        
-        elements.yourName.textContent = name;
-        
-        if (data.waiting) {
-            showLobby(data);
-        } else {
-            updateGameState(data.state);
-            switchScreen('game');
-            updateGameDisplay();
-            startPolling();
-        }
-        
+        takeSeat(data, name);
+        enterTable(data.state, ticket);
     } catch (error) {
         console.error('Error joining game:', error);
         ErrorBoundary.show(error.message || 'Failed to join game', 'error');
+    } finally {
+        joinBtn.disabled = false;
     }
 }
 
@@ -1062,6 +1112,7 @@ async function startMultiplayerGame() {
     if (!gameId) return;
 
     try {
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games/${gameId}/start`, {
             method: 'POST',
             body: JSON.stringify({ player_id: playerId, player_token: playerToken })
@@ -1071,20 +1122,16 @@ async function startMultiplayerGame() {
             throw new Error(await getErrorMessage(response, 'Failed to start game'));
         }
         
-        const data = await response.json();
-        clearInterval(lobbyPollInterval);
-        updateGameState(data);
-        switchScreen('game');
-        updateGameDisplay();
-        startPolling();
-        
+        const state = await response.json();
+        stopLobbyPolling();
+        enterTable(state, ticket);
     } catch (error) {
         console.error('Error starting game:', error);
         ErrorBoundary.show(error.message || 'Failed to start game', 'error');
     }
 }
 
-function startPolling() {
+function startPolling(gameType = gameState?.game_type) {
     // Clear any existing polling
     stopPolling();
 
@@ -1093,10 +1140,10 @@ function startPolling() {
     if (gameId) connectGameWs(gameId);
 
     // Don't process AI for multiplayer games
-    const processAI = gameState?.game_type !== 'multiplayer';
+    const processAI = gameType !== 'multiplayer';
     
     pollIntervalId = setInterval(async () => {
-        if (pollInFlight) return;
+        if (pollInFlight || isRequestPending) return;
 
         if (!gameId || !playerId) {
             stopPolling();
@@ -1104,7 +1151,8 @@ function startPolling() {
         }
 
         pollInFlight = true;
-        
+        const ticket = takeTicket();
+
         try {
             const response = processAI
                 ? await APIRequest.fetch(`${API_BASE}/api/poker/games/${gameId}/process-ai`, {
@@ -1122,15 +1170,7 @@ function startPolling() {
                 return;
             }
             
-            const newState = await response.json();
-            updateGameState(newState);
-            updateGameDisplay();
-            
-            if (gameState.phase === 'showdown') {
-                stopPolling();
-                showHandResult();
-            }
-            
+            applyGameState(await response.json(), ticket);
         } catch (error) {
             console.error('Polling error:', error);
         } finally {
@@ -1216,110 +1256,70 @@ function disconnectGameWs() {
 // in parallel so a missed ping never leaves state stale for long.
 let pollOnceInFlight = false;
 async function pollOnceNow() {
-    if (pollOnceInFlight) return;
+    if (pollOnceInFlight || isRequestPending) return;
     if (!gameId || !playerId) return;
     pollOnceInFlight = true;
+    const ticket = takeTicket();
     try {
         const url = gameRequestUrl(`/games/${gameId}`, { process_ai: gameState?.game_type === 'multiplayer' ? 'false' : 'true' });
         const response = await APIRequest.fetch(url, { headers: playerAuthHeaders() });
         if (!response.ok) return;
-        const data = await response.json();
-        gameState = data;
-        updateGameDisplay();
+        applyGameState(await response.json(), ticket);
     } catch { /* polling cycle will catch the next update */ }
     finally { pollOnceInFlight = false; }
 }
 
 async function playerAction(action) {
-    if (!isMyTurn && action !== 'fold') return;
-    
-    // Stop timer when action is taken
+    if (!canAct()) return;
+
+    const amount = action === 'raise' ? getRaiseSizeForRequest(raiseAmount) : null;
     stopTurnTimer();
-    
-    // Prevent race condition - ignore if request already pending
-    if (isRequestPending) {
-        console.log('Action ignored - request already in progress');
-        return;
-    }
-    
-    let amount = null;
-    if (action === 'raise') {
-        amount = getRaiseSizeForRequest(raiseAmount);
-    }
-    
     isRequestPending = true;
-    
+    setActionsIdle(true);
+
     try {
         const body = { player_id: playerId, player_token: playerToken, action };
         if (amount !== null) body.amount = amount;
-        
+
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games/${gameId}/action`, {
             method: 'POST',
             body: JSON.stringify(body)
         });
-        
-        if (!response.ok) throw new Error('Action failed');
-        
-        const responseData = await response.json();
-        updateGameState(responseData);
-        
-        // Update chat messages if present
-        if (gameState.chat_messages) {
-        }
-        
+        if (!response.ok) throw new Error(await getErrorMessage(response, 'Action failed'));
+
+        const state = await response.json();
         hideRaiseControls();
-        
-        // Play chip sound for betting actions
         if (action === 'raise' || action === 'call') {
             SoundManager.playChip();
         }
-        
-        updateGameDisplay();
         startPolling();
-        
-        if (gameState.phase === 'showdown') {
-            showHandResult();
-        }
-        
+        applyGameState(state, ticket);
     } catch (error) {
         console.error('Error performing action:', error);
-        ErrorBoundary.show('Action failed. Please try again.', 'error');
+        ErrorBoundary.show(error.name === 'AbortError' ? 'Action timed out. Please try again.' : error.message, 'error');
+        updateGameDisplay();
     } finally {
         isRequestPending = false;
+        updateActionButtons();
     }
 }
 
 function getRaiseSizeForRequest(totalCommitment) {
-    const myPlayer = gameState?.players?.find(p => p.id === playerId);
-    return calculateRaiseSizeForRequest(totalCommitment, gameState?.current_bet, myPlayer?.bet);
+    return calculateRaiseSizeForRequest(totalCommitment, gameState?.current_bet, getMyPlayer()?.bet);
 }
 
 function showRaiseControls() {
-    const myPlayer = gameState?.players?.find(p => p.id === playerId);
-    if (!myPlayer) return;
-    
-    const toCall = (gameState?.current_bet || 0) - (myPlayer?.bet || 0);
-    const minRaise = gameState?.min_raise || 20;
-    const minTotal = toCall + minRaise;
-    
-    // Check if player can afford minimum raise
-    if (myPlayer.chips < minTotal) {
-        // Can't raise, auto-call or all-in
-        if (myPlayer.chips <= toCall) {
-            playerAction('call'); // Will become all-in
-        }
-        return;
-    }
-    
-    elements.raiseSlider.min = minTotal;
-    elements.raiseSlider.max = myPlayer.chips;
-    elements.raiseSlider.value = minTotal;
-    raiseAmount = minTotal;
-    elements.raiseDisplay.textContent = minTotal;
+    const me = getMyPlayer();
+    if (!me || !canAct() || elements.btnRaise.disabled) return;
 
-    // Update slider labels
-    if (elements.sliderMin) elements.sliderMin.textContent = `Min: ${minTotal}`;
-    if (elements.sliderMax) elements.sliderMax.textContent = `Max: ${myPlayer.chips}`;
+    const { min, max } = raiseLimits();
+    elements.raiseSlider.min = min;
+    elements.raiseSlider.max = max;
+    elements.raiseSlider.step = gameState.small_blind || 10;
+    elements.sliderMin.textContent = `Min ${formatChips(me.bet + min)}`;
+    elements.sliderMax.textContent = `Max ${formatChips(me.bet + max)}`;
+    setRaiseAmount(min);
 
     elements.raiseContainer.classList.remove('hidden');
     elements.actionButtons.classList.add('hidden');
@@ -1342,13 +1342,24 @@ function confirmRaise() {
     playerAction('raise');
 }
 
+// What the button under a finished hand does. A sit & go has no buy-back, and a
+// player who has cleaned out every bot has nobody left to be dealt against.
+function getNextStep() {
+    const others = (gameState?.players || []).filter(p => p.id !== playerId && p.chips > 0);
+    const busted = (getMyPlayer()?.chips || 0) <= 0;
+    if (gameState?.game_type === 'tournament' && (busted || others.length === 0)) return 'new-game';
+    if (busted) return 'buy-back';
+    if (gameState?.game_type === 'single' && others.length === 0) return 'new-game';
+    return 'next-hand';
+}
+
+const NEXT_STEP_LABELS = { 'next-hand': 'Next hand', 'buy-back': 'Buy back in', 'new-game': 'New game' };
+
 function handleShowdownPrimaryAction() {
-    const myPlayer = gameState?.players?.find(p => p.id === playerId);
-    if (myPlayer && myPlayer.chips <= 0) {
-        buyBackIn();
-        return;
-    }
-    nextHand();
+    const step = getNextStep();
+    if (step === 'new-game') leaveTable();
+    else if (step === 'buy-back') buyBackIn();
+    else nextHand();
 }
 
 function getShowdownHandKey() {
@@ -1373,42 +1384,36 @@ async function nextHand() {
 
     isRequestPending = true;
 
-    // Clear seen cards for a new hand so card deal animations can replay.
-    seenCards.clear();
-
     try {
         elements.btnNextHand.disabled = true;
         showLoading('Dealing…');
 
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games/${gameId}/next-hand`, {
             method: 'POST',
             body: JSON.stringify({ player_id: playerId, player_token: playerToken })
         });
 
         if (!response.ok) {
-            const err = await response.json().catch(() => ({}));
-            throw new Error(err.detail || err.message || 'Failed to start next hand');
+            // Another player may have dealt it first; the next read shows it.
+            if (response.status === 400 && gameState?.game_type === 'multiplayer') return;
+            throw new Error(await getErrorMessage(response, 'Failed to start next hand'));
         }
 
-        const responseData = await response.json();
-        updateGameState(responseData);
-        
-        hideLoading();
+        const state = await response.json();
         hideHandResult();
-        updateGameDisplay();
-
-        // Restart polling for the new hand
         startPolling();
+        applyGameState(state, ticket);
 
     } catch (error) {
         console.error('Error starting next hand:', error);
-        hideLoading();
         const message = typeof error === 'string' ? error : (error.message || 'Failed to start next hand');
         ErrorBoundary.show(message, 'error');
     } finally {
+        hideLoading();
         isRequestPending = false;
         elements.btnNextHand.disabled = false;
-        elements.btnNextHand.textContent = 'Next hand';
+        updateActionButtons();
     }
 }
 
@@ -1428,7 +1433,8 @@ function renderTournamentBanner(state) {
     if (levelEl) levelEl.textContent = t.level;
     if (blindsEl) blindsEl.textContent = `${state.small_blind} / ${state.big_blind}`;
     if (nextEl) nextEl.textContent = t.next_level_in;
-    const alive = (state.players || []).filter((p) => p.chips > 0).length;
+    // Counted from the eliminations: a player who is all in has no chips either.
+    const alive = (state.players || []).length - (t.eliminated || []).length;
     if (aliveEl) aliveEl.textContent = alive;
 }
 
@@ -1436,17 +1442,15 @@ function updateGameDisplay() {
     if (!gameState) return;
     const isShowdown = gameState.phase === 'showdown';
 
-    // Track new hands for stats
-    if (gameState.hand_number && gameState.hand_number !== lastHandNumber) {
-        if (lastHandNumber > 0) {
-            // Previous hand completed, record it
-            StatsManager.recordHandPlayed();
-            window.pgAnalytics?.track?.('game_played', { game: 'poker' });
-        }
-        lastHandNumber = gameState.hand_number;
-        handResultRecorded = false; // Reset for new hand
-        dismissedShowdownHand = null;
+    // New hand: let the cards deal in again, and drop the last bot action, which
+    // the server carries over from the hand before.
+    const handKey = getShowdownHandKey();
+    if (renderedHand !== handKey) {
+        renderedHand = handKey;
+        seenCards.clear();
+        staleAIAction = gameState.last_ai_action?.timestamp ?? null;
     }
+    const lastAIAction = getLastAIAction();
 
     // Update the table HUD
     elements.handNumber.textContent = gameState.hand_number;
@@ -1466,8 +1470,11 @@ function updateGameDisplay() {
     const isYourTurn = gameState.current_player === playerId && !isShowdown;
     
     // Update your info
-    const myPlayer = gameState.players.find(p => p.id === playerId);
+    const myPlayer = getMyPlayer();
+    const bestFive = getWinningCards();
     if (myPlayer) {
+        elements.yourBet.textContent = formatChips(myPlayer.bet);
+        elements.yourBet.classList.toggle('hidden', !(myPlayer.bet > 0));
         elements.yourChips.textContent = formatChips(myPlayer.chips);
         window.pokerCasinoHeader?.setChips(myPlayer.chips);
         if (elements.yourPositionChip) {
@@ -1475,7 +1482,7 @@ function updateGameDisplay() {
         }
 
         // Your cards with staggered animation (deal player cards first)
-        const cardsHTML = myPlayer.hand.map((card, index) => renderCard(card, index)).join('');
+        const cardsHTML = myPlayer.hand.map((card, index) => renderCard(card, index, bestFive)).join('');
         elements.yourCards.innerHTML = cardsHTML;
         
         // Show hand strength (only update if changed to prevent re-animation)
@@ -1491,8 +1498,8 @@ function updateGameDisplay() {
         }
         
         // Show AI action indicator
-        if (gameState.last_ai_action) {
-            const action = gameState.last_ai_action;
+        if (lastAIAction) {
+            const action = lastAIAction;
             const actionText = `${action.player_name}: ${formatActionLabel(action)}`;
             const aiActionText = document.createElement('span');
             aiActionText.className = 'ai-action-text';
@@ -1508,7 +1515,8 @@ function updateGameDisplay() {
         } else {
             elements.yourCards.classList.remove('active-turn');
         }
-        const isHumanWinner = gameState.winners?.some(w => w.id === playerId);
+        elements.yourCards.classList.toggle('is-folded', myPlayer.folded);
+        const isHumanWinner = getRealWinners().some(w => w.id === playerId);
         elements.yourCards.classList.toggle('winner-hand', Boolean(isShowdown && isHumanWinner));
     }
     
@@ -1519,11 +1527,11 @@ function updateGameDisplay() {
     // Update community cards with staggered animation (offset by 2 for player cards)
     const community = gameState.community_cards;
     elements.communityCards.innerHTML = `
-        <div class="card-slot" id="flop-1">${community[0] ? renderCard(community[0], 2) : ''}</div>
-        <div class="card-slot" id="flop-2">${community[1] ? renderCard(community[1], 3) : ''}</div>
-        <div class="card-slot" id="flop-3">${community[2] ? renderCard(community[2], 4) : ''}</div>
-        <div class="card-slot" id="turn">${community[3] ? renderCard(community[3], 2) : ''}</div>
-        <div class="card-slot" id="river">${community[4] ? renderCard(community[4], 2) : ''}</div>
+        <div class="card-slot" id="flop-1">${community[0] ? renderCard(community[0], 2, bestFive) : ''}</div>
+        <div class="card-slot" id="flop-2">${community[1] ? renderCard(community[1], 3, bestFive) : ''}</div>
+        <div class="card-slot" id="flop-3">${community[2] ? renderCard(community[2], 4, bestFive) : ''}</div>
+        <div class="card-slot" id="turn">${community[3] ? renderCard(community[3], 2, bestFive) : ''}</div>
+        <div class="card-slot" id="river">${community[4] ? renderCard(community[4], 2, bestFive) : ''}</div>
     `;
     
     // Update action buttons
@@ -1583,9 +1591,12 @@ function renderOpponent(player, seatClass = 'seat-1') {
     const isCurrent = gameState.phase !== 'showdown' && gameState.current_player === player.id;
     const isShowdown = gameState.phase === 'showdown';
     const showCards = isShowdown && !player.folded;
-    const isWinner = gameState.winners?.some(w => w.id === player.id);
-    const recentAIAction = gameState.last_ai_action?.player_name === player.name ? gameState.last_ai_action : null;
-    const actionLabel = recentAIAction ? formatActionLabel(recentAIAction) : '';
+    const isWinner = getRealWinners().some(w => w.id === player.id);
+    // The amount is already on the table, in the seat's bet.
+    const lastAIAction = getLastAIAction();
+    const actionLabel = lastAIAction?.player_name === player.name
+        ? formatActionLabel({ action: lastAIAction.action })
+        : '';
     const classes = [
         'seat',
         seatClass,
@@ -1594,11 +1605,14 @@ function renderOpponent(player, seatClass = 'seat-1') {
         isWinner ? 'is-winner' : ''
     ].filter(Boolean).join(' ');
 
-    const cards = showCards
-        ? player.hand.map(c => renderCard(c)).join('')
-        : isShowdown
-            ? ''
-            : '<div class="card-back"></div><div class="card-back"></div>';
+    // A folded hand is in the muck; one that won unseen stays face down.
+    const bestFive = getWinningCards();
+    let cards = '';
+    if (showCards && player.hand.length) {
+        cards = player.hand.map(c => renderCard(c, null, bestFive)).join('');
+    } else if (!player.folded) {
+        cards = '<div class="card-back"></div><div class="card-back"></div>';
+    }
 
     return `
         <div class="${classes}">
@@ -1614,6 +1628,11 @@ function renderOpponent(player, seatClass = 'seat-1') {
     `;
 }
 
+function getLastAIAction() {
+    const action = gameState?.last_ai_action;
+    return action && action.timestamp !== staleAIAction ? action : null;
+}
+
 function formatActionLabel(action) {
     if (!action) return '';
     const label = String(action.action || '').replace('-', ' ');
@@ -1621,7 +1640,7 @@ function formatActionLabel(action) {
     return action.amount ? `${pretty} ${formatChips(action.amount)}` : pretty;
 }
 
-function renderCard(card, dealIndex = null) {
+function renderCard(card, dealIndex = null, bestFive = null) {
     // Handle null/undefined cards
     if (!card || typeof card !== 'object') return '';
     
@@ -1650,202 +1669,112 @@ function renderCard(card, dealIndex = null) {
         animationClass = 'new-card';
     }
     
-    return `<div class="card ${animationClass} ${isRed ? 'red' : 'black'}" aria-label="${rank} of ${card.suit.toLowerCase()}">
-        <span class="card-corner" aria-hidden="true">${rank}</span>
+    // Once a hand is won, the five cards that won it stand out from the rest.
+    const played = bestFive ? (bestFive.has(cardId) ? 'is-played' : 'is-unplayed') : '';
+
+    return `<div class="card ${animationClass} ${isRed ? 'red' : 'black'} ${played}" role="img" aria-label="${rank} of ${card.suit.toLowerCase()}">
         <span class="card-rank">${rank}</span>
         <span class="card-suit">${suitSymbol}</span>
     </div>`;
 }
 
-function evaluateHandStrength(playerCards, communityCards) {
-    if (!playerCards || playerCards.length < 2) return null;
-    
-    const allCards = [...playerCards, ...communityCards];
-    if (allCards.length < 5) return null; // Need at least 5 cards to evaluate
-    
-    const ranks = allCards.map(c => c.rank);
-    const suits = allCards.map(c => c.suit);
-    
-    // Count ranks
-    const rankCounts = {};
-    ranks.forEach(r => rankCounts[r] = (rankCounts[r] || 0) + 1);
-    const counts = Object.values(rankCounts).sort((a, b) => b - a);
-    
-    // Count suits
-    const suitCounts = {};
-    suits.forEach(s => suitCounts[s] = (suitCounts[s] || 0) + 1);
-    const maxSuitCount = Math.max(...Object.values(suitCounts));
-    
-    // Check for flush
-    const isFlush = maxSuitCount >= 5;
-    
-    // Check for straight
-    const uniqueRanks = [...new Set(ranks)].sort((a, b) => b - a);
-    let isStraight = false;
+const RANK_NAMES = { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack' };
+const rankName = (rank) => RANK_NAMES[rank] || String(rank);
+// Numeric ranks stay numeric — "6s", not "Sixes" and certainly not "6es".
+const rankPlural = (rank) => `${rankName(rank)}s`;
+
+// Scores exactly five cards, in the order the backend ranks them:
+// [category, ...tiebreakers], compared left to right.
+function scoreFive(cards) {
+    const counts = new Map();
+    cards.forEach((c) => counts.set(c.rank, (counts.get(c.rank) || 0) + 1));
+    // Biggest group first, then highest rank: the tiebreak order for every hand.
+    const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    const ranks = groups.map(([rank]) => rank);
+    const shape = groups.map(([, count]) => count).join('');
+
+    const isFlush = cards.every((c) => c.suit === cards[0].suit);
     let straightHigh = 0;
-    
-    for (let i = 0; i <= uniqueRanks.length - 5; i++) {
-        if (uniqueRanks[i] - uniqueRanks[i + 4] === 4) {
-            isStraight = true;
-            straightHigh = uniqueRanks[i];
-            break;
-        }
+    if (ranks.length === 5) {
+        if (ranks[0] - ranks[4] === 4) straightHigh = ranks[0];
+        else if (ranks.join() === '14,5,4,3,2') straightHigh = 5;
     }
-    // Check wheel (A-5)
-    if (!isStraight && uniqueRanks.includes(14) && uniqueRanks.includes(5) && 
-        uniqueRanks.includes(4) && uniqueRanks.includes(3) && uniqueRanks.includes(2)) {
-        isStraight = true;
-        straightHigh = 5;
-    }
-    
-    // Get rank names for display
-    const rankNames = { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack' };
-    // Numeric ranks stay numeric — "6s", not "Sixes" and certainly not "6es".
-    const pluralize = (rank) => `${rankNames[rank] || rank}s`;
-    
-    const getRankName = (rank) => rankNames[rank] || rank;
-    
-    // Find the ranks with specific counts
-    const getRanksWithCount = (n) => {
-        return Object.entries(rankCounts)
-            .filter(([, c]) => c === n)
-            .map(([r]) => parseInt(r))
-            .sort((a, b) => b - a);
-    };
-    
-    // Determine hand rank
-    if (isFlush && isStraight) {
-        if (straightHigh === 14) return 'Royal Flush! 👑';
-        return `Straight Flush - ${getRankName(straightHigh)} high`;
-    }
-    
-    if (counts[0] === 4) {
-        const quadRank = getRanksWithCount(4)[0];
-        return `Four of a Kind - ${pluralize(quadRank)}`;
-    }
-    
-    if (counts[0] === 3 && counts[1] >= 2) {
-        const tripRank = getRanksWithCount(3)[0];
-        const pairRank = getRanksWithCount(2)[0];
-        return `Full House - ${pluralize(tripRank)} full of ${pluralize(pairRank)}`;
-    }
-    
-    if (isFlush) return 'Flush';
-    
-    if (isStraight) {
-        return `Straight - ${getRankName(straightHigh)} high`;
-    }
-    
-    if (counts[0] === 3) {
-        const tripRank = getRanksWithCount(3)[0];
-        return `Three of a Kind - ${pluralize(tripRank)}`;
-    }
-    
-    if (counts[0] === 2 && counts[1] === 2) {
-        const pairs = getRanksWithCount(2);
-        return `Two Pair - ${pluralize(pairs[0])} and ${pluralize(pairs[1])}`;
-    }
-    
-    if (counts[0] === 2) {
-        const pairRank = getRanksWithCount(2)[0];
-        return `Pair of ${pluralize(pairRank)}`;
-    }
-    
-    // High card - show the best card
-    const highCard = Math.max(...ranks);
-    return `${getRankName(highCard)} High`;
+
+    if (isFlush && straightHigh) return [8, straightHigh];
+    if (shape === '41') return [7, ...ranks];
+    if (shape === '32') return [6, ...ranks];
+    if (isFlush) return [5, ...ranks];
+    if (straightHigh) return [4, straightHigh];
+    if (shape === '311') return [3, ...ranks];
+    if (shape === '221') return [2, ...ranks];
+    if (shape === '2111') return [1, ...ranks];
+    return [0, ...ranks];
 }
 
-// Get hand name from exactly 5 cards (for winner display)
-function getHandNameFrom5Cards(cards) {
-    if (!cards || cards.length !== 5) return null;
-    
-    const ranks = cards.map(c => c.rank);
-    const suits = cards.map(c => c.suit);
-    
-    // Count ranks
-    const rankCounts = {};
-    ranks.forEach(r => rankCounts[r] = (rankCounts[r] || 0) + 1);
-    const counts = Object.values(rankCounts).sort((a, b) => b - a);
-    
-    // Count suits
-    const suitCounts = {};
-    suits.forEach(s => suitCounts[s] = (suitCounts[s] || 0) + 1);
-    const maxSuitCount = Math.max(...Object.values(suitCounts));
-    
-    // Check for flush
-    const isFlush = maxSuitCount === 5;
-    
-    // Check for straight
-    const uniqueRanks = [...new Set(ranks)].sort((a, b) => b - a);
-    let isStraight = false;
-    let straightHigh = 0;
-    
-    if (uniqueRanks.length === 5) {
-        if (uniqueRanks[0] - uniqueRanks[4] === 4) {
-            isStraight = true;
-            straightHigh = uniqueRanks[0];
-        }
-        // Check wheel (A-5)
-        else if (uniqueRanks.includes(14) && uniqueRanks.includes(5) && 
-            uniqueRanks.includes(4) && uniqueRanks.includes(3) && uniqueRanks.includes(2)) {
-            isStraight = true;
-            straightHigh = 5;
-        }
+function compareScores(a, b) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        const diff = (a[i] || 0) - (b[i] || 0);
+        if (diff) return diff;
     }
-    
-    // Get rank names
-    const rankNames = { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack' };
-    const getRankName = (rank) => rankNames[rank] || rank;
-    
-    const getRanksWithCount = (n) => {
-        return Object.entries(rankCounts)
-            .filter(([, c]) => c === n)
-            .map(([r]) => parseInt(r))
-            .sort((a, b) => b - a);
-    };
-    
-    // Determine hand name
-    if (isFlush && isStraight) {
-        if (straightHigh === 14) return 'Royal Flush! 👑';
-        return `Straight Flush`;
+    return 0;
+}
+
+function bestScore(cards) {
+    if (cards.length === 5) return scoreFive(cards);
+    // Drop one card at a time until five are left: 21 hands from seven.
+    return cards
+        .map((_, i) => bestScore(cards.filter((__, j) => j !== i)))
+        .reduce((best, score) => (compareScores(score, best) > 0 ? score : best));
+}
+
+function nameScore([category, first, second]) {
+    switch (category) {
+        case 8: return first === 14 ? 'Royal Flush' : `Straight Flush - ${rankName(first)} high`;
+        case 7: return `Four of a Kind - ${rankPlural(first)}`;
+        case 6: return `Full House - ${rankPlural(first)} full of ${rankPlural(second)}`;
+        case 5: return 'Flush';
+        case 4: return `Straight - ${rankName(first)} high`;
+        case 3: return `Three of a Kind - ${rankPlural(first)}`;
+        case 2: return `Two Pair - ${rankPlural(first)} and ${rankPlural(second)}`;
+        case 1: return `Pair of ${rankPlural(first)}`;
+        default: return `${rankName(first)} High`;
     }
-    
-    if (counts[0] === 4) {
-        const quadRank = getRanksWithCount(4)[0];
-        return `Four of a Kind - ${getRankName(quadRank)}s`;
-    }
-    
-    if (counts[0] === 3 && counts[1] === 2) {
-        const tripRank = getRanksWithCount(3)[0];
-        const pairRank = getRanksWithCount(2)[0];
-        return `Full House - ${getRankName(tripRank)}s full of ${getRankName(pairRank)}s`;
-    }
-    
-    if (isFlush) return 'Flush';
-    
-    if (isStraight) {
-        return `Straight - ${getRankName(straightHigh)} high`;
-    }
-    
-    if (counts[0] === 3) {
-        const tripRank = getRanksWithCount(3)[0];
-        return `Three of a Kind - ${getRankName(tripRank)}s`;
-    }
-    
-    if (counts[0] === 2 && counts[1] === 2) {
-        const pairs = getRanksWithCount(2);
-        return `Two Pair - ${getRankName(pairs[0])}s and ${getRankName(pairs[1])}s`;
-    }
-    
-    if (counts[0] === 2) {
-        const pairRank = getRanksWithCount(2)[0];
-        return `Pair of ${getRankName(pairRank)}s`;
-    }
-    
-    // High card
-    const highCard = Math.max(...ranks);
-    return `${getRankName(highCard)} High`;
+}
+
+function evaluateHandStrength(playerCards, communityCards) {
+    const cards = [...(playerCards || []), ...(communityCards || [])];
+    if (!playerCards || playerCards.length < 2 || cards.length < 5) return null;
+    return nameScore(bestScore(cards));
+}
+
+// Who won the hand. The server lists everyone who was handed chips, including a
+// player who only got back the part of a bet nobody could call, so that part
+// comes off first. `amount` is what was really won; best hand first.
+function getRealWinners() {
+    const players = gameState?.players || [];
+    return (gameState?.winners || [])
+        .filter((w) => w.id && w.amount > 0)
+        .map((w) => {
+            const committed = players.find((p) => p.id === w.id)?.total_bet || 0;
+            const called = Math.max(0, ...players.filter((p) => p.id !== w.id).map((p) => p.total_bet || 0));
+            return {
+                ...w,
+                amount: w.amount - Math.max(0, committed - called),
+                score: w.hand?.length === 5 ? scoreFive(w.hand) : [0]
+            };
+        })
+        .filter((w) => w.amount > 0)
+        .sort((a, b) => compareScores(b.score, a.score));
+}
+
+// The winning five as card ids, or null while the hand is live or was won
+// without being shown.
+function getWinningCards() {
+    if (gameState?.phase !== 'showdown') return null;
+    const winners = getRealWinners();
+    const best = winners.filter((w) => w.hand?.length === 5 && compareScores(w.score, winners[0].score) === 0);
+    if (!best.length) return null;
+    return new Set(best.flatMap((w) => w.hand.map((c) => `${c.suit}-${c.rank}`)));
 }
 
 // The action row stays on screen the whole hand and simply goes inert when
@@ -1864,33 +1793,21 @@ function setActionsIdle(idle, waitingOn = '') {
 }
 
 function updateActionButtons() {
-    if (!gameState || gameState.phase === 'showdown') {
-        elements.raiseContainer.classList.add('hidden');
-        elements.actionButtons.classList.remove('hidden');
-        setActionsIdle(true);
-        document.querySelector('.your-section')?.classList.remove('raise-open');
-        return;
-    }
+    const myPlayer = getMyPlayer();
+    isMyTurn = Boolean(myPlayer) && gameState.phase !== 'showdown' && gameState.current_player === playerId;
 
-    const myPlayer = gameState.players.find(p => p.id === playerId);
-    isMyTurn = gameState.current_player === playerId;
-
-    if (!isMyTurn || !myPlayer) {
-        elements.raiseContainer.classList.add('hidden');
-        elements.actionButtons.classList.remove('hidden');
-        const waitingOn = gameState.players.find(p => p.id === gameState.current_player)?.name || '';
+    if (!isMyTurn) {
+        hideRaiseControls();
+        const waitingOn = gameState?.phase === 'showdown'
+            ? ''
+            : gameState?.players.find(p => p.id === gameState.current_player)?.name;
         setActionsIdle(true, waitingOn);
-        document.querySelector('.your-section')?.classList.remove('raise-open');
         return;
     }
 
-    if (!elements.raiseContainer.classList.contains('hidden')) {
-        elements.actionButtons.classList.add('hidden');
-        document.querySelector('.your-section')?.classList.add('raise-open');
-        return;
-    }
+    // The action is on its way; the buttons come back with the answer.
+    if (isRequestPending) return;
 
-    elements.actionButtons.classList.remove('hidden');
     setActionsIdle(false);
 
     const toCall = gameState.current_bet - myPlayer.bet;
@@ -1905,111 +1822,109 @@ function updateActionButtons() {
         elements.btnCall.setAttribute('aria-label', `${label} (C)`);
     }
     elements.btnFold.setAttribute('aria-label', 'Fold (F)');
-    elements.btnRaise.setAttribute('aria-label', 'Raise (R)');
 
-    // Too short to make a legal raise: leave the button in place, disabled,
-    // so the row keeps its shape and the tooltip says why.
-    const minRaise = gameState.min_raise || 20;
-    // A stack of exactly the call plus the minimum is a legal (all-in) raise.
-    const enoughChips = myPlayer.chips >= toCall + minRaise;
-    const reopened = gameState.raise_allowed !== false;
-    const canRaise = enoughChips && reopened;
-    elements.btnRaise.disabled = !canRaise;
-    if (canRaise) delete elements.btnRaise.dataset.tip;
-    else if (!reopened) elements.btnRaise.dataset.tip = 'A short all-in doesn’t reopen the raising — call or fold';
-    else elements.btnRaise.dataset.tip = `Not enough chips to raise — a legal raise needs ${formatChips(toCall + minRaise)}`;
+    // Raising is off when calling already takes the whole stack, or when a short
+    // all-in has not reopened the betting to a player who already acted.
+    elements.btnRaise.textContent = gameState.current_bet > 0 ? 'Raise' : 'Bet';
+    elements.btnRaise.setAttribute('aria-label', `${elements.btnRaise.textContent} (R)`);
+    elements.btnRaise.disabled = myPlayer.chips <= toCall || gameState.raise_allowed === false;
+}
+
+function ordinal(n) {
+    const suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th';
+    return `${n}${suffix}`;
+}
+
+// Everything that happens once per hand: stats, history and the sound.
+function recordHandResult({ myWin, isSplit, handName }) {
+    const me = getMyPlayer();
+    window.pgAnalytics?.track?.('game_played', { game: 'poker' });
+    if (!me) return;
+
+    const returned = gameState.winners.find((w) => w.id === playerId)?.amount || 0;
+    const net = returned - (me.total_bet || 0);
+    StatsManager.recordHandPlayed();
+    if (myWin) {
+        StatsManager.recordHandWin(myWin.amount, net, handName);
+    } else {
+        StatsManager.recordHandLoss(-net);
+    }
+    StatsManager.recordHand({
+        result: myWin ? (isSplit ? 'chop' : 'win') : 'loss',
+        amount: net,
+        handName,
+        holeCards: me.hand,
+        board: gameState.community_cards
+    });
+    window.CasinoProfile?.recordSession('poker', {
+        handsPlayed: 1, netProfit: net, biggestWin: Math.max(0, net)
+    });
+
+    if (myWin) SoundManager.playWin();
+    else if (!me.folded) SoundManager.playLoss();
 }
 
 function showHandResult() {
-    if (!gameState.winners || gameState.winners.length === 0) return;
+    const winners = getRealWinners();
+    const handKey = getShowdownHandKey();
+    const isNew = resultShownFor !== handKey;
+    const myPlayer = getMyPlayer();
+    const myWin = winners.find((w) => w.id === playerId);
+    const top = winners[0];
+    const best = winners.filter((w) => compareScores(w.score, top.score) === 0);
+    const isSplit = best.length > 1;
+    const wonMain = Boolean(myWin) && best.includes(myWin);
+    const shown = wonMain ? myWin : top;
 
-    // Update display one more time to show all cards
-    updateGameDisplay();
-
-    const winner = gameState.winners[0];
-    const myWin = gameState.winners.find(w => w.id === playerId);
-    const isMe = Boolean(myWin);
-    const isChop = Boolean(myWin && gameState.winners.length > 1);
-    const myPlayer = gameState.players.find(p => p.id === playerId);
-    const isBusted = Boolean(myPlayer && myPlayer.chips <= 0);
-
-    // Record stats for hand result (only once per hand)
-    if (!handResultRecorded) {
-        handResultRecorded = true;
-        const handStrengthEl = elements.handStrength?.querySelector('.hand-strength-text');
-        const handName = handStrengthEl ? handStrengthEl.textContent : null;
-        const holeCards = (myPlayer && myPlayer.hole_cards) || (myPlayer && myPlayer.cards) || null;
-        const board = gameState.community_cards || gameState.board || null;
-        if (isMe) {
-            const amountContributed = (myPlayer && (myPlayer.total_bet || myPlayer.bet)) || 0;
-            const netWin = myWin.amount - amountContributed;
-            StatsManager.recordHandWin(myWin.amount, handName);
-            StatsManager.recordHand({
-                result: isChop ? 'chop' : 'win',
-                amount: myWin.amount,
-                handName,
-                holeCards,
-                board
-            });
-            window.CasinoProfile?.recordSession('poker', {
-                handsPlayed: 1, netProfit: netWin, biggestWin: Math.max(0, netWin)
-            });
-        } else if (myPlayer) {
-            const amountLost = myPlayer.total_bet || myPlayer.bet || 0;
-            StatsManager.recordHandLoss(amountLost);
-            StatsManager.recordHand({
-                result: 'loss',
-                amount: -amountLost,
-                handName,
-                holeCards,
-                board
-            });
-            window.CasinoProfile?.recordSession('poker', {
-                handsPlayed: 1, netProfit: -amountLost
-            });
-        }
+    if (isNew && winners.length) {
+        recordHandResult({
+            myWin,
+            isSplit: isSplit && wonMain,
+            handName: evaluateHandStrength(myPlayer?.hand, gameState.community_cards)
+        });
     }
-    
-    // Play win/loss sound
-    if (isMe) {
-        SoundManager.playWin();
-    } else {
-        SoundManager.playLoss();
-    }
-    
-    const handName = winner.hand && winner.hand.length > 0 ? getHandNameFrom5Cards(winner.hand) : '';
-    const winnerNames = gameState.winners.map(w => w.name).join(', ');
-    const totalWon = gameState.winners.reduce((sum, w) => sum + (w.amount || 0), 0);
-    const outcomeClass = isMe ? (isChop ? 'showdown-chop' : 'showdown-win') : 'showdown-loss';
-    const outcomeLabel = isMe ? (isChop ? 'CHOP' : 'WIN') : 'LOSS';
-    const isDismissed = dismissedShowdownHand === getShowdownHandKey();
+    resultShownFor = handKey;
 
-    elements.showdownTitle.textContent = isMe ? (isChop ? 'Chop' : 'You win') : 'You lose';
-    elements.showdownDetails.textContent = [
-        winnerNames,
-        handName || 'best hand',
-        `+${formatChips(totalWon)}`
-    ].join(' · ');
-    elements.btnNextHand.textContent = isBusted ? 'Buy back in' : 'Next hand';
-    elements.btnNextHand.disabled = false;
-    elements.showdownPanel.classList.remove('showdown-win', 'showdown-loss', 'showdown-chop', 'showdown-animate', 'showdown-dismissed');
-    elements.showdownPanel.classList.add(outcomeClass);
+    let title = 'Hand complete';
+    let details = '';
+    if (top) {
+        if (isSplit) title = 'Split pot';
+        else if (wonMain) title = 'You win';
+        else if (myWin) title = 'You win a side pot';
+        else title = `${top.name} wins`;
+
+        const amount = isSplit ? best.reduce((sum, w) => sum + w.amount, 0) : (myWin || top).amount;
+        details = [
+            isSplit && best.map((w) => (w.id === playerId ? 'You' : w.name)).join(', '),
+            shown.hand?.length === 5 && nameScore(shown.score),
+            `+${formatChips(amount)}`
+        ].filter(Boolean).join(' · ');
+        if (!wonMain && myWin) details = `${top.name} · ${details}`;
+    }
+
+    // Out of a sit & go, or the last one in it: the finish is the headline.
+    const standings = gameState.tournament?.standings || [];
+    const place = standings.find((s) => s.player_id === playerId)?.rank;
+    const step = getNextStep();
+    if (step === 'new-game' && place) {
+        title = `Finished ${ordinal(place)} of ${standings.length}`;
+    }
+
+    elements.showdownTitle.textContent = title;
+    elements.showdownDetails.textContent = details;
+    elements.btnNextHand.textContent = NEXT_STEP_LABELS[step];
+
+    const isDismissed = dismissedShowdownHand === handKey;
+    elements.showdownPanel.classList.toggle('showdown-win', Boolean(myWin) || (step === 'new-game' && place === 1));
     elements.showdownPanel.classList.toggle('showdown-dismissed', isDismissed);
-    elements.showdownPanel.dataset.outcomeLabel = outcomeLabel;
-    if (!isDismissed) {
-        void elements.showdownPanel.offsetWidth;
-        elements.showdownPanel.classList.add('showdown-animate');
-    }
+    if (isNew) elements.showdownPanel.classList.add('showdown-animate');
     elements.showdownPanel.classList.remove('hidden');
 }
 
 function hideHandResult() {
     elements.showdownPanel?.classList.add('hidden');
-    elements.showdownPanel?.classList.remove('showdown-win', 'showdown-loss', 'showdown-chop', 'showdown-animate', 'showdown-dismissed');
+    elements.showdownPanel?.classList.remove('showdown-win', 'showdown-animate', 'showdown-dismissed');
     dismissedShowdownHand = null;
-    if (elements.showdownPanel) {
-        delete elements.showdownPanel.dataset.outcomeLabel;
-    }
 }
 
 async function buyBackIn() {
@@ -2017,20 +1932,17 @@ async function buyBackIn() {
 
     isRequestPending = true;
     try {
+        const ticket = takeTicket();
         const response = await APIRequest.fetch(`${API_BASE}/api/poker/games/${gameId}/buy-back`, {
             method: 'POST',
             body: JSON.stringify({ player_id: playerId, player_token: playerToken })
         });
 
         if (!response.ok) {
-            const err = await response.json().catch(() => ({}));
-            throw new Error(err.detail || err.message || 'Buy-back failed');
+            throw new Error(await getErrorMessage(response, 'Buy-back failed'));
         }
 
-        const responseData = await response.json();
-        updateGameState(responseData);
-        updateGameDisplay();
-        showHandResult();
+        applyGameState(await response.json(), ticket);
     } catch (error) {
         console.error('Buy-back failed:', error);
         ErrorBoundary.show(error.message || 'Buy-back failed. Please try again.', 'error');
@@ -2080,6 +1992,7 @@ function showStats() {
         });
     }
     elements.statsModal.classList.remove('hidden');
+    elements.btnCloseStats.focus({ preventScroll: true });
 }
 
 function formatHistoryCard(card) {
@@ -2103,7 +2016,7 @@ function renderHandHistory(history) {
     }
     const rows = history.slice(0, 20).map((h) => {
         const result = h.result === 'win' ? 'Win' : h.result === 'chop' ? 'Chop' : 'Loss';
-        const amt = (h.amount > 0 ? '+' : '') + (h.amount || 0);
+        const amt = (h.amount > 0 ? '+' : '') + formatChips(h.amount);
         const cls = h.amount > 0 ? 'positive' : h.amount < 0 ? 'negative' : '';
         const hole = (h.holeCards || []).map(formatHistoryCard).join(' ');
         const board = (h.board || []).map(formatHistoryCard).join(' ');
@@ -2120,7 +2033,7 @@ function renderHandHistory(history) {
     return `
         <div class="hand-history">
             <div class="hand-history-head">
-                <h4>Last ${history.length} hands</h4>
+                <h4>${history.length === 1 ? 'Last hand' : `Last ${history.length} hands`}</h4>
                 <button type="button" id="clearHistoryBtn" class="hh-clear">Clear</button>
             </div>
             <ul class="hand-history-list">${rows}</ul>
@@ -2130,17 +2043,13 @@ function renderHandHistory(history) {
 
 function hideStats() {
     elements.statsModal.classList.add('hidden');
+    elements.statsBtn?.focus({ preventScroll: true });
 }
 
 function switchScreen(screenName) {
     Object.values(screens).forEach(screen => screen.classList.remove('active'));
     screens[screenName].classList.add('active');
     document.body.classList.toggle('poker-game-active', screenName === 'game');
-
-    if (screenName === 'game') {
-        // Initialize gesture manager when entering game screen
-        GestureManager.init();
-    }
 }
 
 // Decision Timer Functions
@@ -2159,12 +2068,8 @@ function startTurnTimer() {
         const elapsed = Date.now() - turnStartTime;
         if (elapsed >= TURN_TIME_LIMIT) {
             stopTurnTimer();
-            // Auto-fold on timeout
-            elements.timerText.textContent = 'Time up — folding';
-            elements.timerText.classList.add('urgent');
-            setTimeout(() => {
-                playerAction('fold');
-            }, 500);
+            // Time's up: take the free card if there is one, otherwise fold.
+            playerAction(amountToCall() > 0 ? 'fold' : 'check');
         }
     }, 100);
 }
@@ -2218,30 +2123,32 @@ function triggerHapticFeedback() {
 // Keyboard shortcuts for poker actions
 // F = fold, C = check/call, R = raise (open controls or confirm), Escape = cancel raise
 document.addEventListener('keydown', (event) => {
-    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA' || event.target.tagName === 'SELECT') return;
-    if (!gameId || !playerId) return;
+    // Cmd+F is the browser's find, not a fold; a held key is one press.
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
 
-    const raiseOpen = elements.raiseContainer && !elements.raiseContainer.classList.contains('hidden');
+    if (!elements.statsModal.classList.contains('hidden')) {
+        if (event.key === 'Escape') hideStats();
+        return;
+    }
+
+    const { target } = event;
+    if (target.matches?.('input:not([type="range"]), textarea, select')) return;
+    if (!canAct()) return;
+    // The rules cover the table while they are open.
+    if (document.querySelector('.rules-visible')) return;
+
+    const raiseOpen = isRaiseOpen();
 
     switch (event.key.toLowerCase()) {
         case 'f':
-            if (isMyTurn) playerAction('fold');
+            playerAction('fold');
             break;
         case 'c':
-            if (isMyTurn && !raiseOpen) {
-                const myPlayer = gameState?.players?.find(p => p.id === playerId);
-                const toCall = (gameState?.current_bet || 0) - (myPlayer?.bet || 0);
-                playerAction(toCall > 0 ? 'call' : 'check');
-            }
+            if (!raiseOpen) playerAction(amountToCall() > 0 ? 'call' : 'check');
             break;
         case 'r':
-            if (isMyTurn) {
-                if (raiseOpen) {
-                    confirmRaise();
-                } else {
-                    showRaiseControls();
-                }
-            }
+            if (raiseOpen) confirmRaise();
+            else showRaiseControls();
             break;
         case 'escape':
             if (raiseOpen) hideRaiseControls();
