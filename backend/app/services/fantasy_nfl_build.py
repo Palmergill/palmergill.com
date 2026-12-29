@@ -1,4 +1,4 @@
-"""Builds the NFL analytics documents behind /fantasy/nfl/ from nflverse.
+"""Builds the NFL analytics documents behind /fantasy/ from nflverse.
 
 nflverse (https://nflverse.com) publishes the season as CSV files: weekly
 player and team stats, play-by-play with expected points and win probability,

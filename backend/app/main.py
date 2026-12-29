@@ -323,9 +323,9 @@ DEMO_PATH_PREFIXES = (
 # is_demo_path matches by prefix, so omitting them from DEMO_PATH_PREFIXES is
 # not enough — they inherit demo access and must be excluded explicitly.
 #
-# "/fantasy" itself is the league hub now and stays a demo path: it serves a
-# teaser and a sign-in prompt to anonymous visitors, which a login redirect
-# would pre-empt. The page holds no league data — that all comes from
+# "/fantasy" itself is the public NFL stats page. The league hub under it,
+# "/fantasy/my-league", stays a demo path: it serves a teaser and a sign-in
+# prompt to anonymous visitors, which a login redirect would pre-empt. The page holds no league data — that all comes from
 # /api/fantasy/league/*, where require_member is the real boundary.
 # Keep in sync with MEMBER_PREFIXES in middleware.js.
 MEMBER_PATH_PREFIXES = ("/fantasy/week", "/fantasy/draft-recap")

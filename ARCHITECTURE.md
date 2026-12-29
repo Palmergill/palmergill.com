@@ -31,22 +31,25 @@ The active public site is static:
 - `/portfolio/research/` - stock research, a section of the portfolio app
 - `/portfolio/` - a member's private portfolio: upload holdings and/or a trade history as CSV (up to 20,000 trades, from any mix of brokers) and get it broken down across hash-routed tabs in the app's own frame (`portfolio/app-shell.js` and `app-shell.css`: sidebar, ticker search, tokens, deliberately separate from the site nav and palette, and shared with Research; `/stock-research/*` redirects here): Overview (total, value-vs-invested chart since the first trade, top holdings), Holdings (open and closed positions), Activity (every trade, filtered and paged by the server), Accounts (activity per account and per source) and Gains (realized by year and by security, beside any realized figure the file itself reported). Not a member path (it sits under the demo `/stock-research` prefix and shows a sign-in panel to anonymous visitors); `/api/stocks/portfolio*` is the real boundary.
 - `/bitcoin-chat/` - Bitcoin dashboard
-- `/fantasy/` - ESPN league hub, and the section's home page. Deliberately NOT a member path: it renders a teaser plus a sign-in prompt for anonymous visitors, which an edge login redirect would pre-empt. The page is an empty shell — every byte of league data comes from `/api/fantasy/league/*`, where `require_member` is the real boundary.
+- `/fantasy/` - the section's main page. NFL stats first (`app.js`): teams, players, matchups, games and injuries, plus a page per player, team and game, all addressed by query string; `?player=` takes a GSIS id or `sleeper:<id>`, which is how the league pages and the market drawer link in. Below the lists, the reader's league (`league.js`): their best lineup, the power rankings and the top free agents, from the same `/api/fantasy/league/*` reads as the hub. Signed out, that section is a sign-in link and makes no league request. Public.
+- `/fantasy/my-league/` - ESPN league hub. Deliberately NOT a member path: it renders a teaser plus a sign-in prompt for anonymous visitors, which an edge login redirect would pre-empt. The page is an empty shell — every byte of league data comes from `/api/fantasy/league/*`, where `require_member` is the real boundary. It isn't at `/fantasy/league/` because browsers may still hold that path's old permanent redirect to `/fantasy/`.
 - `/fantasy/week/` - weekly recap for the league (members only; see `MEMBER_PATH_PREFIXES`)
 - `/fantasy/draft-recap/` - draft recap for the league (members only)
-- `/fantasy/nfl/` - NFL stats: teams, players, matchups, games and injuries, plus a page per player, team and game, all addressed by query string. `?player=` takes a GSIS id or `sleeper:<id>`, which is how the hub and the market drawer link in. Public.
-- `/fantasy/market/` - implied player value from betting markets. League-agnostic, public, and indexed, as is `/fantasy/nfl/`.
+- `/fantasy/market/` - implied player value from betting markets. League-agnostic, public, and indexed, as is `/fantasy/`.
 - `/fantasy/draft-order/` - Fourth & Fortune draft-order rooms
-- `/fantasy/rankings/` - personal ranking boards (spec 18). Deliberately NOT a member path, for the same reason as `/fantasy/`: published boards are shared by URL and the consensus is public, so the page must load for anonymous visitors. The board API gates itself per endpoint instead.
+- `/fantasy/rankings/` - personal ranking boards (spec 18). Deliberately NOT a member path, for the same reason as `/fantasy/my-league/`: published boards are shared by URL and the consensus is public, so the page must load for anonymous visitors. The board API gates itself per endpoint instead.
 
-The section's information architecture is one league at home, your own team
-one click from anywhere, and the league-agnostic tools (`market`, `rankings`,
-`draft-order`) behind a menu — see `shared/fantasy-header.js`. Past seasons
+The section's information architecture is the NFL at home with your league
+under it, the league and your own team one click from anywhere, and the
+league-agnostic tools (`market`, `rankings`, `draft-order`) behind a menu; the
+league's own pages are a second row shown only inside the league. See
+`shared/fantasy-header.js`. Past seasons
 are a History board at the foot of the hub, one row a year naming its
 champion, rather than a chip row above the season you came to read. Old URLs
-(`/fantasy/league/*`, and `/fantasy/` for the market board) redirect from
-`vercel.json`.
-- `/gifts/` - gift board (spec 21): a member's private gift ideas, one column per person, plus their own wishlist, as a board or a radial graph (`gifts/graph.js`). The Wishlists tab (`#wishlists`, `#wishlist/<username>`) browses other members' wishlists. A person can be linked to a site account, which shows that member's wishlist in their column — one-way: the linked member is never told and sees nothing new. Not a member path, for the same reason as `/fantasy/`: anonymous visitors get a teaser and a sign-in prompt, and `/api/gifts/*` is the real boundary.
+(`/fantasy/league/*`, `/fantasy/nfl/`) redirect from `vercel.json`; the hub's
+old addresses at `/fantasy/` (`?team=me`, `?view=rosters`, `#free-agents`) are
+forwarded by a script in that page's head.
+- `/gifts/` - gift board (spec 21): a member's private gift ideas, one column per person, plus their own wishlist, as a board or a radial graph (`gifts/graph.js`). The Wishlists tab (`#wishlists`, `#wishlist/<username>`) browses other members' wishlists. A person can be linked to a site account, which shows that member's wishlist in their column — one-way: the linked member is never told and sees nothing new. Not a member path, for the same reason as `/fantasy/my-league/`: anonymous visitors get a teaser and a sign-in prompt, and `/api/gifts/*` is the real boundary.
 - `/casino/` - casino landing page linking the browser table games
 - `/poker/` - poker app
 - `/craps/` - craps app
@@ -68,7 +71,7 @@ same reason — the global nav marks one entry current for a whole section, so
 without a strip the sub-pages have no way back to their own landing page and
 none across to their siblings. The casino lobby (`/casino/`) still does not
 mount its own strip; the fantasy nav does mount on `/fantasy/`, because that
-page is the league rather than a lobby and the strip is what carries "My
+page is the stats rather than a lobby and the strip is what carries "My
 Team" and the tools menu.
 
 ## Backend

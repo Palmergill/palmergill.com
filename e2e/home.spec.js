@@ -2,7 +2,7 @@
 const { test, expect } = require('./helpers');
 
 const PROJECTS = {
-    'Castle Defense': '/castle-defense/', 'Fantasy Football': '/fantasy/market/', Casino: '/casino/',
+    'Castle Defense': '/castle-defense/', 'Fantasy Football': '/fantasy/', Casino: '/casino/',
     Portfolio: '/portfolio/', Bitcoin: '/bitcoin-chat/', Gifts: '/gifts/',
 };
 

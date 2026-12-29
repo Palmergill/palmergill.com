@@ -88,7 +88,7 @@ JOB_INTERVALS_SECONDS = {
     "projections": {"in_season": 12 * 3600, "off_season": 7 * 24 * 3600},
     "weekly_stats": {"in_season": 24 * 3600, "off_season": 30 * 24 * 3600},
     "trending": {"in_season": 24 * 3600, "off_season": 7 * 24 * 3600},
-    # The NFL analytics pages (/fantasy/nfl/). nflverse rebuilds most files
+    # The NFL analytics pages (/fantasy/). nflverse rebuilds most files
     # overnight and the injury report again at midday.
     "nfl_stats": {"in_season": 6 * 3600, "off_season": 7 * 24 * 3600},
     "odds_lines": {"in_season": 2 * 24 * 3600, "off_season": 7 * 24 * 3600},

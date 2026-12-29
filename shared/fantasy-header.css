@@ -51,6 +51,14 @@ body.has-site-nav .app-shell:has(> .fantasy-header) {
     margin-left: auto;
 }
 
+/* The league's own pages, on a row of their own while you are in the league. */
+.fantasy-header__league {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+}
+
 .fantasy-header__link {
     display: inline-flex;
     align-items: center;
@@ -112,22 +120,6 @@ span.fantasy-header__link.is-current {
     margin: 0;
 }
 
-.fantasy-header__menu-heading {
-    margin: 0;
-    padding: 8px 10px 2px;
-    color: var(--fantasy-clay, #b86f52);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.fantasy-header__menu-item + .fantasy-header__menu-heading {
-    margin-top: 4px;
-    border-top: 1px solid var(--line, #ece4d8);
-    padding-top: 10px;
-}
-
 .fantasy-header__menu-link {
     display: block;
     padding: 8px 10px;
@@ -164,11 +156,10 @@ span.fantasy-header__link.is-current {
    hang open. */
 [hidden] { display: none !important; }
 
-/* A phone gets one row of six even slots and no brand label: the page's
+/* A phone gets one row of four even slots and no brand label: the page's
    own masthead already says where you are. */
 @media (max-width: 620px) {
     .fantasy-header__inner {
-        flex-wrap: nowrap;
         gap: 0;
         padding: 6px 0;
     }
@@ -191,6 +182,16 @@ span.fantasy-header__link.is-current {
         font-size: clamp(0.68rem, 3.15vw, 0.8rem);
         letter-spacing: -0.01em;
     }
+
+    /* Seven tabs scroll sideways rather than taking a third sticky line. */
+    .fantasy-header__league {
+        flex-wrap: nowrap;
+        position: relative;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .fantasy-header__league .fantasy-header__link { padding-inline: 9px; }
 
     /* The menu spans the row rather than hanging off the More button. */
     .fantasy-header__tools { position: static; }

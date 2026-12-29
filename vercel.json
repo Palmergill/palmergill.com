@@ -31,8 +31,18 @@
       "permanent": true
     },
     {
-      "source": "/fantasy/league",
+      "source": "/fantasy/nfl",
       "destination": "/fantasy/",
+      "permanent": true
+    },
+    {
+      "source": "/fantasy/nfl/",
+      "destination": "/fantasy/",
+      "permanent": true
+    },
+    {
+      "source": "/fantasy/league",
+      "destination": "/fantasy/my-league/",
       "permanent": true
     },
     {

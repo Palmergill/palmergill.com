@@ -15,7 +15,7 @@ const PAGES = [
     ['/castle-defense/siege/', /Castle Defense/],
     ['/bitcoin-chat/', /Bitcoin Dashboard/],
     ['/portfolio/research/', /Research/],
-    ['/fantasy/nfl/', /^NFL$/],
+    ['/fantasy/', /^NFL$/],
     ['/fantasy/market/', /Implied Value/],
     ['/fantasy/draft-order/', /Fourth & Fortune/],
     ['/fourth-and-fortune-kickoff.html', /Fourth & Fortune/],
@@ -37,8 +37,8 @@ test.describe('signed-out member surfaces', () => {
     // the API answers 403.
     test.use({ allowErrors: [/status of 403/] });
 
-    test('/fantasy/ shows the empty league hub', async ({ page }) => {
-        await page.goto('/fantasy/');
+    test('/fantasy/my-league/ shows the empty league hub', async ({ page }) => {
+        await page.goto('/fantasy/my-league/');
         await expect(page.getByRole('heading', { name: 'League Hub' })).toBeVisible();
         await page.waitForLoadState('networkidle');
     });

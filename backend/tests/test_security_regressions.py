@@ -933,13 +933,15 @@ def test_league_recaps_do_not_inherit_demo_access_from_fantasy():
         assert is_demo_path(path) is False
         assert is_protected_path(path) is True
 
-    # ...without locking the pages around them. /fantasy/ is the league hub
-    # itself: an empty shell that renders a teaser and a sign-in prompt for
+    # ...without locking the pages around them. /fantasy/my-league/ is the
+    # league hub: an empty shell that renders a teaser and a sign-in prompt for
     # anonymous visitors, which a login redirect would pre-empt. It holds no
     # league data — that comes from /api/fantasy/league/*, where
     # require_member is the real boundary (see test_fantasy_league_api.py).
     assert is_demo_path("/fantasy/") is True
     assert is_member_path("/fantasy/") is False
+    assert is_demo_path("/fantasy/my-league/") is True
+    assert is_member_path("/fantasy/my-league/") is False
     assert is_demo_path("/fantasy/market/") is True
     assert is_demo_path("/fantasy/draft-order/") is True
     # A path that merely starts with the same characters is not a member path.

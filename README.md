@@ -14,10 +14,10 @@ navigation chrome.
 - `/login/` - protected workspace sign-in
 - `/portfolio/` - the portfolio tracker, with stock research at `/portfolio/research/`
 - `/bitcoin-chat/` - Bitcoin dashboard
-- `/fantasy/` - ESPN league hub and the section's home: standings, power rankings, enriched rosters, start/sit advice, league free agents, team overviews, and league-aware chat. Members only, with a teaser for everyone else
+- `/fantasy/` - the section's main page: NFL stats from nflverse (team efficiency, player leaderboards, points allowed by position, games with win probability, injuries), then the signed-in member's league below. The stats are public
+- `/fantasy/my-league/` - ESPN league hub: power rankings, team stats, enriched rosters, start/sit advice, league free agents, team overviews and past seasons. Members only, with a teaser for everyone else
 - `/fantasy/week/` - weekly league recap (members only)
 - `/fantasy/draft-recap/` - draft recap for the league (members only)
-- `/fantasy/nfl/` - NFL stats from nflverse: team efficiency, player leaderboards, points allowed by position, games with win probability, and injuries. Public and league-agnostic
 - `/fantasy/market/` - implied player value from betting markets, against the projections. Public and league-agnostic
 - `/fantasy/draft-order/` - account-backed, verifiable draft-order game with solo practice, games against bots, personal records, a top-10 all-runs leaderboard, and admin bot-test rooms
 - `/fantasy/rankings/` - personal ranking boards with tiers, a head-to-head "who would you draft first?" helper, publishable share links, and a site consensus built from published boards

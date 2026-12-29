@@ -1623,7 +1623,7 @@
         // The hub routes on ?team= already, so this is the whole shortcut.
         els.memberTeam.replaceChildren();
         const teamLink = el("a", "hero-snapshot__team", team.name || team.abbrev || "Team");
-        teamLink.href = `/fantasy/?season=${encodeURIComponent(state.season)}` +
+        teamLink.href = `/fantasy/my-league/?season=${encodeURIComponent(state.season)}` +
             `&team=${encodeURIComponent(data.selected_team_id)}`;
         els.memberTeam.appendChild(teamLink);
         els.memberMetrics.innerHTML = "";
@@ -2089,7 +2089,7 @@
         actions.appendChild(rankings);
         if (["QB", "RB", "WR", "TE", "K"].includes(player.position)) {
             const stats = el("a", "drawer-compare__btn", "NFL stats");
-            stats.href = `/fantasy/nfl/?player=sleeper:${encodeURIComponent(player.player_id)}`;
+            stats.href = `/fantasy/?player=sleeper:${encodeURIComponent(player.player_id)}`;
             actions.appendChild(stats);
         }
         els.drawerBody.appendChild(actions);

@@ -35,10 +35,10 @@ const PUBLIC_PREFIXES = [
 // be checked BEFORE the public short-circuit in isProtectedPath — otherwise
 // they inherit anonymous access from their parent.
 //
-// /fantasy/ itself is deliberately NOT here. It is the section's front door
-// and renders a teaser plus a sign-in prompt for anonymous visitors, which
-// it cannot do if the edge redirects them to /login/ first. The page is an
-// empty shell either way: every byte of league data comes from
+// /fantasy/ (NFL stats) is public, and the league hub at /fantasy/my-league/
+// is deliberately NOT here either. It renders a teaser plus a sign-in prompt
+// for anonymous visitors, which it cannot do if the edge redirects them to
+// /login/ first. The page is an empty shell either way: every byte of league data comes from
 // /api/fantasy/league/*, which require_member gates on the origin. The two
 // recaps below have no teaser story — they are league content end to end —
 // so a deep link to them still lands on the login form.
@@ -554,7 +554,7 @@ export const config = {
     '/admin/:path*',
     '/api/:path*',
     // The rest of /fantasy is public and deliberately unmatched — including
-    // the league hub at /fantasy/, which serves a signed-out teaser. Only
+    // the league hub at /fantasy/my-league/, which serves a signed-out teaser. Only
     // the two members-only recaps run through the edge.
     '/fantasy/week/:path*',
     '/fantasy/draft-recap/:path*',

@@ -3,19 +3,38 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fantasy Football — Palmer Gill</title>
-    <meta name="description" content="Standings, power rankings, rosters, and results for a private ESPN fantasy football league.">
+    <title>NFL Stats — Fantasy Football</title>
+    <meta name="description" content="NFL team efficiency, player leaderboards, fantasy points against expectation, defensive matchups, win probability, and injury reports.">
+    <link rel="canonical" href="https://palmergill.com/fantasy/">
     <meta name="theme-color" content="#faf6f0">
-    <!-- Members-only and about real people: keep it out of search results. -->
-    <meta name="robots" content="noindex, nofollow">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://palmergill.com/fantasy/">
+    <meta property="og:title" content="NFL Stats — Fantasy Football">
+    <meta property="og:description" content="Team efficiency, player leaderboards, matchups, win probability, and injuries.">
+    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta property="og:image:width" content="960">
+    <meta property="og:image:height" content="960">
+    <meta name="twitter:card" content="summary">
+    <script>
+        // The league hub was here until December 2026. Send its old links
+        // (?team=me, ?team=4, ?view=rosters, #free-agents) to where it moved.
+        (function () {
+            var query = new URLSearchParams(location.search);
+            var view = /^(stats|rosters|free-agents|history)$/;
+            var board = /^#(power|power-chart|team-stats|rosters|free-agents|history)$/;
+            if (/^(me|\d+)$/.test(query.get("team") || "") || view.test(query.get("view") || "") || board.test(location.hash)) {
+                location.replace("/fantasy/my-league/" + location.search + location.hash);
+            }
+        })();
+    </script>
     <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/site-nav.css?v=21">
-    <link rel="stylesheet" href="/shared/fantasy-header.css?v=4">
-    <link rel="stylesheet" href="style.css?v=47">
+    <link rel="stylesheet" href="/shared/fantasy-header.css?v=5">
     <link rel="stylesheet" href="/shared/fantasy-design.css?v=3">
+    <link rel="stylesheet" href="style.css?v=60">
 </head>
 <body>
 <noscript>
@@ -23,248 +42,42 @@
 </noscript>
     <main class="app-shell">
         <div id="fantasy-header-mount"></div>
-        <!-- A masthead, not a page header: the league's name is the loudest
-             thing on the page and the season facts read as a standing line
-             under it, the way a ledger's own heading would. -->
         <header class="masthead">
-            <div class="masthead__title">
-                <span class="eyebrow" id="mastheadEyebrow">Private league · ESPN</span>
-                <h1 id="leagueName">League Hub</h1>
-                <!-- The manager's name, on a team route only. -->
-                <p class="masthead__sub" id="leagueSub" hidden></p>
+            <div>
+                <p class="masthead__meta" id="freshness" aria-live="polite"></p>
+                <h1>NFL</h1>
             </div>
-            <!-- The league's side of the masthead: how fresh the data is. The
-                 recaps live in the section nav's More menu. -->
-            <div class="masthead__aside" id="modeBadge" aria-live="polite">
-                <p class="masthead__freshness" id="freshnessValue"></p>
-                <p class="season-bar__viewing" id="seasonViewing" hidden></p>
+            <div class="masthead__tools">
+                <div class="search">
+                    <label class="sr-only" for="playerSearch">Search players and teams</label>
+                    <input id="playerSearch" type="search" placeholder="Search player or team" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list">
+                    <ul id="searchResults" class="search__results" role="listbox" hidden></ul>
+                </div>
+                <label class="sr-only" for="seasonSelect">Season</label>
+                <select id="seasonSelect" class="select"></select>
             </div>
-            <!-- The team route swaps this in for the league's facts rather
-                 than stacking a second masthead under the first. -->
-            <dl class="masthead__meta" id="teamBadge" aria-live="polite" hidden></dl>
         </header>
-
-        <p id="errorBanner" class="banner banner--error" hidden></p>
-        <p id="modeBanner" class="banner" hidden></p>
-        <!-- Its own line, not modeBanner's: the preseason note is a fact
-             about the season and this is a reply to something you clicked. -->
-        <p id="routeBanner" class="banner" role="status" hidden></p>
-
-        <!-- Shown when the API returns 403: not signed in. This is now the
-             section's front door, so it has to say what is behind it rather
-             than only that the door is locked — and it has to offer the one
-             thing that works signed out, which is the league-agnostic
-             market board. -->
-        <section id="signedOutView" class="teaser" hidden>
-            <div class="teaser__pitch">
-                <span class="eyebrow">Sign in to read it</span>
-                <h2>A league that reads itself</h2>
-                <div class="signed-out__actions">
-                    <a class="button" id="signInLink" href="/login/">Sign in</a>
-                    <a class="button button--quiet" href="/signup/">Create an account</a>
-                </div>
-            </div>
-            <p class="teaser__escape"><a href="/fantasy/market/">Implied value board →</a></p>
-        </section>
-
-        <section id="emptyView" class="signed-out" hidden>
-            <h2>No league data yet</h2>
-        </section>
-
-        <div id="leagueView" hidden>
-            <form id="myTeamForm" class="my-team-picker" hidden>
-                <label for="myTeamSelect">My team</label>
-                <select id="myTeamSelect" required></select>
-                <button id="myTeamSave" type="submit" class="button button--quiet">Save team</button>
-                <span id="myTeamStatus" role="status"></span>
-            </form>
-            <!-- Team detail replaces the league sections; it is a routed view
-                 on this page (?team=N) rather than a second HTML file. The
-                 team's own name rides in the masthead above, so this view
-                 opens on the paragraph the hub already writes about it. -->
-            <section id="teamView" class="team-view" hidden aria-labelledby="leagueName">
-                <div class="team-view__bar">
-                    <button type="button" class="back-link" id="teamBack">← Back to the league</button>
-                    <button type="button" class="button button--quiet" id="myTeamChange" hidden>Change my team</button>
-                </div>
-
-                <section class="lineup" id="lineupCard" aria-labelledby="lineupTitle" hidden>
-                    <div class="lineup__head">
-                        <div>
-                            <h3 id="lineupTitle">Start/sit</h3>
-                            <p class="lineup__meta" id="lineupMeta"></p>
-                        </div>
-                        <dl class="lineup__totals" id="lineupTotals"></dl>
-                    </div>
-                    <ul class="lineup__changes" id="lineupChanges"></ul>
-                    <p class="lineup__note" id="lineupNote"></p>
-                </section>
-
-                <!-- The roster as a shape: one point per position, further out
-                     the stronger that room is against the rest of the league. -->
-                <section class="board" id="roster-shape" data-board="roster-shape" aria-labelledby="rosterShapeTitle" hidden>
-                    <div class="board__head">
-                        <div>
-                            <h2 id="rosterShapeTitle">Roster shape</h2>
-                        </div>
-                        <span class="board__note">Projected points a week</span>
-                    </div>
-                    <div class="shape" id="rosterShape"></div>
-                </section>
-
-                <!-- Moves: the pickups and trades the roster-power board
-                     prices as upgrades. The team as it stands, not a week. -->
-                <section class="board" data-board="moves" aria-labelledby="teamMovesTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="teamMovesTitle">Moves to consider</h2>
-                            <p class="board__lede" id="movesLede"></p>
-                        </div>
-                        <span class="board__note">Projected points a game</span>
-                    </div>
-                    <div class="moves" id="teamMoves"></div>
-                </section>
-
-                <!-- Keep the weekly decisions above optional season context. -->
-                <details class="team-context">
-                    <summary>Season stats and team overview</summary>
-                <div class="dossier">
-                    <div class="dossier__main">
-                        <div class="dossier__lede" id="teamLede" aria-live="polite"></div>
-                        <div class="dossier__foot">
-                            <span class="dossier__meta" id="teamOverviewMeta"></span>
-                        </div>
-                    </div>
-                    <dl class="colophon" id="teamColophon"></dl>
-                </div>
-
-                </details>
-                <section class="board" data-board="rooms" aria-labelledby="teamRosterTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="teamRosterTitle">The roster, by room</h2>
-                            <p class="board__lede" id="roomsLede"></p>
-                        </div>
-                        <span class="board__note" id="rosterNote"></span>
-                    </div>
-                    <div id="teamRoster" class="rooms"></div>
-                </section>
-            </section>
-
-            <!-- The league, as views of one page. The section nav at the top
-                 (League · Standings · Stats · My team · More) picks the view;
-                 each board names its view in data-view, and only the current
-                 view's boards are shown. ?view= keeps it in the URL. -->
-            <div id="leagueSections" data-view="home">
-                <!-- League: the power rankings. They read the rosters, not the
-                     results: what each team can be expected to score a week
-                     from here. Tap a team to see how its number adds up. -->
-                <section class="board" id="power" data-board="power" data-view="home" aria-labelledby="powerTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="powerTitle">Power Rankings</h2>
-                        </div>
-                        <span class="board__note" id="powerNote"></span>
-                    </div>
-                    <ol class="power-list" id="powerList"></ol>
-                    <div class="board__links">
-                        <a class="league-link board__more" href="/fantasy/?view=rosters">Every roster's shape →</a>
-                        <a class="league-link board__more" href="/fantasy/?view=stats">Rankings over time →</a>
-                    </div>
-                </section>
-
-                <!-- Stats: the deeper reading, for whoever wants it. -->
-                <section class="board" id="power-chart" data-board="power-chart" data-view="stats"
-                         aria-labelledby="powerChartTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="powerChartTitle">Rankings over time</h2>
-                        </div>
-                        <span class="board__note" id="powerChartNote"></span>
-                    </div>
-                    <div class="controls controls--chart">
-                        <div class="chip-row" id="powerChartMetric" role="group"
-                             aria-label="Which ranking"></div>
-                    </div>
-                    <label class="chart-range"><input type="checkbox" id="chartFullSeason"> Full season</label>
-                    <div class="rank-chart" id="powerChart"></div>
-                    <p class="rank-chart__empty" id="powerChartEmpty" hidden></p>
-                    <ul class="rank-chart__legend" id="powerChartLegend"></ul>
-                    <p id="chartSelection" role="status"></p>
-                    <details class="chart-data"><summary>View weekly ranks as a table</summary><div id="chartTable" class="table-wrap"></div></details>
-                </section>
-
-                <!-- Every measure the hub keeps, one column at a time on a phone,
-                     where the chosen column brings its chart into the row. -->
-                <section class="board" id="team-stats" data-board="ledger" data-view="stats" aria-labelledby="ledgerTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="ledgerTitle">Team stats</h2>
-                        </div>
-                        <span class="board__note" id="ledgerNote"></span>
-                    </div>
-                    <div class="controls controls--ledger">
-                        <div class="chip-row chip-row--scroll" id="ledgerColumns" role="group" aria-label="Sort and column"></div>
-                    </div>
-                    <div id="ledger" class="ledger"></div>
-                    <p class="ledger__note" id="ledgerFootnote"></p>
-                </section>
-
-                <section class="board" data-board="charts" aria-labelledby="chartsTitle" data-view="stats" hidden>
-                    <div class="board__head">
-                        <h2 id="chartsTitle">Reading the season</h2>
-                        <span class="board__note" id="chartsNote"></span>
-                    </div>
-                    <div id="charts" class="charts"></div>
-                </section>
-
-                <!-- Rosters: every team's shape, in power-ranking order. -->
-                <section class="board" id="rosters" data-board="rosters" data-view="rosters" aria-labelledby="rostersTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="rostersTitle">Roster shapes</h2>
-                        </div>
-                    </div>
-                    <ul class="shape__legend shape__legend--top">
-                        <li><span class="shape__key shape__key--team"></span>Roster</li>
-                        <li><span class="shape__key shape__key--avg"></span>League average</li>
-                    </ul>
-                    <div class="shape-grid" id="rosterShapes"></div>
-                </section>
-
-                <!-- Who is actually claimable here, which is a fact about
-                     these rosters rather than about the player pool. -->
-                <section class="board" id="free-agents" data-board="free-agents" data-view="free-agents" aria-labelledby="freeAgentsTitle">
-                    <div class="board__head">
-                        <h2 id="freeAgentsTitle">Free agents</h2>
-                        <span class="board__note" id="freeAgentsNote"></span>
-                    </div>
-                    <ol class="free-agents" id="freeAgents"></ol>
-                    <button type="button" class="league-more" id="freeAgentsToggle" aria-expanded="false" hidden>Show all</button>
-                </section>
-
-                <!-- Every season before this one, by who won it. -->
-                <section class="board" id="history" data-board="history" data-view="history" aria-labelledby="historyTitle">
-                    <div class="board__head">
-                        <div>
-                            <h2 id="historyTitle">History</h2>
-                        </div>
-                        <span class="board__note" id="historyNote"></span>
-                    </div>
-                    <ol class="history" id="historyList"></ol>
-                </section>
-
-                <p class="empty-note hub-view-empty" id="viewEmpty" hidden>Nothing to show here for this season yet.</p>
-            </div>
-        </div>
+        <nav class="tabs" id="tabs" aria-label="NFL views"></nav>
+        <p id="errorBanner" class="banner" role="alert" hidden></p>
+        <div id="view" aria-live="off"></div>
+        <section id="league" class="league" aria-labelledby="leagueTitle" hidden></section>
+        <footer class="credits">
+            Data: <a href="https://nflverse.com">nflverse</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
+            with Next Gen Stats, Pro Football Reference and ESPN.
+            Expected points: <a href="https://ffopportunity.ffverse.com">ffopportunity</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).
+            Not affiliated with the NFL.
+        </footer>
     </main>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
 
     <script src="/shared/site-nav.js?v=24"></script>
-    <script src="/shared/fantasy-header.js?v=10"></script>
-    <script>window.FantasyHeader.mount({ page: "home" });</script>
+    <script src="/shared/fantasy-header.js?v=11"></script>
+    <script>window.FantasyHeader.mount({ page: "nfl" });</script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="/shared/api-base.js?v=1"></script>
-    <script src="format.js?v=18"></script>
-    <script src="app.js?v=51"></script>
+    <script src="format.js?v=60"></script>
+    <script src="charts.js?v=1"></script>
+    <script src="app.js?v=60"></script>
+    <script src="league.js?v=1"></script>
 </body>
 </html>

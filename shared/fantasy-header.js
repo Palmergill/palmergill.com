@@ -1,15 +1,14 @@
 // Shared fantasy section nav: the one menu for everything under /fantasy/.
 //
-// Five slots and a More. League, Stats and Rosters are views of the hub at
-// /fantasy/; NFL is the league-wide stats section; My team is your own team
-// page. Standings are left to ESPN. The quieter league pages
-// (free agents, recaps, history) and the tools that are the same for every
-// league sit behind More, so the row fits a phone without scrolling.
+// Three slots and Tools. NFL is the section's main page at /fantasy/; League
+// is the hub at /fantasy/my-league/; My team is your own team page there.
+// The league's own pages (views of the hub, and the two recaps) are a second
+// row that only shows inside the league, so nobody else reads past them.
 //
 // Usage:
-//   <link rel="stylesheet" href="/shared/fantasy-header.css?v=3">
+//   <link rel="stylesheet" href="/shared/fantasy-header.css?v=5">
 //   <div id="fantasy-header-mount"></div>
-//   <script src="/shared/fantasy-header.js?v=10"></script>
+//   <script src="/shared/fantasy-header.js?v=11"></script>
 //   <script>FantasyHeader.mount({ page: 'home' });</script>
 //
 // `page` may be omitted — the current section is inferred from the path — but
@@ -18,58 +17,49 @@
     if (window.FantasyHeader) return;
 
     const BRAND = "Fantasy";
+    const HUB = "/fantasy/my-league/";
 
     let mounted = null;
 
-    // The league's own pages, in the order you reach for them. On the hub
-    // these switch views in place (app.js catches the click); from any other
-    // page in the section they are ordinary links back to it.
     const PRIMARY = [
-        { key: "home", label: "League", href: "/fantasy/" },
-        { key: "stats", label: "Stats", href: "/fantasy/?view=stats" },
-        { key: "rosters", label: "Rosters", href: "/fantasy/?view=rosters" },
-        // The league's own three first, then the whole NFL.
-        { key: "nfl", label: "NFL", href: "/fantasy/nfl/" },
+        { key: "nfl", label: "NFL", href: "/fantasy/" },
+        { key: "league", label: "League", href: HUB },
         // `team=me` rather than a team id: the header has no idea which team
         // is yours and should not have to fetch to find out. The hub already
         // reads /league/me for the ledger highlight, so it resolves this.
-        { key: "my-team", label: "My team", href: "/fantasy/?team=me" },
+        { key: "my-team", label: "My team", href: `${HUB}?team=me` },
     ];
 
-    // Everything else sits behind one "More": the league's quieter boards
-    // and recaps, then the tools that are the same for every league.
-    const MORE = [
-        {
-            heading: "League",
-            items: [
-                { key: "free-agents", label: "Free agents", href: "/fantasy/?view=free-agents", note: "Who is still claimable" },
-                { key: "week", label: "Weekly recap", href: "/fantasy/week/", note: "The week, written up" },
-                { key: "draft-recap", label: "Draft recap", href: "/fantasy/draft-recap/", note: "How every team drafted" },
-                { key: "history", label: "History", href: "/fantasy/?view=history", note: "Past seasons and champions" },
-            ],
-        },
-        {
-            heading: "Tools",
-            items: [
-                { key: "market", label: "Implied Value", href: "/fantasy/market/", note: "Player value from the betting markets" },
-                { key: "rankings", label: "My Rankings", href: "/fantasy/rankings/", note: "Your own board, kept all season" },
-                { key: "draft-order", label: "Fourth & Fortune", href: "/fantasy/draft-order/", note: "Draft-order game for draft night" },
-            ],
-        },
+    // On the hub these switch views in place (its app.js catches the click);
+    // from the recaps they are ordinary links back to it.
+    const LEAGUE = [
+        { key: "home", label: "Power rankings", href: HUB },
+        { key: "stats", label: "Stats", href: `${HUB}?view=stats` },
+        { key: "rosters", label: "Rosters", href: `${HUB}?view=rosters` },
+        { key: "free-agents", label: "Free agents", href: `${HUB}?view=free-agents` },
+        { key: "week", label: "Weekly recap", href: "/fantasy/week/" },
+        { key: "draft-recap", label: "Draft recap", href: "/fantasy/draft-recap/" },
+        { key: "history", label: "History", href: `${HUB}?view=history` },
     ];
 
-    const MORE_KEYS = MORE.flatMap((group) => group.items.map((item) => item.key));
+    // The pages that are the same for every league.
+    const TOOLS = [
+        { key: "market", label: "Implied Value", href: "/fantasy/market/", note: "Player value from the betting markets" },
+        { key: "rankings", label: "My Rankings", href: "/fantasy/rankings/", note: "Your own board, kept all season" },
+        { key: "draft-order", label: "Fourth & Fortune", href: "/fantasy/draft-order/", note: "Draft-order game for draft night" },
+    ];
+
+    const LEAGUE_KEYS = LEAGUE.map((item) => item.key);
+    const TOOL_KEYS = TOOLS.map((item) => item.key);
 
     // Longest path first: every fantasy path starts with /fantasy/, so a
-    // plain find() would call every page the home page.
+    // plain find() would call every page the main page.
     const ROUTES = [
-        { key: "nfl", href: "/fantasy/nfl/" },
-        { key: "market", href: "/fantasy/market/" },
-        { key: "rankings", href: "/fantasy/rankings/" },
-        { key: "draft-order", href: "/fantasy/draft-order/" },
+        { key: "home", href: HUB },
+        ...TOOLS,
         { key: "draft-recap", href: "/fantasy/draft-recap/" },
         { key: "week", href: "/fantasy/week/" },
-        { key: "home", href: "/fantasy/" },
+        { key: "nfl", href: "/fantasy/" },
     ];
 
     function resolveMount(target) {
@@ -98,18 +88,25 @@
         return link;
     }
 
+    // `null` is someone else's team page: in the league, on none of its tabs.
     function markCurrent(root, page) {
+        const inLeague = page === null || LEAGUE_KEYS.includes(page);
+        root.querySelector(".fantasy-header__league").hidden = !inLeague;
         root.querySelectorAll("[data-key]").forEach((node) => {
-            const current = node.dataset.key === page;
+            const current = node.dataset.key === page || (inLeague && node.dataset.key === "league");
             node.classList.toggle("is-current", current);
             if (current) node.setAttribute("aria-current", "page");
             else node.removeAttribute("aria-current");
         });
-        const more = root.querySelector(".fantasy-header__tools-button");
-        if (more) more.classList.toggle("is-current", MORE_KEYS.includes(page));
+        // On a phone the league row scrolls; bring the current tab into it.
+        const row = root.querySelector(".fantasy-header__league");
+        const tab = row.querySelector(".is-current");
+        if (tab) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+        const tools = root.querySelector(".fantasy-header__tools-button");
+        if (tools) tools.classList.toggle("is-current", TOOL_KEYS.includes(page));
     }
 
-    function buildMoreMenu(menuId) {
+    function buildToolsMenu(menuId) {
         const wrap = el("div", "fantasy-header__tools");
 
         const button = el("button", "fantasy-header__link fantasy-header__tools-button");
@@ -118,7 +115,7 @@
         button.setAttribute("aria-expanded", "false");
         button.setAttribute("aria-haspopup", "true");
         button.setAttribute("aria-controls", menuId);
-        button.append("More");
+        button.append("Tools");
         const caret = el("span", "fantasy-header__caret", "▾");
         caret.setAttribute("aria-hidden", "true");
         button.appendChild(caret);
@@ -128,21 +125,16 @@
         menu.hidden = true;
         menu.setAttribute("aria-labelledby", button.id);
 
-        MORE.forEach((group) => {
-            const heading = el("li", "fantasy-header__menu-heading", group.heading);
-            heading.setAttribute("role", "presentation");
-            menu.appendChild(heading);
-            group.items.forEach((entry) => {
-                const item = el("li", "fantasy-header__menu-item");
-                const link = el("a", "fantasy-header__menu-link");
-                link.href = entry.href;
-                link.dataset.key = entry.key;
-                link.appendChild(el("strong", "fantasy-header__menu-label", entry.label));
-                link.appendChild(el("span", "fantasy-header__menu-note", entry.note));
-                link.addEventListener("click", () => close(false));
-                item.appendChild(link);
-                menu.appendChild(item);
-            });
+        TOOLS.forEach((entry) => {
+            const item = el("li", "fantasy-header__menu-item");
+            const link = el("a", "fantasy-header__menu-link");
+            link.href = entry.href;
+            link.dataset.key = entry.key;
+            link.appendChild(el("strong", "fantasy-header__menu-label", entry.label));
+            link.appendChild(el("span", "fantasy-header__menu-note", entry.note));
+            link.addEventListener("click", () => close(false));
+            item.appendChild(link);
+            menu.appendChild(item);
         });
 
         function close(refocus) {
@@ -192,20 +184,22 @@
             nav.className = "fantasy-header__inner";
             nav.setAttribute("aria-label", "Fantasy sections");
 
-            // A label, not a link: "Home" below it already goes there, and two
+            // A label, not a link: "NFL" beside it already goes there, and two
             // controls to the same place is one more thing to read past.
             nav.appendChild(el("span", "fantasy-header__brand", BRAND));
 
             const links = el("div", "fantasy-header__links");
             PRIMARY.forEach((item) => links.appendChild(primarySlot(item)));
-            const more = buildMoreMenu("fantasy-tools-menu");
-            links.appendChild(more.wrap);
+            const tools = buildToolsMenu("fantasy-tools-menu");
+            links.appendChild(tools.wrap);
             nav.appendChild(links);
-            markCurrent(nav, page);
-
+            const league = el("div", "fantasy-header__league");
+            LEAGUE.forEach((item) => league.appendChild(primarySlot(item)));
+            nav.appendChild(league);
             root.replaceChildren(nav);
-            mounted = { root, nav, more, page };
-            return { root, page, closeTools: more.close };
+            markCurrent(nav, page);
+            mounted = { root, nav, page };
+            return { root, page, closeTools: tools.close };
         },
 
         // The hub is one URL with several views and a team page, and it
