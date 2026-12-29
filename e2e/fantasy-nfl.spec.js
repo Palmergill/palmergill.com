@@ -146,6 +146,7 @@ test('the league\'s own tabs show only inside the league', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Fantasy sections' });
     await expect(nav.getByRole('link', { name: 'NFL' })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: 'Rosters' })).toBeHidden();
+    await expect(nav.getByRole('link', { name: 'My team' })).toBeHidden();
     await nav.getByRole('button', { name: 'Tools' }).click();
     await expect(nav.getByRole('link', { name: /Implied Value/ })).toBeVisible();
     await signUp(page);
@@ -153,4 +154,5 @@ test('the league\'s own tabs show only inside the league', async ({ page }) => {
     await page.goto('/fantasy/my-league/?view=rosters');
     await expect(nav.getByRole('link', { name: 'League' })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: 'Rosters' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'My team' })).toBeVisible();
 });

@@ -1,14 +1,14 @@
 // Shared fantasy section nav: the one menu for everything under /fantasy/.
 //
-// Three slots and Tools. NFL is the section's main page at /fantasy/; League
-// is the hub at /fantasy/my-league/; My team is your own team page there.
-// The league's own pages (views of the hub, and the two recaps) are a second
-// row that only shows inside the league, so nobody else reads past them.
+// NFL, League and Tools. NFL is the section's main page at /fantasy/; League
+// is the hub at /fantasy/my-league/. The league's own pages (your team, the
+// hub's views and the two recaps) are a second row that only shows inside
+// the league, so nobody else reads past them.
 //
 // Usage:
-//   <link rel="stylesheet" href="/shared/fantasy-header.css?v=5">
+//   <link rel="stylesheet" href="/shared/fantasy-header.css?v=6">
 //   <div id="fantasy-header-mount"></div>
-//   <script src="/shared/fantasy-header.js?v=11"></script>
+//   <script src="/shared/fantasy-header.js?v=12"></script>
 //   <script>FantasyHeader.mount({ page: 'home' });</script>
 //
 // `page` may be omitted — the current section is inferred from the path — but
@@ -24,16 +24,16 @@
     const PRIMARY = [
         { key: "nfl", label: "NFL", href: "/fantasy/" },
         { key: "league", label: "League", href: HUB },
-        // `team=me` rather than a team id: the header has no idea which team
-        // is yours and should not have to fetch to find out. The hub already
-        // reads /league/me for the ledger highlight, so it resolves this.
-        { key: "my-team", label: "My team", href: `${HUB}?team=me` },
     ];
 
     // On the hub these switch views in place (its app.js catches the click);
     // from the recaps they are ordinary links back to it.
     const LEAGUE = [
         { key: "home", label: "Power rankings", href: HUB },
+        // `team=me` rather than a team id: the header has no idea which team
+        // is yours and should not have to fetch to find out. The hub already
+        // reads /league/me for the ledger highlight, so it resolves this.
+        { key: "my-team", label: "My team", href: `${HUB}?team=me` },
         { key: "stats", label: "Stats", href: `${HUB}?view=stats` },
         { key: "rosters", label: "Rosters", href: `${HUB}?view=rosters` },
         { key: "free-agents", label: "Free agents", href: `${HUB}?view=free-agents` },

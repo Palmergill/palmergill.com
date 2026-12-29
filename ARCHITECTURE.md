@@ -40,9 +40,9 @@ The active public site is static:
 - `/fantasy/rankings/` - personal ranking boards (spec 18). Deliberately NOT a member path, for the same reason as `/fantasy/my-league/`: published boards are shared by URL and the consensus is public, so the page must load for anonymous visitors. The board API gates itself per endpoint instead.
 
 The section's information architecture is the NFL at home with your league
-under it, the league and your own team one click from anywhere, and the
-league-agnostic tools (`market`, `rankings`, `draft-order`) behind a menu; the
-league's own pages are a second row shown only inside the league. See
+under it, the league one click from anywhere, and the league-agnostic tools
+(`market`, `rankings`, `draft-order`) behind a menu; the league's own pages,
+your team among them, are a second row shown only inside the league. See
 `shared/fantasy-header.js`. Past seasons
 are a History board at the foot of the hub, one row a year naming its
 champion, rather than a chip row above the season you came to read. Old URLs
@@ -71,8 +71,8 @@ same reason — the global nav marks one entry current for a whole section, so
 without a strip the sub-pages have no way back to their own landing page and
 none across to their siblings. The casino lobby (`/casino/`) still does not
 mount its own strip; the fantasy nav does mount on `/fantasy/`, because that
-page is the stats rather than a lobby and the strip is what carries "My
-Team" and the tools menu.
+page is the stats rather than a lobby and the strip is what carries the
+league and the tools menu.
 
 ## Backend
 
