@@ -17,6 +17,7 @@ navigation chrome.
 - `/fantasy/` - ESPN league hub and the section's home: standings, power rankings, enriched rosters, start/sit advice, league free agents, team overviews, and league-aware chat. Members only, with a teaser for everyone else
 - `/fantasy/week/` - weekly league recap (members only)
 - `/fantasy/draft-recap/` - draft recap for the league (members only)
+- `/fantasy/nfl/` - NFL stats from nflverse: team efficiency, player leaderboards, points allowed by position, games with win probability, and injuries. Public and league-agnostic
 - `/fantasy/market/` - implied player value from betting markets, against the projections. Public and league-agnostic
 - `/fantasy/draft-order/` - account-backed, verifiable draft-order game with solo practice, games against bots, personal records, a top-10 all-runs leaderboard, and admin bot-test rooms
 - `/fantasy/rankings/` - personal ranking boards with tiers, a head-to-head "who would you draft first?" helper, publishable share links, and a site consensus built from published boards
@@ -38,6 +39,7 @@ navigation chrome.
 - `/api/analytics/*` - public client analytics ingest (`POST /api/analytics/events`)
 - `/api/craps/*` - public craps strategy translation API
 - `/api/fantasy/*` - fantasy data and account-gated draft rooms
+- `/api/fantasy/nfl/*` - public NFL stats reads
 - `/api/fantasy/league/*` - members-only ESPN league reads (403 for anonymous callers)
 - `/api/fantasy/rankings/*` - personal ranking boards; `/boards` routes are account-owned, shared/consensus reads are public
 - `/api/admin/*` - protected admin/log APIs

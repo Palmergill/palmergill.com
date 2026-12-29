@@ -24,6 +24,7 @@ from app.database import (
     FantasyFutureSnapshot,
     FantasyGame,
     FantasyMeta,
+    FantasyNflDataset,
     FantasyOddsSnapshot,
     FantasyPlayer,
     FantasyPlayerStat,
@@ -87,6 +88,9 @@ JOB_INTERVALS_SECONDS = {
     "projections": {"in_season": 12 * 3600, "off_season": 7 * 24 * 3600},
     "weekly_stats": {"in_season": 24 * 3600, "off_season": 30 * 24 * 3600},
     "trending": {"in_season": 24 * 3600, "off_season": 7 * 24 * 3600},
+    # The NFL analytics pages (/fantasy/nfl/). nflverse rebuilds most files
+    # overnight and the injury report again at midday.
+    "nfl_stats": {"in_season": 6 * 3600, "off_season": 7 * 24 * 3600},
     "odds_lines": {"in_season": 2 * 24 * 3600, "off_season": 7 * 24 * 3600},
     "odds_props": {"in_season": 3 * 24 * 3600, "off_season": 30 * 24 * 3600},
     "odds_futures": {"in_season": 7 * 24 * 3600, "off_season": 7 * 24 * 3600},
@@ -128,6 +132,9 @@ _DRAFT_NOTES_META_PREFIX = "draft_notes:"
 # A finished season never changes, so polling it on the live cadence is pure
 # waste. Applied to every season before the current one.
 COMPLETED_SEASON_INTERVAL_SECONDS = 30 * 24 * 3600
+
+# How many seasons the NFL analytics pages keep, counting the current one.
+NFL_STATS_SEASONS = 3
 
 _STATE_META_KEY = "nfl_state"
 _DUE_META_PREFIX = "due:"
@@ -660,6 +667,52 @@ def collect_weekly_stats(db: Session, season: int, client=None) -> FantasyCollec
         written += 1
     db.commit()
     return _finish_run(db, run, "success", rows_written=written)
+
+
+def collect_nfl_stats(db: Session, season: int, build=None) -> FantasyCollectionRun:
+    """Rebuild one season of the NFL analytics documents, all or nothing."""
+    from app.services import fantasy_nfl_build
+
+    run = _start_run(db, "nfl_stats", "nflverse", season)
+    try:
+        documents = (build or fantasy_nfl_build.build_season)(season)
+    except Exception as exc:
+        logger.warning("NFL stats build failed (%s): %s", season, exc)
+        return _finish_run(db, run, "error", detail=str(exc))
+
+    now = utc_now()
+    db.query(FantasyNflDataset).filter(FantasyNflDataset.season == season).delete()
+    db.add_all(
+        FantasyNflDataset(
+            season=season, kind=kind, payload=json.dumps(payload, separators=(",", ":")), updated_at=now
+        )
+        for kind, payload in documents.items()
+    )
+    db.commit()
+    missing = documents["meta"]["missing"]
+    return _finish_run(
+        db, run, "success", rows_written=len(documents),
+        detail=f"without {', '.join(missing)}" if missing else None,
+    )
+
+
+def _next_nfl_season(db: Session, season: int, now: datetime, in_season: bool) -> Optional[int]:
+    """The one season to build this pass, if any is due.
+
+    One per tick: the current season first, then each earlier one until all
+    of NFL_STATS_SEASONS are stored. Finished seasons refresh monthly.
+    """
+    for year in range(season, season - NFL_STATS_SEASONS, -1):
+        job = f"nfl_stats:{year}"
+        if _job_due(db, job, now):
+            seconds = (
+                JOB_INTERVALS_SECONDS["nfl_stats"]["in_season" if in_season else "off_season"]
+                if year == season else COMPLETED_SEASON_INTERVAL_SECONDS
+            )
+            set_meta(db, f"{_DUE_META_PREFIX}{job}", (now + timedelta(seconds=seconds)).isoformat())
+            db.commit()
+            return year
+    return None
 
 
 # ── betting (The Odds API) ──────────────────────────────────────────────
@@ -1346,6 +1399,11 @@ def run_scheduled(db: Session, now: Optional[datetime] = None) -> List[Dict[str,
         summaries.append(_summary(collect_weekly_stats(db, season)))
         _mark_next_due(db, "weekly_stats", now, in_season)
 
+    if season:
+        nfl_season = _next_nfl_season(db, season, now, in_season)
+        if nfl_season:
+            summaries.append(_summary(collect_nfl_stats(db, nfl_season)))
+
     if _job_due(db, "trending", now):
         summaries.append(_summary(collect_trending(db)))
         _mark_next_due(db, "trending", now, in_season)
@@ -1479,7 +1537,7 @@ def run_job(
 ) -> FantasyCollectionRun:
     """Run a single named job on demand (admin refresh). Uses current state.
 
-    ``season`` only applies to the league jobs, which are collected for
+    ``season`` only applies to the league jobs and nfl_stats, which cover
     several seasons; every other job derives its season from cached state.
     """
     ctx = current_season_week(db)
@@ -1517,6 +1575,11 @@ def run_job(
         if not season:
             raise ValueError("no season known — run the state job first")
         return collect_weekly_stats(db, season)
+    if job == "nfl_stats":
+        target = league_season or season  # any season may be asked for
+        if not target:
+            raise ValueError("no season known — run the state job first")
+        return collect_nfl_stats(db, target)
     if job == "projections":
         if not season:
             raise ValueError("no season known — run the state job first")
@@ -1552,6 +1615,7 @@ REFRESHABLE_JOBS = (
     "trending",
     "schedule",
     "weekly_stats",
+    "nfl_stats",
     "projections",
     "projections_fantasypros",
     "projections_espn",

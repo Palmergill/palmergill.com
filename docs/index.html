@@ -441,6 +441,11 @@
                                 <td>Public consensus, account-owned boards</td>
                             </tr>
                             <tr>
+                                <td><code>/fantasy/nfl/</code></td>
+                                <td>NFL stats from nflverse: team efficiency, player leaderboards, points allowed by position, games with win probability, and injuries.</td>
+                                <td>Public</td>
+                            </tr>
+                            <tr>
                                 <td><code>/fantasy/market/</code></td>
                                 <td>Implied player value from the betting markets, against the projections.</td>
                                 <td>Public</td>
@@ -616,6 +621,10 @@
                     <article>
                         <h3><code>/api/fantasy/*</code></h3>
                         <p>Public fantasy reads: season and weekly boards, implied value from betting markets, projections, results against projection, player detail and news, game lines, props, and futures. <code>POST /api/fantasy/chat</code> is members only.</p>
+                    </article>
+                    <article>
+                        <h3><code>/api/fantasy/nfl/*</code></h3>
+                        <p>Public NFL stats built from nflverse's files: <code>/teams</code>, <code>/players</code>, <code>/matchups</code>, <code>/games</code> and <code>/injuries</code>, with detail routes for one team, player or game.</p>
                     </article>
                     <article>
                         <h3><code>/api/fantasy/league/*</code></h3>

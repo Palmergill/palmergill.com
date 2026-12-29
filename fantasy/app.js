@@ -1048,12 +1048,21 @@
 
     // ── the roster, by room ─────────────────────────────────────────────
 
+    // Positions with a page of their own at /fantasy/nfl/.
+    const NFL_STATS_POSITIONS = new Set(["QB", "RB", "WR", "TE", "K"]);
+
     function playerRow(entry, line, measured) {
         const item = el("li", `roster__row${entry.matched ? "" : " roster__row--unmatched"}`);
         item.appendChild(el("span", "roster__slot", entry.lineup_slot || "—"));
 
         const main = el("div", "roster__main");
-        main.appendChild(el("span", "roster__name", entry.name || "—"));
+        if (entry.matched && NFL_STATS_POSITIONS.has(entry.position)) {
+            const name = el("a", "roster__name roster__name--link", entry.name || "—");
+            name.href = `/fantasy/nfl/?player=sleeper:${encodeURIComponent(entry.player_id)}`;
+            main.appendChild(name);
+        } else {
+            main.appendChild(el("span", "roster__name", entry.name || "—"));
+        }
         const meta = [entry.position, entry.pro_team].filter(Boolean).join(" · ");
         main.appendChild(el("span", "roster__meta", meta));
         if (entry.matched) {

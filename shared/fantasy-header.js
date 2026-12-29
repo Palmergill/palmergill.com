@@ -1,14 +1,15 @@
 // Shared fantasy section nav: the one menu for everything under /fantasy/.
 //
-// Four slots and a More. League, Stats and Rosters are views of the hub at
-// /fantasy/; My team is your own team page. Standings are left to ESPN. The quieter league pages
+// Five slots and a More. League, Stats and Rosters are views of the hub at
+// /fantasy/; NFL is the league-wide stats section; My team is your own team
+// page. Standings are left to ESPN. The quieter league pages
 // (free agents, recaps, history) and the tools that are the same for every
 // league sit behind More, so the row fits a phone without scrolling.
 //
 // Usage:
 //   <link rel="stylesheet" href="/shared/fantasy-header.css?v=3">
 //   <div id="fantasy-header-mount"></div>
-//   <script src="/shared/fantasy-header.js?v=6"></script>
+//   <script src="/shared/fantasy-header.js?v=10"></script>
 //   <script>FantasyHeader.mount({ page: 'home' });</script>
 //
 // `page` may be omitted — the current section is inferred from the path — but
@@ -27,6 +28,8 @@
         { key: "home", label: "League", href: "/fantasy/" },
         { key: "stats", label: "Stats", href: "/fantasy/?view=stats" },
         { key: "rosters", label: "Rosters", href: "/fantasy/?view=rosters" },
+        // The league's own three first, then the whole NFL.
+        { key: "nfl", label: "NFL", href: "/fantasy/nfl/" },
         // `team=me` rather than a team id: the header has no idea which team
         // is yours and should not have to fetch to find out. The hub already
         // reads /league/me for the ledger highlight, so it resolves this.
@@ -60,6 +63,7 @@
     // Longest path first: every fantasy path starts with /fantasy/, so a
     // plain find() would call every page the home page.
     const ROUTES = [
+        { key: "nfl", href: "/fantasy/nfl/" },
         { key: "market", href: "/fantasy/market/" },
         { key: "rankings", href: "/fantasy/rankings/" },
         { key: "draft-order", href: "/fantasy/draft-order/" },

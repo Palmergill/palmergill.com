@@ -30,6 +30,7 @@ from app.routers import (
     draft_order,
     fantasy,
     fantasy_league,
+    fantasy_nfl,
     fantasy_rankings,
     gifts,
     castle_defense,
@@ -1277,6 +1278,7 @@ app.include_router(analytics.router)
 app.include_router(admin.router)
 app.include_router(fantasy.router)
 app.include_router(fantasy_league.router)
+app.include_router(fantasy_nfl.router)
 app.include_router(fantasy_rankings.router)
 app.include_router(draft_order.router)
 app.include_router(gifts.router)

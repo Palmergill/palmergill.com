@@ -538,6 +538,18 @@ class FantasyMeta(Base):
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
+class FantasyNflDataset(Base):
+    __tablename__ = "ff_nfl_datasets"
+
+    # One prepared JSON document per season and kind ("teams", "players",
+    # "games", "injuries", "meta", or "game:<game_id>"), rebuilt whole from
+    # nflverse's files by fantasy_nfl_build. Nothing queries inside them.
+    season = Column(Integer, primary_key=True)
+    kind = Column(String, primary_key=True)
+    payload = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=utc_now)
+
+
 # ── ESPN league hub (spec 17) ──────────────────────────────────────────
 #
 # One configured ESPN league, read keyless. These follow the same two shapes

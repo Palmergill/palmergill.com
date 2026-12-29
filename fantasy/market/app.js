@@ -2087,6 +2087,11 @@
         const rankings = el("a", "drawer-compare__btn", "Open Rankings");
         rankings.href = `/fantasy/rankings/?player=${encodeURIComponent(player.player_id)}`;
         actions.appendChild(rankings);
+        if (["QB", "RB", "WR", "TE", "K"].includes(player.position)) {
+            const stats = el("a", "drawer-compare__btn", "NFL stats");
+            stats.href = `/fantasy/nfl/?player=sleeper:${encodeURIComponent(player.player_id)}`;
+            actions.appendChild(stats);
+        }
         els.drawerBody.appendChild(actions);
         const marketEntry = marketRowFor(player.player_id);
         if (marketEntry) {

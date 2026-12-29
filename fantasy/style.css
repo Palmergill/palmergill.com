@@ -759,6 +759,8 @@ button:focus-visible {
 
 .roster__main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .roster__name { font-size: 14px; font-weight: 500; }
+.roster__name--link { color: inherit; text-decoration-color: var(--line-strong, #d8cdba); text-underline-offset: 3px; }
+.roster__name--link:hover { text-decoration-color: currentColor; }
 .roster__meta { font-size: 12px; color: var(--muted, #928a7d); }
 
 .roster__data {
