@@ -1,66 +1,7 @@
 (function () {
-    const $ = (id) => document.getElementById(id);
+    const { $, whole, moving, seen, watch, fit, glide } = window.Page;
     const Art = window.MineArt, Sha = window.Sha256;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const whole = (n) => Math.round(n).toLocaleString("en-US");
-    let paused = false;
-    const moving = () => !paused && !calm.matches;
     const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-    // Whether each element is on screen, so nothing is drawn unseen.
-    const seen = new Map();
-    const watcher = new IntersectionObserver((entries) => entries.forEach((e) => seen.set(e.target, e.isIntersecting)), { rootMargin: "80px" });
-    const watch = (el) => { seen.set(el, false); watcher.observe(el); };
-
-    // Sizes a canvas to its box and returns a 2D context in CSS pixels.
-    function fit(canvas) {
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        const w = canvas.clientWidth, h = canvas.clientHeight;
-        if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-            canvas.width = Math.round(w * ratio);
-            canvas.height = Math.round(h * ratio);
-        }
-        const ctx = canvas.getContext("2d");
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        return { ctx, w, h };
-    }
-
-    // ── Scenery ─────────────────────────────────────────────
-    $("heroArt").innerHTML = Art.hero();
-    const layers = [...document.querySelectorAll(".layer")];
-    layers.slice(1).forEach((layer, i) => {
-        layer.insertAdjacentHTML("afterbegin", `<svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="${Art.EDGES[i]}" fill="currentColor"/></svg>`);
-    });
-
-    $("pause").addEventListener("click", () => {
-        paused = !paused;
-        document.body.classList.toggle("still", paused);
-        $("pause").textContent = paused ? "Play animations" : "Pause animations";
-        $("pause").setAttribute("aria-pressed", String(paused));
-    });
-
-    // The lift: the cage rides to wherever the reader is.
-    const lift = $("lift");
-    lift.innerHTML = `<i aria-hidden="true"></i>${layers.map((l) => `<a href="#${l.id}">${l.dataset.stop}</a>`).join("")}`;
-    const stops = [...lift.querySelectorAll("a")], cage = lift.querySelector("i");
-    function ride() {
-        const eye = window.innerHeight * 0.45;
-        let at = 0;
-        layers.forEach((layer, i) => {
-            const box = layer.getBoundingClientRect();
-            if (box.top <= eye) at = i + Math.min(0.999, (eye - box.top) / box.height);
-        });
-        cage.style.transform = `translateY(${Math.min(at, layers.length - 1) * 52}px)`;
-        lift.classList.toggle("on", layers[0].getBoundingClientRect().top < eye);
-        stops.forEach((a, i) => (i === Math.floor(at) ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
-    }
-    let riding = false;
-    window.addEventListener("scroll", () => {
-        if (riding) return;
-        riding = true;
-        requestAnimationFrame(() => { riding = false; ride(); });
-    }, { passive: true });
-    ride();
 
     // ── Payments ────────────────────────────────────────────
     {
@@ -93,25 +34,16 @@
 
         // Moves chunks between pile and cart, and slides them from old to new.
         function arrange(change) {
-            const before = payments.map((p) => p.el.getBoundingClientRect());
             const focused = document.activeElement;
-            change();
-            payments.forEach((p) => {
-                const home = p.loaded ? bed : pile;
-                if (p.el.parentNode !== home) home.append(p.el);
-                p.el.setAttribute("aria-label", `${p.loaded ? "Take out" : "Load"} payment: fee ${whole(p.fee)} sats, fills ${p.size}%`);
-            });
-            if (focused && focused.classList.contains("ore")) focused.focus({ preventScroll: true });
-            if (moving()) payments.forEach((p, i) => {
-                const a = before[i], b = p.el.getBoundingClientRect();
-                const dx = a.left - b.left, dy = a.top - b.top;
-                if (!dx && !dy) return;
-                p.el.animate([
-                    { transform: `translate(${dx}px, ${dy}px)` },
-                    { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 60}px) rotate(12deg)`, offset: 0.5 },
-                    { transform: "none" },
-                ], { duration: 480, easing: "ease-in-out" });
-            });
+            glide(payments.map((p) => p.el), () => {
+                change();
+                payments.forEach((p) => {
+                    const home = p.loaded ? bed : pile;
+                    if (p.el.parentNode !== home) home.append(p.el);
+                    p.el.setAttribute("aria-label", `${p.loaded ? "Take out" : "Load"} payment: fee ${whole(p.fee)} sats, fills ${p.size}%`);
+                });
+                if (focused && focused.classList.contains("ore")) focused.focus({ preventScroll: true });
+            }, 60);
             const room = used(), sum = fees();
             $("room").textContent = `${room}%`;
             $("roomBar").style.width = `${room}%`;

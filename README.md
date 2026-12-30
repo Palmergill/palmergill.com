@@ -14,7 +14,8 @@ navigation chrome.
 - `/login/` - protected workspace sign-in
 - `/portfolio/` - the portfolio tracker, with stock research at `/portfolio/research/`
 - `/bitcoin-chat/` - Bitcoin dashboard
-- `/bitcoin-chat/how-it-works/` - illustrated, interactive explainer of how Bitcoin works, starting with mining. Everything runs in the browser, including real SHA-256 mining (`sha256.js`); the drawings are SVG built in `art.js`
+- `/bitcoin-chat/how-it-works/` - illustrated, interactive explainer of how Bitcoin works, part one: mining. Everything runs in the browser, including real SHA-256 mining (`sha256.js`); the drawings are SVG built in `art.js`, and `page.js` holds what the parts share
+- `/bitcoin-chat/how-it-works/payments/` - part two: how a payment travels, from key to confirmation. Keys, test-network addresses and signatures are real (`keys.js`, for teaching only)
 - `/fantasy/` - the section's main page: NFL stats from nflverse (team efficiency, player leaderboards, points allowed by position, games with win probability, injuries), then the signed-in member's league below. The stats are public
 - `/fantasy/my-league/` - ESPN league hub: power rankings, team stats, enriched rosters, start/sit advice, league free agents, team overviews and past seasons. Members only, with a teaser for everyone else
 - `/fantasy/week/` - weekly league recap (members only)

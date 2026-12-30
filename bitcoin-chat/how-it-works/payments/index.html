@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How Bitcoin works: payments</title>
+    <meta name="description" content="Follow a Bitcoin payment from one wallet to another: cut a key, melt coins, seal the payment, send it across the network and bury it under blocks.">
+    <link rel="canonical" href="https://palmergill.com/bitcoin-chat/how-it-works/payments/">
+    <meta name="theme-color" content="#86c3cd">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://palmergill.com/bitcoin-chat/how-it-works/payments/">
+    <meta property="og:title" content="How Bitcoin works: payments">
+    <meta property="og:description" content="Follow a Bitcoin payment from one wallet to another, with an interactive drawing for every step.">
+    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="How Bitcoin works: payments">
+    <meta name="twitter:description" content="Follow a Bitcoin payment from one wallet to another.">
+    <meta name="twitter:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/site-nav.css?v=21">
+    <link rel="stylesheet" href="../style.css?v=2">
+    <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="journey">
+<noscript>
+    <p class="site-noscript">The drawings and experiments on this page need JavaScript. The text reads without it.</p>
+</noscript>
+<main>
+    <header class="hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-words">
+            <h1>How a payment travels</h1>
+            <p>Ana owes Ben some bitcoin. No bank passes it along. Her payment crosses a network of strangers’ computers, none of which has to trust her, or each other.</p>
+            <nav class="parts" aria-label="Parts"><a href="../">Part one: mining</a><a href="./" aria-current="page">Part two: payments</a></nav>
+        </div>
+        <button class="pause" id="pause" type="button" aria-pressed="false">Pause animations</button>
+    </header>
+
+    <nav class="lift" id="lift" aria-label="Sections"></nav>
+
+    <section class="layer morning" id="key" data-stop="Key">
+        <div class="wrap split">
+            <div class="intro stacked">
+                <h2>An address starts as a secret number</h2>
+                <p>Ana’s wallet picks a random number so large that nobody else will ever pick the same one. That is her private key. Maths turns it into a public address that anyone can pay, and nobody knows a practical way to run that maths backwards. Cut one tooth differently and the address is completely different.</p>
+                <div class="controls">
+                    <button class="btn" id="newKey" type="button">Make a new key</button>
+                    <button class="btn plain" id="oneTooth" type="button">Recut one tooth</button>
+                </div>
+                <p class="small"><strong>Practice keys on Bitcoin’s test network. Never send real money to them.</strong></p>
+            </div>
+            <div class="chamber keyshop">
+                <h3>Private key</h3>
+                <div id="keyArt"></div>
+                <code class="hash" id="keyHex"></code>
+                <div class="oneway" aria-hidden="true"><i></i><i></i><i></i></div>
+                <h3>Address</h3>
+                <div class="plate"><code id="address"></code></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="layer forge" id="coins" data-stop="Coins">
+        <div class="wrap">
+            <div class="intro">
+                <h2>Paying means melting old coins and casting new ones</h2>
+                <p>Bitcoin keeps no account balances. Ana owns separate coins of odd sizes, and each can only be spent whole. They’re counted in sats, 100 million to a bitcoin. A payment uses some of them up and makes new ones: one for Ben, and one that comes back to Ana as change. Whatever is left over is the fee, and the miner keeps it.</p>
+            </div>
+            <div class="chamber melt">
+                <div><h3>Ana’s coins</h3><div class="purse" id="purse"></div></div>
+                <div class="crucible" id="crucible" aria-hidden="true"></div>
+                <div><h3>New coins</h3><div class="purse" id="cast"></div></div>
+            </div>
+            <div class="bars">
+                <div><span>In</span><div class="bar" id="barIn"></div></div>
+                <div><span>Out</span><div class="bar" id="barOut"></div></div>
+            </div>
+            <div class="controls">
+                <label class="slide" for="amount"><span>Pay Ben <b id="amountOut">30,000</b> sats</span><input id="amount" type="range" min="2000" max="86000" step="1000" value="30000"></label>
+                <button class="btn" id="autoPick" type="button">Let the wallet choose</button>
+                <dl class="reads">
+                    <div><dt>Melted</dt><dd><b id="melted">0</b> sats</dd></div>
+                    <div><dt>Change</dt><dd><b id="change">0</b> sats</dd></div>
+                    <div><dt>Fee, at 2 sats a byte</dt><dd><b id="fee">0</b> sats</dd></div>
+                </dl>
+            </div>
+            <p class="status" id="coinStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer wax" id="signature" data-stop="Signature">
+        <div class="wrap split flip">
+            <div class="chamber desk">
+                <div class="letter" id="letter">
+                    <label for="message">The payment</label>
+                    <input id="message" type="text" maxlength="60" autocomplete="off" spellcheck="false" value="Ana pays Ben 30,000 sats">
+                    <div class="seal" id="seal" role="img" aria-label="Wax seal"></div>
+                    <p class="verdict" id="verdict"></p>
+                </div>
+                <h3>Signature</h3>
+                <code class="hash" id="sigHex"></code>
+            </div>
+            <div class="intro stacked">
+                <h2>A signature proves it’s Ana without showing her key</h2>
+                <p>Ana’s wallet signs the payment with her private key. Anyone can check the result against her public key, which gives nothing away. The signature fits this exact payment and no other, so if someone changes the amount on the way, every computer can tell.</p>
+                <div class="controls">
+                    <button class="btn" id="signIt" type="button">Sign as Ana</button>
+                    <button class="btn plain" id="tamper" type="button">Change the amount</button>
+                    <button class="btn plain" id="forgeIt" type="button">Sign with a stranger’s key</button>
+                </div>
+                <p class="status" id="sigStatus" role="status"></p>
+            </div>
+        </div>
+    </section>
+
+    <section class="layer meadow" id="network" data-stop="Network">
+        <div class="wrap">
+            <div class="intro">
+                <h2>The payment spreads from neighbour to neighbour</h2>
+                <p>Ana’s wallet hands the payment to a few computers. Each one checks the signature, and that the coins exist and haven’t been spent, then passes it on to its own neighbours. Within seconds most of the network has it. There is no centre to block or switch off, and a bad payment gets no further than the first computers to check it.</p>
+            </div>
+            <div class="chamber field">
+                <canvas id="netCanvas" role="img" aria-label="A field of signal towers joined by lines, with payments passing between them"></canvas>
+            </div>
+            <div class="controls">
+                <button class="btn" id="send" type="button">Send the payment</button>
+                <button class="btn plain" id="sendBad" type="button">Send a forged one</button>
+                <button class="btn plain" id="outage" type="button">Switch off a third</button>
+                <dl class="reads">
+                    <div><dt>Have it</dt><dd><b id="have">0</b> of <span id="online">0</span></dd></div>
+                    <div><dt>Rejected it</dt><dd><b id="refused">0</b></dd></div>
+                </dl>
+            </div>
+            <p class="status" id="netStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer station" id="fee-queue" data-stop="Waiting">
+        <div class="wrap">
+            <div class="intro">
+                <h2>The fee decides which block it catches</h2>
+                <p>Now the payment waits with everyone else’s. The fee is Ana’s bid, in sats for each byte of room, and miners load the highest bids first. If she bid too little, most wallets let her raise it while she waits. A quiet day costs very little; a crowded one can cost many times more.</p>
+            </div>
+            <div class="chamber platform">
+                <div id="rows"></div>
+            </div>
+            <div class="controls">
+                <label class="slide" for="bid"><span>Ana’s bid <b id="bidOut">6</b> sats a byte</span><input id="bid" type="range" min="1" max="30" step="1" value="6"></label>
+                <button class="btn" id="depart" type="button">Next block leaves</button>
+                <button class="btn plain" id="again" type="button">Start over</button>
+                <dl class="reads">
+                    <div><dt>Ahead of Ana</dt><dd><b id="ahead">0</b></dd></div>
+                    <div><dt>Fee in total</dt><dd><b id="feeTotal">0</b> sats</dd></div>
+                </dl>
+            </div>
+            <p class="status" id="queueStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer dusk" id="blocks" data-stop="Blocks">
+        <div class="wrap">
+            <div class="intro">
+                <h2>Every block on top makes it harder to undo</h2>
+                <p>Once a block carries the payment, it has one confirmation. To take it back, a cheat would have to dig a longer chain in secret and swap it in, starting from before that block. Each new block puts them further behind. Many sellers wait for a few blocks, or for six, about an hour, when a lot is at stake.</p>
+            </div>
+            <div class="chamber towers">
+                <canvas id="towerCanvas" role="img" aria-label="Two towers of blocks: the real chain, with the payment inside, and the cheat's"></canvas>
+            </div>
+            <div class="controls">
+                <button class="btn" id="addBlock" type="button">Add a block</button>
+                <button class="btn plain" id="cheat" type="button">Let the cheat try</button>
+                <button class="btn plain" id="resetTowers" type="button">Start over</button>
+                <label class="slide" for="power"><span>Cheat’s share of computers <b id="powerOut">10%</b></span><input id="power" type="range" min="1" max="45" step="1" value="10"></label>
+                <dl class="reads">
+                    <div><dt>Confirmations</dt><dd><b id="confirmations">1</b></dd></div>
+                    <div><dt>Cheat’s chance</dt><dd><b id="odds">20%</b></dd></div>
+                </dl>
+            </div>
+            <p class="status" id="towerStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer evening" id="arrival" data-stop="Arrival">
+        <div class="wrap split">
+            <div class="intro stacked">
+                <h2>Nothing lands on Ben’s phone. The record changed.</h2>
+                <p>Ben’s new coin is a line in the shared record, held by every computer on the network, saying that this coin opens for his address. His wallet watches the record and shows the new balance, even if his phone was off all day. Only his private key can spend it, and if he loses that key, nobody can open the coin for him.</p>
+                <div class="controls keys">
+                    <button class="btn" type="button" data-key="ana">Try Ana’s key</button>
+                    <button class="btn" type="button" data-key="miner">Try the miner’s key</button>
+                    <button class="btn" type="button" data-key="ben">Try Ben’s key</button>
+                </div>
+                <p class="status" id="lockStatus" role="status"></p>
+            </div>
+            <div id="home"></div>
+        </div>
+        <footer class="wrap">
+            <div class="onward"><a class="btn dark" href="../">Part one: mining</a><a href="/bitcoin-chat/">See today’s fees on the dashboard</a></div>
+        </footer>
+    </section>
+</main>
+<script src="/shared/site-nav.js?v=24"></script>
+<script src="/shared/analytics.js?v=1"></script>
+<script src="../sha256.js?v=1"></script>
+<script src="../art.js?v=2"></script>
+<script src="keys.js?v=1"></script>
+<script src="art.js?v=1"></script>
+<script src="../page.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

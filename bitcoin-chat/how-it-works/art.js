@@ -137,5 +137,6 @@
         "M0 60V26Q160 0 360 30T780 22t360 14 300-20v44z",
     ];
 
-    window.MineArt = { hero, miner, cart, coin, machine, EDGES };
+    window.MineArt = { miner, cart, coin, machine, wheel, EDGES };
+    window.HERO = hero;
 })();

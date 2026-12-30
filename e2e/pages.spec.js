@@ -15,6 +15,7 @@ const PAGES = [
     ['/castle-defense/siege/', /Castle Defense/],
     ['/bitcoin-chat/', /Bitcoin Dashboard/],
     ['/bitcoin-chat/how-it-works/', /How Bitcoin works/],
+    ['/bitcoin-chat/how-it-works/payments/', /How a payment travels/],
     ['/portfolio/research/', /Research/],
     ['/fantasy/', /^NFL$/],
     ['/fantasy/market/', /Implied Value/],
