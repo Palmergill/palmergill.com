@@ -143,6 +143,11 @@ button {
     white-space: nowrap;
 }
 
+a.term-button {
+    text-decoration: none;
+    white-space: nowrap;
+}
+
 .term-button:hover,
 .term-button:focus-visible,
 .term-button[aria-expanded="true"] {
@@ -955,6 +960,10 @@ select:focus-visible {
 }
 
 @media (max-width: 560px) {
+    .brand em {
+        display: none;
+    }
+
     .term-button {
         min-height: 36px;
         padding-inline: 13px;

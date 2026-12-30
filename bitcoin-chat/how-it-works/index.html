@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How Bitcoin works: mining</title>
+    <meta name="description" content="An illustrated, interactive guide to Bitcoin mining: fill a block, scramble a fingerprint, dig for a winning guess and try to rewrite the chain.">
+    <link rel="canonical" href="https://palmergill.com/bitcoin-chat/how-it-works/">
+    <meta name="theme-color" content="#a9d8d6">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://palmergill.com/bitcoin-chat/how-it-works/">
+    <meta property="og:title" content="How Bitcoin works: mining">
+    <meta property="og:description" content="An illustrated, interactive guide to Bitcoin mining. Fill a block, dig for a winning guess and try to rewrite the chain.">
+    <meta property="og:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="How Bitcoin works: mining">
+    <meta name="twitter:description" content="An illustrated, interactive guide to Bitcoin mining.">
+    <meta name="twitter:image" content="https://palmergill.com/assets/palmer-gill-logo.png">
+    <link rel="icon" type="image/png" href="/assets/palmer-gill-logo-small.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/shared/site-nav.css?v=21">
+    <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<noscript>
+    <p class="site-noscript">The drawings and experiments on this page need JavaScript. The text reads without it.</p>
+</noscript>
+<main>
+    <header class="hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-words">
+            <h1>How Bitcoin works</h1>
+            <p><strong>Part one: mining.</strong> About every ten minutes, one computer somewhere wins the right to write the next page of Bitcoin’s record. Mining is the contest that picks it.</p>
+        </div>
+        <button class="pause" id="pause" type="button" aria-pressed="false">Pause animations</button>
+    </header>
+
+    <nav class="lift" id="lift" aria-label="Sections"></nav>
+
+    <section class="layer sand" id="payments" data-stop="Payments">
+        <div class="wrap">
+            <div class="intro">
+                <h2>Miners fill a block with waiting payments</h2>
+                <p>New payments wait in a queue called the mempool. A block has limited room, so miners take the ones that pay the biggest fee for the space they use. A real block carries a few thousand payments; this one fits about ten.</p>
+            </div>
+            <div class="chamber loading">
+                <div class="pile-side">
+                    <h3>Waiting, with the fee each pays in sats</h3>
+                    <div class="pile" id="pile"></div>
+                </div>
+                <div class="cart-side">
+                    <h3>Your block</h3>
+                    <div class="big-cart">
+                        <div class="bed" id="bed"></div>
+                        <div class="cart-body" aria-hidden="true"><i></i><i></i></div>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn" id="loadBest" type="button">Load the best payers</button>
+                <button class="btn plain" id="emptyCart" type="button">Empty the block</button>
+                <dl class="reads">
+                    <div class="wide"><dt>Room used</dt><dd><span class="gauge"><i id="roomBar"></i></span><b id="room">0%</b></dd></div>
+                    <div><dt>Fees</dt><dd><b id="fees">0</b> sats</dd></div>
+                    <div><dt>Best possible</dt><dd><b id="feesBest">0</b> sats</dd></div>
+                </dl>
+            </div>
+            <p class="status" id="loadStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer clay" id="fingerprint" data-stop="Fingerprint">
+        <div class="wrap split">
+            <div class="intro stacked">
+                <h2>Every block gets a fingerprint</h2>
+                <p>A function called SHA-256 turns any data into 256 lights, each on or off. The same data always gives the same pattern. Change one character and about half the lights flip, with no way to predict which, or to work backwards from the pattern to the data.</p>
+                <label for="hashInput">Data</label>
+                <input id="hashInput" type="text" maxlength="120" autocomplete="off" spellcheck="false" value="Ana pays Ben 1 coin">
+                <div class="controls">
+                    <button class="btn" id="nudge" type="button">Change one character</button>
+                </div>
+                <p class="figure"><b id="flipped">0</b> <span>of 256 lights flipped</span></p>
+            </div>
+            <div class="chamber machine">
+                <div id="machineArt" aria-hidden="true"></div>
+                <div id="crystals" class="crystals" role="img" aria-label="256 lights showing the fingerprint"></div>
+                <code class="hash" id="hashOut"></code>
+            </div>
+        </div>
+    </section>
+
+    <section class="layer wine" id="digging" data-stop="Digging">
+        <div class="wrap">
+            <div class="intro">
+                <h2>Mining is guessing until a fingerprint starts with enough zeros</h2>
+                <p>Miners can’t choose a block’s fingerprint, but they can change one spare number in it, the nonce, and hash again. Every nonce gives a new random fingerprint. The first one with enough zeros at the front wins. These are real Bitcoin hashes, computed on your device.</p>
+            </div>
+            <div class="slabs" id="slabs">
+                <div><span>Previous block</span><code id="slabPrev"></code></div>
+                <div><span>Payments</span><code id="slabMerkle"></code></div>
+                <div><span>Time</span><code id="slabTime"></code></div>
+                <div class="hot"><span>Nonce</span><code id="slabNonce">0</code></div>
+            </div>
+            <div class="chamber dig">
+                <canvas id="digCanvas" role="img" aria-label="Guesses piling up by how many zeros each fingerprint starts with"></canvas>
+                <div class="digger" id="digger" aria-hidden="true"></div>
+            </div>
+            <code class="hash long" id="digHash"></code>
+            <div class="controls">
+                <button class="btn" id="dig" type="button">Start digging</button>
+                <button class="btn plain" id="digOne" type="button">Guess once</button>
+                <label class="slide" for="zeros"><span>Zeros needed <b id="zerosOut">3</b></span><input id="zeros" type="range" min="1" max="6" step="1" value="3"></label>
+                <button class="btn plain" id="genesis" type="button">Dig up Bitcoin’s first block</button>
+            </div>
+            <dl class="reads row">
+                <div><dt>Guesses</dt><dd><b id="guesses">0</b></dd></div>
+                <div><dt>Average needed</dt><dd><b id="needed">4,096</b></dd></div>
+                <div><dt>Your speed</dt><dd><b id="speed">–</b></dd></div>
+                <div><dt>Time to find a real block at that speed</dt><dd><b id="forever">–</b></dd></div>
+            </dl>
+            <p class="status" id="digStatus" role="status"></p>
+            <p class="aside">Block 982,312, mined in December 2026, starts with 19 zeros. A block that hard takes around 544 billion trillion guesses. The whole network makes about one billion trillion every second.</p>
+        </div>
+    </section>
+
+    <section class="layer plum" id="race" data-stop="Race">
+        <div class="wrap">
+            <div class="intro">
+                <h2>More computers buy more guesses, never a sure win</h2>
+                <p>Each guess is a fresh lottery ticket, so nobody gets closer by having tried for longer. Over many blocks, each miner’s wins settle near their share of the computers. Small miners often join pools and split the winnings, to be paid a little often instead of a lot almost never.</p>
+            </div>
+            <div class="racers" id="racers"></div>
+            <div class="controls">
+                <button class="btn" id="raceOne" type="button">Mine a block</button>
+                <button class="btn plain" id="raceMany" type="button">Mine 100 blocks</button>
+                <button class="btn plain" id="raceReset" type="button">Start over</button>
+                <dl class="reads"><div><dt>Blocks mined</dt><dd><b id="raceTotal">0</b></dd></div></dl>
+            </div>
+            <p class="status" id="raceStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer lake" id="difficulty" data-stop="Difficulty">
+        <div class="wrap">
+            <div class="intro">
+                <h2>The puzzle adjusts to keep blocks ten minutes apart</h2>
+                <p>Every 2,016 blocks, about two weeks, each computer on the network checks how long those blocks took. Too fast and the puzzle gets harder; too slow and it gets easier. Nobody decides this. It is arithmetic that everyone runs for themselves.</p>
+            </div>
+            <div class="chamber cave">
+                <canvas id="caveCanvas" role="img" aria-label="Difficulty hanging from the cave roof, and minutes per block rising from its floor, for each two-week period"></canvas>
+            </div>
+            <div class="controls">
+                <button class="btn" id="double" type="button">Double the computers</button>
+                <button class="btn" id="halve" type="button">Switch half off</button>
+                <button class="btn plain" id="nextPeriod" type="button">Next two weeks</button>
+                <dl class="reads">
+                    <div><dt>Computers</dt><dd>×<b id="power">1</b></dd></div>
+                    <div><dt>Difficulty</dt><dd>×<b id="diff">1</b></dd></div>
+                    <div><dt>Last 2,016 blocks took</dt><dd><b id="took">14</b> days</dd></div>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="layer night" id="chain" data-stop="Chain">
+        <div class="wrap">
+            <div class="intro">
+                <h2>Change an old block and every later one breaks</h2>
+                <p>Each block contains the fingerprint of the one before it. Edit a payment and that block’s fingerprint changes, so the next block no longer matches, and so on to the end. A cheat has to dig all of them again. The network follows the chain with the most work in it, so the cheat must also overtake everyone else.</p>
+            </div>
+            <div class="train" id="train" tabindex="0" role="group" aria-label="Five linked blocks"></div>
+            <div class="controls">
+                <button class="btn" id="tamper" type="button">Rewrite block 2</button>
+                <button class="btn plain" id="undo" type="button">Put it back</button>
+            </div>
+            <div class="rivals" aria-hidden="true">
+                <div><span>Everyone else</span><div id="honest"></div></div>
+                <div><span>You</span><div id="yours"></div></div>
+            </div>
+            <p class="status" id="chainStatus" role="status"></p>
+        </div>
+    </section>
+
+    <section class="layer gold" id="reward" data-stop="Reward">
+        <div class="wrap split">
+            <div class="intro stacked">
+                <h2>The winner is paid in brand-new coins</h2>
+                <p>This is the only way new bitcoin is made. The first blocks paid 50 coins. Every 210,000 blocks, about four years, that halves, so the total can never pass 21 million. Today a winner gets 3.125 new coins plus roughly 0.01 in fees. When the new coins run out, around 2140, fees are all that’s left.</p>
+                <p class="figure"><b id="rewardOut">3.125</b> <span>new coins per block</span></p>
+                <label class="slide" for="year"><span>Year <b id="yearOut">2026</b></span><input id="year" type="range" min="2009" max="2141" step="0.1" value="2026.9"></label>
+                <dl class="reads">
+                    <div><dt>Coins made so far</dt><dd><b id="made">0</b> million</dd></div>
+                    <div><dt>Share of all there will be</dt><dd><b id="madeShare">0%</b></dd></div>
+                </dl>
+            </div>
+            <div class="vault">
+                <div id="vaultArt"></div>
+                <p>1 coin drawn here is 100,000 bitcoin</p>
+            </div>
+        </div>
+        <footer class="wrap">
+            <a class="btn dark" href="/bitcoin-chat/">See today’s blocks on the dashboard</a>
+            <p>Network figures from mempool.space, 30 December 2026</p>
+        </footer>
+    </section>
+</main>
+<script src="/shared/site-nav.js?v=24"></script>
+<script src="/shared/analytics.js?v=1"></script>
+<script src="sha256.js?v=1"></script>
+<script src="art.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
