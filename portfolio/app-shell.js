@@ -181,6 +181,35 @@
         });
     }
 
+    // The standard long list, on every page of the app: a card's list shows its
+    // first few rows, and a button under it shows the rest or folds them again.
+    // Returns the rows to draw now; `redraw` draws the list again on a press.
+    // `few` is what a folded list shows, when that isn't simply the first rows.
+    const openLists = new Set();
+    window.foldList = (id, rows, redraw, { shown = 5, few = rows.slice(0, shown) } = {}) => {
+        const list = document.getElementById(id);
+        const above = list.closest('.pf-table-wrap') || list;
+        let button = above.nextElementSibling;
+        if (!button?.classList.contains('pf-more')) {
+            button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'pf-more';
+            above.after(button);
+        }
+        const open = openLists.has(id);
+        button.hidden = rows.length <= shown;
+        button.textContent = open ? 'Show fewer' : `Show ${(rows.length - few.length).toLocaleString('en-US')} more`;
+        button.setAttribute('aria-expanded', String(open));
+        button.onclick = () => {
+            if (open) openLists.delete(id); else openLists.add(id);
+            redraw();
+            // Folding a long list would otherwise leave the page far below it.
+            if (open) button.scrollIntoView({ block: 'nearest' });
+        };
+        return open ? rows : few;
+    };
+    window.foldList.close = (...ids) => ids.forEach((id) => openLists.delete(id));
+
     renderNav();
     renderAccount();
     initSearch();

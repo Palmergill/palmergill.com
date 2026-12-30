@@ -217,6 +217,13 @@
         if (sizer && !balanced.has(grid)) { balanced.add(grid); sizer.observe(grid); }
     }
 
+    // Six tiles fill one, two or three rows evenly.
+    function drawTiles(grid, items, make) {
+        const shown = window.foldList(grid.id, items, () => drawTiles(grid, items, make), { shown: 6 });
+        grid.replaceChildren(...shown.map(make));
+        balance(grid);
+    }
+
     function render() {
         const section = document.getElementById('watchlistSection');
         const grid = document.getElementById('watchlistGrid');
@@ -228,8 +235,7 @@
             return;
         }
         section.hidden = false;
-        const frag = document.createDocumentFragment();
-        list.forEach((entry) => {
+        drawTiles(grid, list, (entry) => {
             const btn = tile(entry);
 
             btn.addEventListener('click', () => {
@@ -247,10 +253,8 @@
                 }
             });
 
-            frag.appendChild(btn);
+            return btn;
         });
-        grid.replaceChildren(frag);
-        balance(grid);
     }
 
     function wire() {
@@ -296,6 +300,6 @@
     }
 
     window.Watchlist = {
-        add, remove, isSaved, touchSnapshot, syncToggleButton, render, tile, balance
+        add, remove, isSaved, touchSnapshot, syncToggleButton, render, tile, drawTiles
     };
 })();

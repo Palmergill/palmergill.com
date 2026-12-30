@@ -291,7 +291,7 @@ test('taxes list capital gains by year', async ({ page }) => {
     await expect(page.locator('#gainYearsTable thead')).toHaveText(/Year\s*Short-term\s*Long-term\s*Total\s*Sales/);
     await expect(page.locator('#gainYearsTable tbody tr', { hasText: '2024' })).toContainText('−$100');
     // Few enough lots to show them all.
-    await expect(page.locator('#lotsToggle')).toBeHidden();
+    await expect(page.locator('.pf-card', { has: page.locator('#lotsTable') }).locator('.pf-more')).toBeHidden();
 });
 
 test('a long list of tax lots opens and folds', async ({ page }) => {
@@ -307,13 +307,57 @@ test('a long list of tax lots opens and folds', async ({ page }) => {
     await expect(page.getByText('Imported 15 trades.')).toBeVisible();
     await page.goto('/portfolio/#taxes');
     const rows = page.locator('#lotsTable tbody tr');
-    const toggle = page.locator('#lotsToggle');
-    await expect(rows).toHaveCount(10);
-    await expect(toggle).toHaveText('Show all 13');
+    const toggle = page.locator('.pf-card', { has: page.locator('#lotsTable') }).locator('.pf-more');
+    await expect(rows).toHaveCount(5);
+    await expect(toggle).toHaveText('Show 8 more');
     await toggle.click();
     await expect(rows).toHaveCount(13);
     await expect(toggle).toHaveText('Show fewer');
     await toggle.click();
-    await expect(rows).toHaveCount(10);
+    await expect(rows).toHaveCount(5);
     await expect(toggle).toBeInViewport();
+});
+
+test('a folded contribution list keeps the biggest moves, losses included', async ({ page }) => {
+    const gains = { AAPL: 900, MSFT: 700, NVDA: 50, KO: 40, XOM: 30, VZ: 20, PEP: -10, INTC: -600, PFE: -800 };
+    const rows = Object.entries(gains).map(([ticker, gain]) => ({ ticker, asset: 'stock', name: null, gain }));
+    await page.route('**/api/stocks/portfolio/history*', async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const none = { capital: 1000, rows: [] };
+        await route.fulfill({ response, json: { ...body, attribution: { ALL: { capital: 10000, rows }, '1M': none, '3M': none, YTD: none, '1Y': none } } });
+    });
+    await uploadTrades(page);
+    await page.goto('/portfolio/#gains');
+    const card = page.locator('#contribCard');
+    const values = card.locator('.pf-contrib__value');
+    const more = card.locator('.pf-more');
+    await expect(values).toHaveText(['+$900', '+$700', '+$50', '−$600', '−$800']);
+    await expect(more).toHaveText('Show 4 more');
+    await more.click();
+    await expect(values).toHaveCount(9);
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await more.click();
+    await expect(values).toHaveCount(5);
+    // A period with nothing in it has nothing to unfold.
+    await card.getByRole('button', { name: '1M' }).click();
+    await expect(card).toContainText('No change');
+    await expect(more).toBeHidden();
+});
+
+test('Research folds a long row of holdings', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await page.getByText('Or paste CSV text').click();
+    const tickers = ['AAPL', 'MSFT', 'KO', 'XOM', 'NVDA', 'PEP', 'VZ', 'PFE', 'INTC'];
+    await page.getByPlaceholder(/Symbol,Quantity/).fill(['Symbol,Quantity,Cost Basis', ...tickers.map((t) => `${t},10,1000`)].join('\n'));
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('Imported 9 holdings.')).toBeVisible();
+    await page.goto('/portfolio/research/');
+    const tiles = page.locator('#researchHoldings .rt');
+    const more = page.locator('#researchHoldings .pf-more');
+    await expect(tiles).toHaveCount(6);
+    await more.click();
+    await expect(tiles).toHaveCount(9);
+    await expect(more).toHaveText('Show fewer');
 });

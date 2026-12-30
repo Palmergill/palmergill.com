@@ -208,8 +208,6 @@
 .pf-remove:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .pf-remove:hover { color: var(--loss); background: var(--loss-soft); }
 .pf-tx-ignored td { color: var(--muted); }
-.pf-more { display: block; width: 100%; margin: 6px 0 -12px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--accent); cursor: pointer; transition: background-color 0.15s; border-radius: 0 0 var(--r) var(--r); }
-.pf-more[hidden] { display: none; }
 .pf-note-cell { max-width: 28ch; }
 .pf-wrap { white-space: normal; max-width: 18ch; font-size: 13px; }
 .pf-table td.pf-wrap { color: var(--soft); }
@@ -350,7 +348,6 @@
 .pf-movers td { padding: 10px 6px; padding-top: 11px; padding-bottom: 11px; }
 .pf-table tr[data-ticker]:hover td:first-child { border-radius: 0; box-shadow: -12px 0 0 #11261c; }
 .pf-table tr[data-ticker]:hover .pf-ticker { color: var(--forest-2); }
-.pf-more:hover { background: var(--surface); }
 
 /* The lead figures, set into the headline's top right. */
 .pf-hero .pf-metrics { display: flex; flex-wrap: wrap; gap: 14px 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; padding-top: 6px; }

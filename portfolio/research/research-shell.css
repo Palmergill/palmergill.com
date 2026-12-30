@@ -161,3 +161,5 @@ body.app #empty .trending-label { margin-bottom: 16px; }
 
 /* Stocks and Watchlist, over whatever the page shows. */
 .container.app-main > .pf-subtabs { margin-bottom: 20px; }
+
+body.app .trending-grid + .pf-more { margin-top: 16px; }

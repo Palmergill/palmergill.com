@@ -65,7 +65,8 @@
         label.textContent = 'Your holdings';
         const grid = document.createElement('div');
         grid.className = 'trending-grid';
-        grid.append(...tickers.map((ticker) => {
+        grid.id = 'researchHoldingsGrid';
+        const makeTile = (ticker) => {
             const p = positions[ticker];
             const button = window.Watchlist.tile({
                 ticker,
@@ -76,10 +77,10 @@
             });
             button.addEventListener('click', () => window.location.assign(`?ticker=${encodeURIComponent(ticker)}`));
             return button;
-        }));
+        };
         section.append(label, grid);
         home.prepend(section);
-        window.Watchlist.balance(grid);
+        window.Watchlist.drawTiles(grid, tickers, makeTile);
     }
 
     // The tracker's privacy switch, shared through this browser's storage.

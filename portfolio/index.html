@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="app-shell.css?v=14">
-    <link rel="stylesheet" href="portfolio.css?v=47">
+    <link rel="stylesheet" href="app-shell.css?v=15">
+    <link rel="stylesheet" href="portfolio.css?v=48">
 </head>
 <body class="app">
 <noscript>
@@ -375,6 +375,7 @@
                     <div class="pf-strip" id="perfStrip"></div>
                 </section>
                 <div class="pf-grid pf-grid--wide">
+                    <div class="pf-stack">
                     <section class="pf-card" id="contribCard" hidden>
                         <div class="pf-card__head pf-card__head--row">
                             <h2 class="pf-card__title">Contribution</h2>
@@ -388,7 +389,6 @@
                         </div>
                         <ul class="pf-contrib" id="contribList"></ul>
                     </section>
-                    <div class="pf-stack">
                     <section class="pf-card">
                         <div class="pf-card__head pf-card__head--row">
                             <h2 class="pf-card__title">Total return</h2>
@@ -396,6 +396,8 @@
                         </div>
                         <div class="pf-bridge" id="bridge"></div>
                     </section>
+                    </div>
+                    <div class="pf-stack">
                     <section class="pf-card" id="drawdownCard" hidden>
                         <div class="pf-card__head pf-card__head--row">
                             <h2 class="pf-card__title">Drawdown</h2>
@@ -423,7 +425,6 @@
                         <p class="pf-card__sub" id="realizedSub"></p>
                     </div>
                     <div class="pf-table-wrap"><table class="pf-table" id="realizedTable"></table></div>
-                    <button type="button" class="pf-more" id="realizedToggle" hidden></button>
                 </section>
             </div>
 
@@ -464,7 +465,6 @@
                             <h2 class="pf-card__title">Coming up</h2>
                         </div>
                         <ul class="pf-cal" id="incomeUpcoming"></ul>
-                        <button type="button" class="pf-more" id="upcomingToggle" hidden></button>
                     </section>
                 </div>
                 <section class="pf-card">
@@ -508,7 +508,6 @@
                             <p class="pf-harvest-total is-loss" id="harvestSub"></p>
                         </div>
                         <div class="pf-table-wrap"><table class="pf-table" id="harvestTable"></table></div>
-                        <button type="button" class="pf-more" id="harvestToggle" hidden></button>
                     </section>
                 </div>
                 <section class="pf-card">
@@ -521,7 +520,6 @@
                         </div>
                     </div>
                     <div class="pf-table-wrap"><table class="pf-table" id="lotsTable"></table></div>
-                    <button type="button" class="pf-more" id="lotsToggle" hidden></button>
                 </section>
             </div>
 
@@ -632,7 +630,7 @@
 
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
-    <script src="app-shell.js?v=9"></script>
-    <script src="portfolio.js?v=62"></script>
+    <script src="app-shell.js?v=10"></script>
+    <script src="portfolio.js?v=63"></script>
 </body>
 </html>

@@ -182,3 +182,9 @@ body.nav-open .app-nav__foot { display: flex; position: absolute; top: calc(100%
     .app-search__open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
     .app-search.is-open { order: 3; flex: 1 0 100%; }
 }
+
+/* The button under a long list (foldList). Its scroll margin clears the bars. */
+.pf-more { display: block; width: 100%; margin: 6px 0 -12px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--accent); cursor: pointer; scroll-margin: 90px 0; transition: background-color 0.15s; border-radius: 0 0 var(--r) var(--r); }
+.pf-more[hidden] { display: none; }
+.pf-more:hover { background: var(--surface); }
+.pf-more:focus-visible { outline: none; box-shadow: var(--focus-ring); }

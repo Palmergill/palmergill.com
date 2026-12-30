@@ -16,10 +16,10 @@
     const MAX_PENDING_RETRIES = 30;
     const TOP_HOLDINGS = 10;
     const TRADES_PER_PAGE = 50;
-    const REALIZED_SHOWN = 12;
-    const LOSSES_SHOWN = 5;
-    const LOTS_SHOWN = 10;
-    const DIVIDENDS_SHOWN = 6;
+    // Every list inside a card folds to its first few rows with this, from
+    // app-shell.js. Holdings, Activity and the Watchlist are pages of their
+    // own, so they show everything (Activity by the page).
+    const { foldList } = window;
     const PAGE_TITLES = {
         overview: 'Overview', holdings: 'Holdings', gains: 'Analysis', income: 'Analysis',
         taxes: 'Analysis', watchlist: 'Watchlist', activity: 'Activity', accounts: 'Activity',
@@ -538,7 +538,6 @@
     // when the set of holdings changes.
     const upcoming = { key: null, events: [] };
     const eventDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-    const UPCOMING_ROWS = 6;
     // The day as a map, squarified: positions fill rows along the shorter side,
     // largest first, each row closed once another block would make it thinner.
     const MAP_BLOCKS = 24;
@@ -639,14 +638,14 @@
     }
     function drawUpcoming() {
         // A dividend already gone ex waits on the Income tab for its pay day.
-        const events = upcoming.events.filter((e) => e.kind !== 'dividend' || e.date >= today()).slice(0, UPCOMING_ROWS);
+        const events = upcoming.events.filter((e) => e.kind !== 'dividend' || e.date >= today());
         $('upcoming').hidden = !events.length;
         const what = (e) => {
             if (e.kind === 'earnings') return `Earnings${e.hour === 'bmo' ? ' · before open' : e.hour === 'amc' ? ' · after close' : ''}`;
             if (e.amount == null) return 'Ex-dividend';
             return `Ex-dividend · ${privacy || e.total == null ? `${fmtPrice(e.amount)}/sh` : fmtMoney(e.total)}`;
         };
-        $('upcomingList').innerHTML = events.map((e) => `
+        $('upcomingList').innerHTML = foldList('upcomingList', events, drawUpcoming).map((e) => `
             <li>
                 <span class="pf-upcoming__date">${eventDay.format(new Date(`${e.date}T00:00:00Z`))}</span>
                 ${nameLink({ ticker: e.ticker, name: nameOf(e.ticker) })}
@@ -1031,9 +1030,10 @@
         if (tradesAdjusted) parts.push(`${plural(tradesAdjusted, 'trade')} adjusted`);
         if (alreadyAdjusted) parts.push(`${plural(alreadyAdjusted, 'trade')} already adjusted`);
         $('splitsSub').textContent = parts.join(' · ');
-        $('splitsTable').innerHTML = applied.length ? `
+        const shown = foldList('splitsTable', applied, () => renderSplits(data));
+        $('splitsTable').innerHTML = shown.length ? `
             <thead><tr><th scope="col">Security</th><th scope="col">Split</th><th scope="col" class="num">Date</th><th scope="col" class="num">Trades adjusted</th></tr></thead>
-            <tbody>${applied.map((a) => `
+            <tbody>${shown.map((a) => `
                 <tr>
                     <td class="pf-security">${securityLink({ ticker: a.ticker, asset: 'stock' })}</td>
                     <td>${splitLabel(a.ratio)}</td>
@@ -1045,9 +1045,9 @@
 
     // ── accounts ───────────────────────────────────────────────────────────
 
-    function activityTable(table, rows, kind) {
+    function activityTable(id, rows, kind) {
         const showReported = rows.some((r) => r.realizedReported != null);
-        table.innerHTML = `
+        $(id).innerHTML = `
             <thead><tr>
                 <th scope="col">${kind}</th>
                 <th scope="col" class="num">Trades</th>
@@ -1058,7 +1058,7 @@
                 ${showReported ? '<th scope="col" class="num pf-hide-md">Reported realized</th>' : ''}
                 <th scope="col" class="num pf-hide-sm">Active</th>
             </tr></thead>
-            <tbody>${rows.map((r) => `
+            <tbody>${foldList(id, rows, () => activityTable(id, rows, kind)).map((r) => `
                 <tr>
                     <td><button type="button" class="pf-linkish" data-filter="${kind === 'Account' ? 'account' : 'source'}" data-value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</button></td>
                     <td class="num">${countFormat.format(r.trades)}<span class="pf-sub">${countFormat.format(r.buys)} buys · ${countFormat.format(r.sells)} sells</span></td>
@@ -1074,7 +1074,7 @@
 
     function renderAccounts(data) {
         $('kindsCard').hidden = !data.accountKinds.length;
-        $('accountKinds').innerHTML = data.accountKinds.map((a) => `
+        $('accountKinds').innerHTML = foldList('accountKinds', data.accountKinds, () => renderAccounts(data)).map((a) => `
             <li>
                 <span>${escapeHtml(a.name)}</span>
                 <span class="pf-switch" role="group" aria-label="${escapeHtml(a.name)}">
@@ -1082,8 +1082,8 @@
                     <button type="button" data-account="${escapeHtml(a.name)}" data-retirement="false" aria-pressed="${!a.retirement}">Non-retirement</button>
                 </span>
             </li>`).join('');
-        activityTable($('accountsTable'), data.accounts, 'Account');
-        activityTable($('sourcesTable'), data.sources, 'Source');
+        activityTable('accountsTable', data.accounts, 'Account');
+        activityTable('sourcesTable', data.sources, 'Source');
         // One source says nothing the account table doesn't already.
         $('sourcesCard').hidden = data.sources.length < 2;
         $('accountOptions').innerHTML = data.facets.accounts.map((a) => `<option value="${escapeHtml(a)}">`).join('');
@@ -1118,8 +1118,6 @@
             <div class="pf-tile__sub">${sub}</div>
         </div>`;
     }
-
-    let showAllRealized = false;
 
     // Everything made, step by step: each source of gain stacked on the last.
     function renderBridge(data) {
@@ -1186,21 +1184,22 @@
     function renderGains(data) {
         renderBridge(data);
         renderYears(data);
+        renderRealized(data);
         if (currentTab() === 'gains') renderGainCharts();
-
+    }
+    function renderRealized(data) {
         const reported = data.reportedRealized;
         const realized = data.realizedByTicker;
         $('realizedSub').innerHTML = reported.count
             ? `File: <strong class="${tone(reported.reported)}">${fmtSigned(reported.reported, true)}</strong> on ${plural(reported.count, 'sell')} · average cost: <strong class="${tone(reported.computed)}">${fmtSigned(reported.computed, true)}</strong>`
             : realized.length ? `${countFormat.format(realized.length)} ${realized.length === 1 ? 'security' : 'securities'}` : '';
-        const shown = showAllRealized ? realized : realized.slice(0, REALIZED_SHOWN);
         const rate = (r) => {
             const cost = (r.sold || 0) - (r.realizedGain || 0);
             return cost > 0 ? r.realizedGain / cost : null;
         };
         $('realizedTable').innerHTML = `
             <thead><tr><th scope="col">Security</th><th scope="col" class="num">Realized</th><th scope="col" class="num">Return</th><th scope="col" class="num pf-hide-sm">Sold</th></tr></thead>
-            <tbody>${shown.map((r) => `
+            <tbody>${foldList('realizedTable', realized, () => renderRealized(data)).map((r) => `
                 <tr data-ticker="${escapeHtml(r.ticker)}">
                     <td class="pf-security">${securityLink({ ticker: r.ticker, asset: 'stock' })}</td>
                     <td class="num pf-strong ${tone(r.realizedGain)}">${fmtSigned(r.realizedGain, true)}</td>
@@ -1208,18 +1207,8 @@
                     <td class="num pf-hide-sm">${fmtMoney(r.sold, true)}</td>
                 </tr>`).join('') || '<tr><td colspan="4" class="pf-muted">No sells yet.</td></tr>'}
             </tbody>`;
-        moreToggle('realizedToggle', realized.length, REALIZED_SHOWN, showAllRealized);
-    }
-    // The button under a long list that shows the rest of it.
-    function moreToggle(id, count, shown, all) {
-        $(id).hidden = count <= shown;
-        $(id).textContent = all ? 'Show fewer' : `Show all ${countFormat.format(count)}`;
     }
 
-    $('realizedToggle').addEventListener('click', () => {
-        showAllRealized = !showAllRealized;
-        if (lastData) renderGains(lastData);
-    });
     $('yearCols').addEventListener('click', (event) => {
         const button = event.target.closest('button[data-year]');
         if (!button) return;
@@ -1399,7 +1388,11 @@
         const value = (gain) => (privacy
             ? (period.capital ? fmtPoints(gain / period.capital * 100) : '—')
             : fmtSigned(gain, true));
-        $('contribList').innerHTML = rows.length ? rows.map((r) => `
+        // Best to worst, so folded it keeps the five that moved it most either
+        // way: the first five rows alone would hide every loss.
+        const few = [...rows].sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)).slice(0, 5).sort((a, b) => b.gain - a.gain);
+        const shown = foldList('contribList', rows, renderContribution, { few });
+        $('contribList').innerHTML = shown.length ? shown.map((r) => `
             <li>
                 <span class="pf-who">${securityLink(r)}</span>
                 <span class="pf-contrib__bar"><i class="${r.gain >= 0 ? 'is-gain' : 'is-loss'}" style="width:${(Math.abs(r.gain) / scale * 50).toFixed(1)}%"></i></span>
@@ -1622,7 +1615,7 @@
         $('monthlyCard').hidden = !months.size;
         $('monthlyTable').innerHTML = `
             <thead><tr><th scope="col"></th>${MONTHS.map((m) => `<th scope="col">${m}</th>`).join('')}<th scope="col">Year</th></tr></thead>
-            <tbody>${[...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([year, cells]) => {
+            <tbody>${foldList('monthlyTable', [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0])), () => renderMonthly(points)).map(([year, cells]) => {
                 const yearReturn = cells.reduce((g, r) => (r == null ? g : g * (1 + r)), 1) - 1;
                 return `<tr><td>${year}</td>${cells.map((r) => (r == null ? '<td class="pf-heat__empty"></td>'
                     : `<td class="pf-heat__cell" style="${shade(r)}">${fmtPct(r, true)}</td>`)).join('')}<td class="pf-heat__total ${tone(yearReturn)}">${fmtPct(yearReturn, true)}</td></tr>`;
@@ -1680,32 +1673,33 @@
         $('incomeTrailingSub').textContent = d.yield == null ? '' : `${fmtPct(d.yield)} yield`;
         $('incomeProjected').textContent = fmtMoney(d.projectedTotal, true);
         $('incomeProjectedSub').textContent = privacy || !d.projectedTotal ? '' : `${fmtMoney(d.projectedTotal / 12, true)} / month`;
+        renderPayers(d);
+        $('incomeNote').textContent = data.pendingDividends ? `Loading dividend history for ${plural(data.pendingDividends, 'stock')}…` : '';
+        $('incomeNote').hidden = !data.pendingDividends;
+        drawIncomeChart();
+        drawIncomeUpcoming();
+        $('incomeRecentSub').textContent = d.count ? `${plural(d.count, 'payment')}${privacy ? '' : ` · ${fmtMoney(d.total, true)}`}` : '';
+        renderRecentIncome(d);
+    }
+    function renderPayers(d) {
         const top = d.byTicker[0]?.amount || 1;
-        $('incomeByTicker').innerHTML = d.byTicker.map((r) => `
+        $('incomeByTicker').innerHTML = foldList('incomeByTicker', d.byTicker, () => renderPayers(d)).map((r) => `
             <div class="pf-payer">
                 <span class="pf-who">${securityLink(r)}</span>
                 <span class="pf-payer__track"><span style="width:${(r.amount / top * 100).toFixed(1)}%"></span></span>
                 <span class="pf-payer__amount">${fmtMoney(r.amount)}</span>
                 <span class="pf-payer__share">${fmtPct(r.amount / (d.total || 1))}</span>
             </div>`).join('') || '<p class="pf-muted">No dividends yet.</p>';
-        $('incomeNote').textContent = data.pendingDividends ? `Loading dividend history for ${plural(data.pendingDividends, 'stock')}…` : '';
-        $('incomeNote').hidden = !data.pendingDividends;
-        drawIncomeChart();
-        drawIncomeUpcoming();
-        $('incomeRecentSub').textContent = d.count ? `${plural(d.count, 'payment')}${privacy ? '' : ` · ${fmtMoney(d.total, true)}`}` : '';
+    }
+    function renderRecentIncome(d) {
         $('incomeRecent').innerHTML = `
             <thead><tr><th scope="col">Date</th><th scope="col">Security</th><th scope="col" class="num">Amount</th></tr></thead>
-            <tbody>${d.recent.map((r) => `
+            <tbody>${foldList('incomeRecent', d.recent, () => renderRecentIncome(d)).map((r) => `
                 <tr data-ticker="${escapeHtml(r.ticker)}"><td class="pf-muted">${fmtDay(r.date)}</td><td class="pf-security">${securityLink({ ticker: r.ticker, asset: 'stock' })}${r.estimated ? '<span class="pf-tag">Estimated</span>' : ''}</td><td class="num pf-strong">${fmtMoney(r.amount)}</td></tr>`).join('')
                 || '<tr><td colspan="3" class="pf-muted">No dividends yet.</td></tr>'}
             </tbody>`;
     }
 
-    let showAllUpcoming = false;
-    $('upcomingToggle').addEventListener('click', () => {
-        showAllUpcoming = !showAllUpcoming;
-        drawIncomeUpcoming();
-    });
     // Dividends on what's held that are still to be paid, by pay day, from
     // the same calendar as the Overview's upcoming list.
     function drawIncomeUpcoming() {
@@ -1714,8 +1708,7 @@
             .filter((e) => e.kind === 'dividend' && (e.payDate || e.date) >= now)
             .sort((a, b) => (a.payDate || a.date).localeCompare(b.payDate || b.date));
         $('incomeUpcomingCard').hidden = !events.length;
-        moreToggle('upcomingToggle', events.length, DIVIDENDS_SHOWN, showAllUpcoming);
-        $('incomeUpcoming').innerHTML = (showAllUpcoming ? events : events.slice(0, DIVIDENDS_SHOWN)).map((e) => {
+        $('incomeUpcoming').innerHTML = foldList('incomeUpcoming', events, drawIncomeUpcoming).map((e) => {
             const day = new Date(`${e.payDate || e.date}T00:00:00Z`);
             const perShare = e.amount == null ? '' : `${fmtPrice(e.amount)}/sh`;
             const amount = privacy || e.total == null ? perShare : fmtMoney(e.total);
@@ -1812,8 +1805,6 @@
     }
 
     let lotTerm = 'all';
-    let showAllLosses = false;
-    let showAllLots = false;
     const DAY_MS = 86400000;
     function renderTaxes(data) {
         const tx = data.taxes;
@@ -1847,7 +1838,7 @@
         $('gainYearsCard').hidden = !gainYears.length;
         $('gainYearsTable').innerHTML = `
             <thead><tr><th scope="col">Year</th>${terms.map(([, label]) => `<th scope="col" class="num">${label}</th>`).join('')}<th scope="col" class="num">Total</th><th scope="col" class="num pf-hide-sm">Sales</th></tr></thead>
-            <tbody>${gainYears.map((y) => `
+            <tbody>${foldList('gainYearsTable', gainYears, () => renderTaxes(data)).map((y) => `
                 <tr>
                     <td>${y.year}</td>
                     ${terms.map(([term]) => `<td class="num ${tone(y[term])}">${fmtSigned(y[term], true)}</td>`).join('')}
@@ -1863,7 +1854,7 @@
             .filter((l) => l.days >= 0 && l.days <= 90)
             .sort((a, b) => a.days - b.days);
         $('soonCard').hidden = !soon.length;
-        $('soonList').innerHTML = soon.map((l) => `
+        $('soonList').innerHTML = foldList('soonList', soon, () => renderTaxes(data)).map((l) => `
             <li>
                 <span class="pf-soon__who">${securityLink({ ticker: l.ticker })}<small class="${tone(l.gain)}">${fmtSigned(l.gain, true)}</small></span>
                 <span class="pf-soon__track"><span style="width:${((365 - l.days) / 365 * 100).toFixed(1)}%"></span></span>
@@ -1874,32 +1865,20 @@
         $('harvestSub').textContent = losses.length ? fmtSigned(lossTotal, true) : '';
         $('harvestTable').innerHTML = `
             <thead><tr><th scope="col">Security</th><th scope="col">Term</th><th scope="col" class="num">Loss</th><th scope="col" class="num">Return</th></tr></thead>
-            <tbody>${(showAllLosses ? losses : losses.slice(0, LOSSES_SHOWN)).map((l) => `
+            <tbody>${foldList('harvestTable', losses, () => renderTaxes(data)).map((l) => `
                 <tr data-ticker="${escapeHtml(l.ticker)}">
                     <td class="pf-security">${securityLink({ ticker: l.ticker, asset: 'stock' })}</td>
                     <td>${termPill(l)}</td>
                     <td class="num pf-strong is-loss">${fmtSigned(l.gain, true)}</td>
                     <td class="num is-loss">${fmtPct(l.gainPct, true)}</td>
                 </tr>`).join('')}</tbody>`;
-        moreToggle('harvestToggle', losses.length, LOSSES_SHOWN, showAllLosses);
         renderLots();
     }
-    $('harvestToggle').addEventListener('click', () => {
-        showAllLosses = !showAllLosses;
-        if (lastData) renderTaxes(lastData);
-    });
     function renderLots() {
         const lots = (lastData?.taxes.lots || []).filter((l) => lotTerm === 'all' || l.term === lotTerm);
         $('lotFilter').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.term === lotTerm)));
-        $('lotsTable').innerHTML = `${lotHead()}<tbody>${(showAllLots ? lots : lots.slice(0, LOTS_SHOWN)).map((l) => lotRow(l)).join('') || '<tr><td colspan="8" class="pf-muted">No open lots.</td></tr>'}</tbody>`;
-        moreToggle('lotsToggle', lots.length, LOTS_SHOWN, showAllLots);
+        $('lotsTable').innerHTML = `${lotHead()}<tbody>${foldList('lotsTable', lots, renderLots).map((l) => lotRow(l)).join('') || '<tr><td colspan="8" class="pf-muted">No open lots.</td></tr>'}</tbody>`;
     }
-    $('lotsToggle').addEventListener('click', () => {
-        showAllLots = !showAllLots;
-        renderLots();
-        // Folding a long list leaves the page far below it otherwise.
-        if (!showAllLots) $('lotsToggle').scrollIntoView({ block: 'center' });
-    });
     $('lotFilter').addEventListener('click', (event) => {
         const button = event.target.closest('button[data-term]');
         if (!button) return;
@@ -2392,6 +2371,7 @@
             holding.ticker = ticker;
             holding.data = null;
             holding.retries = 0;
+            foldList.close('holdingLots', 'holdingTrades');
             $('holdingName').textContent = ticker;
             showFigure($('holdingPrice'), '—');
             $('holdingSub').textContent = 'Loading…';
@@ -2516,7 +2496,7 @@
         }
         const lots = d.lots || [];
         $('holdingLotsCard').hidden = !lots.length;
-        $('holdingLots').innerHTML = `${lotHead(false)}<tbody>${lots.map((l) => lotRow(l, false)).join('')}</tbody>`;
+        renderHoldingLots(lots);
 
         const research = $('holdingResearch');
         research.hidden = d.asset !== 'stock';
@@ -2534,7 +2514,13 @@
 
         // Trades, newest first.
         $('holdingTradesSub').textContent = plural(d.trades.length, 'trade');
-        $('holdingTrades').innerHTML = [...d.trades].reverse().map((t) => `
+        renderHoldingTrades([...d.trades].reverse());
+    }
+    function renderHoldingLots(lots) {
+        $('holdingLots').innerHTML = `${lotHead(false)}<tbody>${foldList('holdingLots', lots, () => renderHoldingLots(lots)).map((l) => lotRow(l, false)).join('')}</tbody>`;
+    }
+    function renderHoldingTrades(rows) {
+        $('holdingTrades').innerHTML = foldList('holdingTrades', rows, () => renderHoldingTrades(rows)).map((t) => `
             <tr>
                 <td>${fmtDay(t.date)}</td>
                 <td><span class="pf-side pf-side--${t.side}">${t.side === 'buy' ? 'Buy' : 'Sell'}</span></td>
