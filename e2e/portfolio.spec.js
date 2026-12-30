@@ -284,3 +284,36 @@ test('Research and the watchlist are tabs of one section', async ({ page }) => {
     await page.getByRole('link', { name: 'Holdings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Add your portfolio' })).toBeVisible();
 });
+
+test('taxes list capital gains by year', async ({ page }) => {
+    await uploadTrades(page);
+    await page.goto('/portfolio/#taxes');
+    await expect(page.locator('#gainYearsTable thead')).toHaveText(/Year\s*Short-term\s*Long-term\s*Total\s*Sales/);
+    await expect(page.locator('#gainYearsTable tbody tr', { hasText: '2024' })).toContainText('−$100');
+    // Few enough lots to show them all.
+    await expect(page.locator('#lotsToggle')).toBeHidden();
+});
+
+test('a long list of tax lots opens and folds', async ({ page }) => {
+    await signUp(page);
+    await page.goto('/portfolio/');
+    await page.getByText('Or paste CSV text').click();
+    await page.getByPlaceholder(/Symbol,Quantity/).fill([
+        'date,type,security,quantity,price',
+        ...Array.from({ length: 14 }, (_, i) => `2024-01-${String(i + 1).padStart(2, '0')},buy,AAPL,${i + 1},150`),
+        '2025-03-03,sell,AAPL,1,180',
+    ].join('\n'));
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByText('Imported 15 trades.')).toBeVisible();
+    await page.goto('/portfolio/#taxes');
+    const rows = page.locator('#lotsTable tbody tr');
+    const toggle = page.locator('#lotsToggle');
+    await expect(rows).toHaveCount(10);
+    await expect(toggle).toHaveText('Show all 13');
+    await toggle.click();
+    await expect(rows).toHaveCount(13);
+    await expect(toggle).toHaveText('Show fewer');
+    await toggle.click();
+    await expect(rows).toHaveCount(10);
+    await expect(toggle).toBeInViewport();
+});

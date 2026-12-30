@@ -476,7 +476,7 @@
                 </section>
             </div>
 
-            <!-- Taxes: unrealized gains by holding period, lot by lot. -->
+            <!-- Taxes: gains by holding period, sold by year and open lot by lot. -->
             <div class="pf-panel" data-panel="taxes" hidden>
                 <section class="pf-card pf-taxhead">
                     <div class="pf-taxstats" id="taxStats"></div>
@@ -487,6 +487,12 @@
                         <li><i class="pf-split--sl"></i>Short-term losses</li>
                         <li><i class="pf-split--ll"></i>Long-term losses</li>
                     </ul>
+                </section>
+                <section class="pf-card" id="gainYearsCard" hidden>
+                    <div class="pf-card__head">
+                        <h2 class="pf-card__title">Capital gains by year</h2>
+                    </div>
+                    <div class="pf-table-wrap"><table class="pf-table" id="gainYearsTable"></table></div>
                 </section>
                 <div class="pf-grid">
                     <section class="pf-card" id="soonCard" hidden>
@@ -515,6 +521,7 @@
                         </div>
                     </div>
                     <div class="pf-table-wrap"><table class="pf-table" id="lotsTable"></table></div>
+                    <button type="button" class="pf-more" id="lotsToggle" hidden></button>
                 </section>
             </div>
 
@@ -626,6 +633,6 @@
     <script src="/shared/api-base.js?v=1"></script>
     <script src="/shared/analytics.js?v=1"></script>
     <script src="app-shell.js?v=9"></script>
-    <script src="portfolio.js?v=61"></script>
+    <script src="portfolio.js?v=62"></script>
 </body>
 </html>

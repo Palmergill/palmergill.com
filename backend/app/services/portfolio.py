@@ -2418,9 +2418,20 @@ def long_term_from(bought: date) -> date:
     return anniversary + timedelta(days=1)
 
 
-def tax_lots(holdings: List[Any], transactions: List[Any]) -> Dict[str, List[Dict[str, Any]]]:
+def lot_term(bought: Optional[date], on: date) -> str:
+    if bought is None:
+        return "unknown"
+    return "long" if on >= long_term_from(bought) else "short"
+
+
+def match_lots(holdings: List[Any], transactions: List[Any]) -> Tuple[Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]]]:
     """Each open position's remaining lots, oldest first: shares, the day
-    bought (None for a snapshot, which gives no dates) and cost a share."""
+    bought (None for a snapshot, which gives no dates) and cost a share. And
+    each sell's gain by term: {"year", "short", "long", "unknown"}.
+
+    Shares sold with no lot or no cost on record have no gain, as in
+    `build_positions`; a sell made only of those is left out."""
+    sales: List[Dict[str, Any]] = []
     as_of = holdings[0].as_of if holdings else None
     lots: Dict[str, List[Dict[str, Any]]] = {}
     for h in holdings:
@@ -2436,13 +2447,34 @@ def tax_lots(holdings: List[Any], transactions: List[Any]) -> Dict[str, List[Dic
             queue.append({"shares": tx.shares, "date": tx.trade_date, "cost": tx.price + (tx.fees or 0.0) / tx.shares})
             continue
         left = tx.shares
+        covered = min(tx.shares, sum(lot["shares"] for lot in queue))
+        gains: Dict[str, float] = {}
         while left > EPSILON and queue:
-            take = min(left, queue[0]["shares"])
-            queue[0]["shares"] -= take
+            lot = queue[0]
+            take = min(left, lot["shares"])
+            if lot["cost"] is not None:
+                term = lot_term(lot["date"], tx.trade_date)
+                fee = (tx.fees or 0.0) * take / covered
+                gains[term] = gains.get(term, 0.0) + take * (tx.price - lot["cost"]) - fee
+            lot["shares"] -= take
             left -= take
-            if queue[0]["shares"] < DUST_SHARES:
+            if lot["shares"] < DUST_SHARES:
                 queue.pop(0)
-    return {t: q for t, q in lots.items() if q}
+        if gains:
+            sales.append({"year": tx.trade_date.year, "short": 0.0, "long": 0.0, "unknown": 0.0, **gains})
+    return {t: q for t, q in lots.items() if q}, sales
+
+
+def _gains_by_year(sales: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Capital gains a calendar year, newest first, split by holding period."""
+    years: Dict[int, Dict[str, Any]] = {}
+    for sale in sales:
+        row = years.setdefault(sale["year"], {"year": sale["year"], "short": 0.0, "long": 0.0, "unknown": 0.0, "total": 0.0, "sales": 0})
+        row["sales"] += 1
+        for term in ("short", "long", "unknown"):
+            row[term] += sale[term]
+            row["total"] += sale[term]
+    return [years[y] for y in sorted(years, reverse=True)]
 
 
 def _tax_summary(lots: Dict[str, List[Dict[str, Any]]], prices: Dict[str, Optional[float]], today: date) -> Dict[str, Any]:
@@ -2456,11 +2488,8 @@ def _tax_summary(lots: Dict[str, List[Dict[str, Any]]], prices: Dict[str, Option
             if lot["cost"] is None:
                 continue
             gain = lot["shares"] * (price - lot["cost"])
-            if lot["date"] is None:
-                term, long_on = "unknown", None
-            else:
-                long_on = long_term_from(lot["date"])
-                term = "long" if today >= long_on else "short"
+            term = lot_term(lot["date"], today)
+            long_on = long_term_from(lot["date"]) if lot["date"] else None
             totals[term] += gain
             rows.append({
                 "ticker": ticker, "shares": lot["shares"], "date": lot["date"].isoformat() if lot["date"] else None,
@@ -2698,7 +2727,9 @@ def breakdown(db: Session, username: str) -> Dict[str, Any]:
     dividend_by_ticker = {d["ticker"]: d["amount"] for d in dividends["byTicker"]}
     for row in rows:
         row["dividends"] = dividend_by_ticker.get(row["ticker"])
-    taxes = _tax_summary(tax_lots(holdings, transactions), {r["ticker"]: r["price"] for r in rows}, today)
+    open_lots, sales = match_lots(holdings, transactions)
+    taxes = _tax_summary(open_lots, {r["ticker"]: r["price"] for r in rows}, today)
+    taxes["byYear"] = _gains_by_year(sales)
     day_rows = [r for r in rows if r["dayChange"] is not None]
     day_total = sum(r["dayChange"] for r in day_rows)
     day_base = sum(day_bases.get(r["ticker"], 0.0) for r in day_rows)
@@ -2986,7 +3017,7 @@ def holding_detail(db: Session, username: str, ticker: str) -> Dict[str, Any]:
             for d in reversed(info["dividends"]) if d.ticker == ticker
         ],
         "lots": _tax_summary(
-            {ticker: tax_lots(holdings, transactions).get(ticker, [])}, {ticker: price}, today,
+            {ticker: match_lots(holdings, transactions)[0].get(ticker, [])}, {ticker: price}, today,
         )["lots"] if is_open else [],
         "pending": status == "pending" or bool(backfilling),
         "retryAfter": retry_after_seconds() if status == "pending" else (min(backfill_retry_after() or 2, 120) if backfilling else None),

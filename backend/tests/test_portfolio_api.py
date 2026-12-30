@@ -845,6 +845,39 @@ def test_tax_lots_are_first_in_first_out_with_their_terms():
     assert taxes["lots"][1]["longTermOn"] == portfolio.long_term_from(today - timedelta(days=100)).isoformat()
 
 
+def test_capital_gains_by_year_split_by_term():
+    client = _member_client()
+    csv_text = "\n".join([
+        "date,type,security,quantity,price,fees_usd",
+        "2022-01-10,buy,AAPL,10,100,0",
+        "2023-06-01,buy,AAPL,10,200,0",
+        # All 10 of the first lot, long-term, and 5 of the second, short-term,
+        # with the fee shared across them.
+        "2023-09-01,sell,AAPL,15,180,3",
+        "2024-05-01,sell,AAPL,2,150,0",
+        # Three are left: the other seven were never bought, so have no gain.
+        "2025-02-03,sell,AAPL,10,210,0",
+    ])
+    body = client.post("/api/stocks/portfolio/import", json={"csv": csv_text}).json()
+    years = body["portfolio"]["taxes"]["byYear"]
+    assert [(y["year"], y["sales"]) for y in years] == [(2025, 1), (2024, 1), (2023, 1)]
+    assert [y["long"] for y in years] == pytest.approx([30, 0, 10 * 80 - 2])
+    assert [y["short"] for y in years] == pytest.approx([0, -100, 5 * -20 - 1])
+    assert [y["total"] for y in years] == pytest.approx([30, -100, 697])
+
+
+def test_capital_gains_from_a_snapshot_have_no_term_and_need_a_cost():
+    client = _member_client()
+    client.post("/api/stocks/portfolio/import", json={
+        "csv": "Symbol,Quantity,Cost Basis\nAAPL,10,1000\nMSFT,10,\n", "kind": "holdings", "as_of": "2025-06-30",
+    })
+    _buy(client, "MSFT", shares=1, price=300.0, day="2025-08-01", side="sell")
+    body = _buy(client, "AAPL", shares=4, price=150.0, day="2025-08-01", side="sell")
+    assert body["taxes"]["byYear"] == [
+        {"year": 2025, "short": 0.0, "long": 0.0, "unknown": pytest.approx(200), "total": pytest.approx(200), "sales": 1},
+    ]
+
+
 def test_long_term_starts_the_day_after_the_anniversary_leap_years_included():
     from datetime import date
 

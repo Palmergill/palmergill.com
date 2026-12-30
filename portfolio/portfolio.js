@@ -18,6 +18,7 @@
     const TRADES_PER_PAGE = 50;
     const REALIZED_SHOWN = 12;
     const LOSSES_SHOWN = 5;
+    const LOTS_SHOWN = 10;
     const DIVIDENDS_SHOWN = 6;
     const PAGE_TITLES = {
         overview: 'Overview', holdings: 'Holdings', gains: 'Analysis', income: 'Analysis',
@@ -1812,11 +1813,15 @@
 
     let lotTerm = 'all';
     let showAllLosses = false;
+    let showAllLots = false;
     const DAY_MS = 86400000;
     function renderTaxes(data) {
         const tx = data.taxes;
         const year = new Date().getFullYear();
-        const thisYear = data.years.find((y) => y.year === year);
+        // First-in, first-out like the lots, so these can differ from the
+        // Performance tab's realized gains, which are at average cost.
+        const gainYears = tx.byYear || [];
+        const thisYear = gainYears.find((y) => y.year === year);
         const lots = tx.lots;
         const losses = lots.filter((l) => l.gain < 0).sort((a, b) => a.gain - b.gain);
         const lossTotal = losses.reduce((sum, l) => sum + l.gain, 0);
@@ -1824,7 +1829,7 @@
         $('taxStats').innerHTML = [
             stat('Short-term unrealized', fmtSigned(tx.short, true), count('short'), tone(tx.short)),
             stat('Long-term unrealized', fmtSigned(tx.long, true), count('long'), tone(tx.long)),
-            stat(`Realized in ${year}`, fmtSigned(thisYear ? thisYear.realized : 0, true), thisYear ? plural(thisYear.trades, 'trade') : '', tone(thisYear?.realized)),
+            stat(`Realized in ${year}`, fmtSigned(thisYear ? thisYear.total : 0, true), thisYear ? plural(thisYear.sales, 'sale') : '', tone(thisYear?.total)),
             stat('Unrealized losses', fmtSigned(lossTotal, true), plural(losses.length, 'lot'), tone(lossTotal)),
         ].join('');
 
@@ -1835,6 +1840,20 @@
         $('taxSplit').hidden = !whole;
         $('taxSplit').nextElementSibling.hidden = !whole;
         $('taxSplit').innerHTML = parts.filter((p) => p[1]).map(([cls, v]) => `<span class="pf-split--${cls}" style="width:${(v / whole * 100).toFixed(2)}%"></span>`).join('');
+
+        // Shares from an uploaded snapshot have no purchase date, so no term.
+        const terms = [['short', 'Short-term'], ['long', 'Long-term']];
+        if (gainYears.some((y) => y.unknown)) terms.push(['unknown', 'Unknown term']);
+        $('gainYearsCard').hidden = !gainYears.length;
+        $('gainYearsTable').innerHTML = `
+            <thead><tr><th scope="col">Year</th>${terms.map(([, label]) => `<th scope="col" class="num">${label}</th>`).join('')}<th scope="col" class="num">Total</th><th scope="col" class="num pf-hide-sm">Sales</th></tr></thead>
+            <tbody>${gainYears.map((y) => `
+                <tr>
+                    <td>${y.year}</td>
+                    ${terms.map(([term]) => `<td class="num ${tone(y[term])}">${fmtSigned(y[term], true)}</td>`).join('')}
+                    <td class="num pf-strong ${tone(y.total)}">${fmtSigned(y.total, true)}</td>
+                    <td class="num pf-hide-sm">${countFormat.format(y.sales)}</td>
+                </tr>`).join('')}</tbody>`;
 
         // Short-term lots that cross a year held in the next 90 days.
         const now = new Date(`${today()}T00:00:00Z`);
@@ -1872,8 +1891,15 @@
     function renderLots() {
         const lots = (lastData?.taxes.lots || []).filter((l) => lotTerm === 'all' || l.term === lotTerm);
         $('lotFilter').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.term === lotTerm)));
-        $('lotsTable').innerHTML = `${lotHead()}<tbody>${lots.map((l) => lotRow(l)).join('') || '<tr><td colspan="8" class="pf-muted">No open lots.</td></tr>'}</tbody>`;
+        $('lotsTable').innerHTML = `${lotHead()}<tbody>${(showAllLots ? lots : lots.slice(0, LOTS_SHOWN)).map((l) => lotRow(l)).join('') || '<tr><td colspan="8" class="pf-muted">No open lots.</td></tr>'}</tbody>`;
+        moreToggle('lotsToggle', lots.length, LOTS_SHOWN, showAllLots);
     }
+    $('lotsToggle').addEventListener('click', () => {
+        showAllLots = !showAllLots;
+        renderLots();
+        // Folding a long list leaves the page far below it otherwise.
+        if (!showAllLots) $('lotsToggle').scrollIntoView({ block: 'center' });
+    });
     $('lotFilter').addEventListener('click', (event) => {
         const button = event.target.closest('button[data-term]');
         if (!button) return;
