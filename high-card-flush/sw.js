@@ -14,7 +14,7 @@ const STATIC_ASSETS = [
     '/shared/casino-header.js?v=2',
     '/shared/analytics.js?v=1',
     '/shared/site-nav.css?v=21',
-    '/shared/site-nav.js?v=24',
+    '/shared/site-nav.js?v=25',
     '/casino/high%20card%20flush%20rules%20and%20strategy.txt'
 ];
 

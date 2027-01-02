@@ -12,7 +12,7 @@ const STATIC_ASSETS = [
     '/shared/casino-profile.js?v=3',
     '/shared/casino-header.js?v=2',
     '/shared/site-nav.css?v=21',
-    '/shared/site-nav.js?v=24',
+    '/shared/site-nav.js?v=25',
     '/shared/analytics.js?v=1',
     '/shared/api-base.js?v=1',
     '/casino/texas%20holdem%20rules.txt'

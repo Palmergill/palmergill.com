@@ -2,7 +2,7 @@
 const { test, expect } = require('./helpers');
 
 const PROJECTS = {
-    'Castle Defense': '/castle-defense/', 'Fantasy Football': '/fantasy/', Casino: '/casino/',
+    'Castle Defense': '/castle-defense/', 'Chess Lab': '/chess-lab/', 'Fantasy Football': '/fantasy/', Casino: '/casino/',
     Portfolio: '/portfolio/', Bitcoin: '/bitcoin-chat/', Gifts: '/gifts/',
 };
 
@@ -132,7 +132,7 @@ test.describe('the light', () => {
 
 test('About holds the projects, the contact email and the live counts', async ({ page }) => {
     await page.goto('/about/');
-    await expect(page.locator('.projects h3 a')).toHaveText(['Castle Defense', 'Casino', 'Fantasy Football', 'Bitcoin Dashboard', 'Portfolio', 'Gift Board']);
+    await expect(page.locator('.projects h3 a')).toHaveText(['Castle Defense', 'Chess Lab', 'Casino', 'Fantasy Football', 'Bitcoin Dashboard', 'Portfolio', 'Gift Board']);
     await expect(page.getByRole('link', { name: 'Siege' })).toHaveAttribute('href', '/castle-defense/siege/');
     await expect(page.getByRole('link', { name: 'jamespalmergill@gmail.com' })).toHaveAttribute('href', 'mailto:jamespalmergill@gmail.com');
     await expect(page.locator('#live-stats')).toBeVisible();

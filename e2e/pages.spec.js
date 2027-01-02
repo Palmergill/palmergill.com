@@ -13,6 +13,7 @@ const PAGES = [
     ['/high-card-flush/', /High Card Flush/],
     ['/castle-defense/', /Castle Defense/],
     ['/castle-defense/siege/', /Castle Defense/],
+    ['/chess-lab/', /^Chess Lab$/],
     ['/bitcoin-chat/', /Bitcoin Dashboard/],
     ['/bitcoin-chat/how-it-works/', /How Bitcoin works/],
     ['/bitcoin-chat/how-it-works/payments/', /How a payment travels/],

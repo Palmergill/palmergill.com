@@ -1319,6 +1319,7 @@ if local_site_root_enabled:
         "/blackjack": "blackjack",
         "/high-card-flush": "high-card-flush",
         "/castle-defense": "castle-defense",
+        "/chess-lab": "chess-lab",
         "/bitcoin-chat": "bitcoin-chat",
         "/fantasy": "fantasy",
         "/gifts": "gifts",
